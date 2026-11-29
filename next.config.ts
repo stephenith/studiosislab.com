@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import {
+  CSP_REPORT_ONLY_HEADER,
+  CSP_REPORT_ONLY_VALUE,
+  shouldAttachCspReportOnly,
+} from "./src/lib/cspReportOnly";
 
 /** Browser features the product does not use. Clipboard copy and Google sign-in popup are not listed. */
 const PERMISSIONS_POLICY = [
@@ -26,12 +31,16 @@ const SECURITY_HEADERS = [
   { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
 ];
 
+const headersForThisBuild = shouldAttachCspReportOnly(process.env)
+  ? [...SECURITY_HEADERS, { key: CSP_REPORT_ONLY_HEADER, value: CSP_REPORT_ONLY_VALUE }]
+  : SECURITY_HEADERS;
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
       {
         source: "/:path*",
-        headers: SECURITY_HEADERS,
+        headers: headersForThisBuild,
       },
     ];
   },

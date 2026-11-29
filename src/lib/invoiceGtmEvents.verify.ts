@@ -28,7 +28,7 @@ assert.ok(downloadFn.indexOf("if (!result.ok)") < downloadFn.indexOf("completeIn
 assert.ok(downloadFn.indexOf("completeInvoiceDownloadTracking") < downloadFn.indexOf("anchor.click()"));
 assert.equal(downloadFn.includes("invoice_download_success"), false);
 assert.equal(downloadFn.includes("trackInvoiceDataLayerEvent"), true);
-assert.equal(downloadFn.includes("invoice.invoiceNumber"), true);
+assert.equal(downloadFn.includes("snapshot.invoiceNumber"), true);
 assert.ok(downloadFn.includes("deliverInvoicePdf"));
 assert.ok(downloadFn.includes("if (!delivery.initiated) return"));
 

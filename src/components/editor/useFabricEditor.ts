@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Canvas,
   Line,
@@ -505,6 +506,11 @@ async function hydrateLocalImageSourcesInJson(
 
 type AutosaveStatus = "saving" | "syncing" | "synced" | "offlinePending" | null;
 
+type CloudSaveSkipReason = "empty" | "no-user" | "not-ready" | "no-payload" | "data-url";
+type CloudSaveResult =
+  | { ok: true; docId: string; isNew: boolean }
+  | { ok: false; reason: CloudSaveSkipReason };
+
 type UseFabricEditorParams =
   | { variant: "new"; templateId?: never; docId?: never }
   | { variant: "template"; templateId: string; docId?: never }
@@ -666,7 +672,9 @@ export function useFabricEditor({
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [isRotatingObject, setIsRotatingObject] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
+  const router = useRouter();
   const [cloudDocId, setCloudDocId] = useState<string | null>(null);
+  const cloudDocIdRef = useRef<string | null>(null);
   const [resolvedDocId, setResolvedDocId] = useState<string>(() => {
     return mode === "doc" ? String(docIdParam || "").trim() : "";
   });
@@ -708,6 +716,9 @@ export function useFabricEditor({
       String(value || "").trim()
     );
   }, []);
+  useEffect(() => {
+    cloudDocIdRef.current = cloudDocId;
+  }, [cloudDocId]);
   const persistTemplateDocPointer = useCallback(
     (nextDocId: string | null) => {
       if (typeof window === "undefined") return;
@@ -1390,34 +1401,35 @@ export function useFabricEditor({
     async (
       title?: string,
       opts?: { autosaveRevision?: number; autosaveHash?: string | null }
-    ) => {
+    ): Promise<CloudSaveResult> => {
       const templateId = (initialTemplateId || "").toLowerCase().trim();
       const isTemplateId = !!getSystemTemplateById(templateId);
       const isDocMode = mode === "doc";
       if (isDocMode && !hasInitialDocLoadCompletedRef.current) {
-        return null;
+        return { ok: false, reason: "not-ready" };
       }
       const resolvedUser = user ?? auth.currentUser;
       if (!resolvedUser) {
         devWarn("[save] No user logged in");
-        return null;
+        return { ok: false, reason: "no-user" };
       }
       const pagesData = getPagesJsonForSave();
       const hasMultiplePages = Array.isArray(pagesData) && pagesData.length > 1;
       const canvasJson = hasMultiplePages ? undefined : getCanvasJsonForSave();
       const dataToSave = hasMultiplePages ? pagesData : canvasJson;
-      if (!dataToSave) return null;
-      if (cloudDocId && !hasMeaningfulContentToSave(dataToSave)) {
+      if (!dataToSave) return { ok: false, reason: "no-payload" };
+      if (!hasMeaningfulContentToSave(dataToSave)) {
         devWarn("[save] Skipping Firestore write: payload has no meaningful objects.");
-        return null;
+        return { ok: false, reason: "empty" };
       }
       if (fabricSavePayloadHasDataImageSrc(dataToSave)) {
         devWarn(
           "[save] Skipping Firestore write: canvas JSON contains image data: URLs (keeps document under size limits; use Storage URLs)."
         );
-        return null;
+        return { ok: false, reason: "data-url" };
       }
       const nextTitle = title || docTitle || "Untitled Resume";
+      const existingId = cloudDocIdRef.current || cloudDocId;
       const common = {
         uid: resolvedUser.uid,
         title: nextTitle,
@@ -1430,16 +1442,16 @@ export function useFabricEditor({
         autosaveHash:
           typeof opts?.autosaveHash === "string" ? opts.autosaveHash : lastSavedHashRef.current,
       };
-      if (cloudDocId) {
+      if (existingId) {
         await updateResumeDoc({
           ...common,
-          docId: cloudDocId,
+          docId: existingId,
           ...(hasMultiplePages ? { pagesData } : { canvasJson }),
         });
         setDocTitle(nextTitle);
-        setResolvedDocId(cloudDocId);
-        persistTemplateDocPointer(cloudDocId);
-        return { docId: cloudDocId, isNew: false };
+        setResolvedDocId(existingId);
+        persistTemplateDocPointer(existingId);
+        return { ok: true, docId: existingId, isNew: false };
       }
       const sourceTemplateId = mode === "template" && isTemplateId ? templateId : null;
       const newDocId = await createResumeDoc({
@@ -1447,11 +1459,15 @@ export function useFabricEditor({
         sourceTemplateId,
         ...(hasMultiplePages ? { pagesData } : { canvasJson }),
       });
+      cloudDocIdRef.current = newDocId;
       setCloudDocId(newDocId);
       setDocTitle(nextTitle);
       setResolvedDocId(newDocId);
       persistTemplateDocPointer(newDocId);
-      return { docId: newDocId, isNew: true };
+      if (mode === "new") {
+        router.replace(`/editor/doc/${newDocId}`);
+      }
+      return { ok: true, docId: newDocId, isNew: true };
     },
     [
       cloudDocId,
@@ -1463,6 +1479,7 @@ export function useFabricEditor({
       persistTemplateDocPointer,
       mode,
       resolvedDocId,
+      router,
       user,
       zoom,
     ]
@@ -1669,16 +1686,34 @@ export function useFabricEditor({
         autosaveRevision: revisionAtSave,
         autosaveHash: hash,
       });
-      if (!saveResult) {
+      if (!saveResult.ok) {
+        if (saveResult.reason === "empty") {
+          lastSyncedHashRef.current = hash;
+          pendingSnapshotRef.current = null;
+          dirtyRef.current = false;
+          writeAutosaveMeta({
+            docId: cloudDocIdRef.current || resolvedDocId || null,
+            revision: autosaveRevisionRef.current,
+            updatedAt: Date.now(),
+            hash,
+            hasPendingSync: false,
+          });
+          setAutosaveStatus(cloudDocIdRef.current ? "synced" : null);
+          return;
+        }
+        if (saveResult.reason === "not-ready" || saveResult.reason === "no-payload") {
+          return;
+        }
         setAutosaveStatus("offlinePending");
         return;
       }
       lastSyncedHashRef.current = hash;
+      const savedDocId = saveResult.docId;
 
       if (resolvedUser && firstPageAtSave) {
         enqueueFirstPageThumbnail({
           uid: resolvedUser.uid,
-          docId: saveResult.docId,
+          docId: savedDocId,
           revision: revisionAtSave,
           pageSize,
           snapshot: firstPageAtSave,
@@ -4395,6 +4430,7 @@ try {
           return;
         }
         setLoadError(null);
+        cloudDocIdRef.current = trimmedDocId;
         setCloudDocId(trimmedDocId);
         setResolvedDocId(trimmedDocId);
         setDocTitle(docSnap.title || "Untitled Resume");

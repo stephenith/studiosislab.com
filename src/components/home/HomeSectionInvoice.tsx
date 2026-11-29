@@ -16,6 +16,8 @@ export default function HomeSectionInvoice() {
           src={INVOICE_ILLUSTRATION_SRC}
           alt="Illustration of an invoice"
           draggable={false}
+          loading="lazy"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-contain object-center"
           style={{ transform: "scale(0.9) translateZ(0)" }}
         />

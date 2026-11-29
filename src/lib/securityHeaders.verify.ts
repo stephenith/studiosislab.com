@@ -32,11 +32,11 @@ assert.ok(config.includes("shouldAttachCspReportOnly"));
 assert.ok(config.includes("CSP_REPORT_ONLY_HEADER"));
 assert.ok(config.includes("headersForThisBuild"));
 
-assert.equal(shouldAttachCspReportOnly(undefined, undefined), false);
-assert.equal(shouldAttachCspReportOnly(undefined, "preview"), false);
+assert.equal(shouldAttachCspReportOnly("", ""), false);
+assert.equal(shouldAttachCspReportOnly("", "preview"), false);
 assert.equal(shouldAttachCspReportOnly("1", "production"), false);
 assert.equal(shouldAttachCspReportOnly("1", "development"), false);
-assert.equal(shouldAttachCspReportOnly("1", undefined), false);
+assert.equal(shouldAttachCspReportOnly("1", ""), false);
 assert.equal(shouldAttachCspReportOnly("1", "preview"), true);
 
 assert.equal(CSP_REPORT_ONLY_HEADER, "Content-Security-Policy-Report-Only");

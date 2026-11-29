@@ -9,6 +9,19 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/resume-builder",
   },
+  openGraph: {
+    type: "website",
+    siteName: "StudiosisLab",
+    url: "https://studiosislab.com/resume-builder",
+    images: [
+      {
+        url: "/branding/og-default.png",
+        width: 1200,
+        height: 630,
+        alt: "StudiosisLab",
+      },
+    ],
+  },
 };
 
 const resumeFaqItems = [

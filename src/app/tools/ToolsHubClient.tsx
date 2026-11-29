@@ -198,6 +198,44 @@ function PdfThumbnail({ url }: { url?: string | null }) {
   );
 }
 
+function PublicEsignIntro() {
+  return (
+    <div className="w-full text-center">
+      <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-3xl">
+        E-sign
+      </h1>
+      <p className="mt-3 text-sm text-zinc-600 sm:text-base">
+        Upload a PDF of up to 50 MB, place signatures and download the finished PDF. Other file types are not accepted.
+      </p>
+      <p className="mt-3 text-sm text-zinc-600">
+        Need an invoice instead?{" "}
+        <Link
+          href="/tools/invoice"
+          className="font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-950"
+        >
+          Open the invoice generator
+        </Link>
+        .
+      </p>
+    </div>
+  );
+}
+
+function ToolsSignInLink() {
+  const [href, setHref] = useState("/login?next=%2Ftools");
+  useEffect(() => {
+    setHref(getLoginRedirectUrl());
+  }, []);
+  return (
+    <Link
+      href={href}
+      className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-900 px-5 text-sm font-medium text-white"
+    >
+      Sign in with Google
+    </Link>
+  );
+}
+
 export default function EsignToolsPage() {
   const router = useRouter();
   const { user, authReady } = useAuth();
@@ -239,13 +277,6 @@ export default function EsignToolsPage() {
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const verifyFileInputRef = useRef<HTMLInputElement | null>(null);
   const [hubNotice, setHubNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!authReady) return;
-    if (!user) {
-      router.replace(getLoginRedirectUrl());
-    }
-  }, [authReady, user, router]);
 
   useEffect(() => {
     if (!authReady || !user || recentsLoading || loadedRef.current) return;
@@ -704,36 +735,30 @@ export default function EsignToolsPage() {
     }
   };
 
-  if (!authReady) {
+  if (!authReady || !user) {
     return (
-      <main className="relative flex min-h-dvh w-full flex-col bg-white text-zinc-700">
+      <main className="relative flex min-h-dvh w-full flex-col bg-white px-5 pb-24 pt-5 text-zinc-900">
         <NoiseBackground />
-        <div className="relative z-10 flex min-h-dvh flex-1 flex-col items-center justify-center px-4">
-          <div
-            className="h-8 w-8 rounded-full border-2 border-zinc-200 border-t-zinc-700 animate-spin"
-            aria-hidden
-          />
-          <p className="mt-4 text-sm text-zinc-600">Loading…</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (!user) {
-    return (
-      <main className="relative flex min-h-dvh w-full flex-col bg-white text-zinc-900">
-        <NoiseBackground />
-        <div className="relative z-10 flex min-h-dvh flex-1 flex-col items-center justify-center px-4">
-          <div
-            className="h-8 w-8 rounded-full border-2 border-zinc-200 border-t-violet-600 animate-spin"
-            aria-hidden
-          />
-          <h2 className="mt-5 text-center font-heading text-lg font-semibold tracking-tight text-zinc-900">
-            Sign in required
-          </h2>
-          <p className="mt-2 max-w-sm text-center text-sm leading-relaxed text-zinc-600">
-            Redirecting you to continue with StudiosisLab tools.
-          </p>
+        <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-2 text-center sm:px-4">
+          <header className="flex w-full shrink-0 items-center justify-between px-1 pb-8 sm:px-2">
+            <Link href="/" className="relative block h-11 w-[min(100%,280px)] shrink-0">
+              <Image
+                src={HOME_LOGOS_LIGHT.header}
+                alt="StudiosisLab — home"
+                fill
+                className="object-contain object-left"
+                sizes="280px"
+                priority
+              />
+            </Link>
+            <HomeHeaderAuth />
+          </header>
+          <PublicEsignIntro />
+          {authReady ? (
+            <ToolsSignInLink />
+          ) : (
+            <p className="mt-6 text-sm text-zinc-600">Loading…</p>
+          )}
         </div>
       </main>
     );
@@ -808,29 +833,7 @@ export default function EsignToolsPage() {
               priority
             />
           </div>
-          <div className="w-full text-center">
-            <h1
-              className="font-heading text-2xl font-semibold tracking-tight md:text-3xl"
-              dangerouslySetInnerHTML={{ __html: "E-sign&#x20;" }}
-            />
-            <p
-              className="mt-3 text-sm text-zinc-600 sm:text-base"
-              dangerouslySetInnerHTML={{
-                __html:
-                  "Upload a PDF of up to 50 MB, place signatures and download the finished PDF. Other file types are not accepted.&#x20;",
-              }}
-            />
-            <p className="mt-3 text-sm text-zinc-600">
-              Need an invoice instead?{" "}
-              <Link
-                href="/tools/invoice"
-                className="font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-950"
-              >
-                Open the invoice generator
-              </Link>
-              .
-            </p>
-          </div>
+          <PublicEsignIntro />
         </div>
 
         <section className="mt-10 flex flex-col items-center">

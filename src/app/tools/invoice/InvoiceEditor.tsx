@@ -31,6 +31,21 @@ function paperField(invalid = false) {
   return `min-h-11 w-full rounded-md border bg-transparent px-2 py-1 text-base text-zinc-900 outline-none focus:bg-white focus:ring-2 focus:ring-zinc-900/10 ${invalid ? "border-red-400" : "border-transparent hover:border-zinc-200"}`;
 }
 
+function InvoicePublicIntro() {
+  return (
+    <div>
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Tools</p>
+      <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-3xl">Invoice</h1>
+      <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-600">
+        No account and no payment. The invoice is saved in this browser on this device. Download an A4
+        PDF before you clear this site&apos;s data. Currencies are USD, INR, EUR, GBP, CAD, and AUD. A tax
+        rate is a percentage of the subtotal. This page does not decide which tax applies. A signature
+        image is a picture on the invoice, not a cryptographic or legal signature.
+      </p>
+    </div>
+  );
+}
+
 export default function InvoiceEditor() {
   const [invoice, setInvoice] = useState<InvoiceData | null>(null);
   const [status, setStatus] = useState("Checking this browser…");
@@ -254,6 +269,7 @@ export default function InvoiceEditor() {
     const checking = status === "Checking this browser…";
     return (
       <InvoiceChrome>
+        <InvoicePublicIntro />
         {checking ? <BrandLoadMark label="Opening invoice" /> : <StorageNotice status={status} />}
         {migrationNote ? (
           <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -281,6 +297,7 @@ export default function InvoiceEditor() {
         onDownload={download}
         currentLabel={currentLabel}
       >
+        <InvoicePublicIntro />
         <InvoicePhoneForm
           invoice={invoice}
           totals={totals}
@@ -306,16 +323,7 @@ export default function InvoiceEditor() {
   return (
     <InvoiceChrome>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Tools</p>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-3xl">Invoice</h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-600">
-            No account and no payment. The invoice is saved in this browser on this device. Download an A4
-            PDF before you clear this site&apos;s data. Currencies are USD, INR, EUR, GBP, CAD, and AUD. A tax
-            rate is a percentage of the subtotal. This page does not decide which tax applies. A signature
-            image is a picture on the invoice, not a cryptographic or legal signature.
-          </p>
-        </div>
+        <InvoicePublicIntro />
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void startNew()} className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium">
             New invoice

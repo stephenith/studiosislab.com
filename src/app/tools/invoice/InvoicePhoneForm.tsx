@@ -169,10 +169,10 @@ export function InvoicePhoneForm({
   return (
     <div className="flex flex-col gap-4 pb-4">
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-          {openedLatest ? "Current invoice" : "Invoice"}
-        </p>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{title}</h1>
+        {openedLatest ? (
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Current invoice</p>
+        ) : null}
+        <h2 className="font-heading text-2xl font-semibold tracking-tight">{title}</h2>
         {openedLatest ? (
           <p className="mt-1 text-sm text-zinc-600">This is the invoice last saved in this browser. Use New invoice for a blank one.</p>
         ) : null}

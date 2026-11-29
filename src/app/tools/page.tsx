@@ -8,6 +8,19 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/tools",
   },
+  openGraph: {
+    type: "website",
+    siteName: "StudiosisLab",
+    url: "https://studiosislab.com/tools",
+    images: [
+      {
+        url: "/branding/og-default.png",
+        width: 1200,
+        height: 630,
+        alt: "StudiosisLab",
+      },
+    ],
+  },
 };
 
 export default function ToolsPage() {

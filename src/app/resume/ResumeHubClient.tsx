@@ -17,7 +17,7 @@ import {
   setDoc,
   doc,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firebaseData";
 import { useAuth } from "@/lib/useAuth";
 import { trackEvent } from "@/lib/analytics";
 import { isSafeInternalNextPath } from "@/lib/safeNextPath";

@@ -16,7 +16,7 @@ import {
 import HomeHeaderAuth from "@/components/HomeHeaderAuth";
 import NoiseBackground from "@/components/home/NoiseBackground";
 import { HOME_LOGOS_LIGHT } from "@/components/home/homeLogoAssets";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firebaseData";
 import {
   putPdfToSignedUrl,
   validateEsignPdfFile,

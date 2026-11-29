@@ -18,7 +18,7 @@ import {
   type UploadMetadata,
   type UploadTaskSnapshot,
 } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { db, storage } from "@/lib/firebaseData";
 
 export type UserUpload = {
   id: string;

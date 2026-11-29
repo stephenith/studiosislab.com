@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } 
 import { ArrowRight, Lock, LockOpen, Mail, Plus, Share2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firebaseData";
 import { useAuthUser } from "@/lib/useAuthUser";
 import type { EsignDocument } from "@/lib/esign";
 import { removeBackgroundFromDataUrl } from "@/lib/esignRemoveBackground";

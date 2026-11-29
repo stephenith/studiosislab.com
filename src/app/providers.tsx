@@ -16,7 +16,7 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth } from "@/lib/firebaseAuth";
 import GalleryEditorOpenOverlay from "@/components/resume/GalleryEditorOpenOverlay";
 
 export type AuthContextValue = {

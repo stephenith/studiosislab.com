@@ -1,5 +1,5 @@
 import { doc, getDoc, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firebaseData";
 import {
   incomingThumbnailMayReplace,
   thumbnailMatchesSavedRevision,

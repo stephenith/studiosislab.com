@@ -41,7 +41,8 @@ import { doc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { HOME_LOGOS_DARK } from "@/components/home/homeLogoAssets";
 import BrandLoadMark from "@/components/brand/BrandLoadMark";
 import { endGalleryEditorOpen } from "@/lib/editor/galleryEditorOpen";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebaseAuth";
+import { db } from "@/lib/firebaseData";
 import { trackEvent } from "@/lib/analytics";
 import {
   dataTransferHasImageFiles,

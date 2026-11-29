@@ -14,7 +14,7 @@ import * as FabricNS from "fabric";
 import { jsPDF } from "jspdf";
 import { getSystemTemplateById } from "@/data/systemTemplates/registry";
 import { toHexColor } from "@/lib/color";
-import { auth } from "@/lib/firebase";
+import { auth } from "@/lib/firebaseAuth";
 import { useAuthUser } from "@/lib/useAuthUser";
 import { createResumeDoc, getResumeDoc, updateResumeDoc, updateResumeThumbnail } from "@/lib/resumeDocs";
 import { generateResumeThumbnail } from "@/lib/resumePreviewExport";

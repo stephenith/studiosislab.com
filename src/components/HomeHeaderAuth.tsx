@@ -18,15 +18,6 @@ export default function HomeHeaderAuth() {
     return () => window.clearTimeout(t);
   }, [signInError]);
 
-  if (!authReady) {
-    return (
-      <div
-        className="h-8 w-24 rounded-full bg-white/40 animate-pulse"
-        aria-hidden
-      />
-    );
-  }
-
   if (user) {
     return (
       <AccountAvatar
@@ -39,17 +30,24 @@ export default function HomeHeaderAuth() {
   }
 
   return (
-    <div className="flex max-w-[11rem] flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={() => {
-          setSignInError(null);
-          setIsAuthModalOpen(true);
-        }}
-        className="rounded-full bg-black px-4 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-black/80 transition-colors"
-      >
-        Sign in
-      </button>
+    <div className="flex h-[30px] min-w-[5.5rem] max-w-[11rem] flex-col items-end justify-center gap-1">
+      {!authReady ? (
+        <div
+          className="h-[30px] min-w-[5.5rem] rounded-full bg-zinc-200/80 px-4 py-1.5"
+          aria-hidden
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setSignInError(null);
+            setIsAuthModalOpen(true);
+          }}
+          className="h-[30px] min-w-[5.5rem] rounded-full bg-black px-4 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-black/80 transition-colors"
+        >
+          Sign in
+        </button>
+      )}
       {signInError ? (
         <p className="text-right text-[11px] leading-snug text-red-700" role="status">
           {signInError}

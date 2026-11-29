@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Plus, Trash2 } from "lucide-react";
 import { computeInvoiceTotals, formatMinor, taxRowCaption } from "@/lib/invoice/calculations";
-import { invoicePdfBlob } from "@/lib/invoice/generateInvoicePdf";
 import { browserInvoicePdfShareHost, deliverInvoicePdf } from "@/lib/invoice/invoicePdfShare";
 import { completeInvoiceDownloadTracking, invoiceDownloadDataLayerEvent, trackInvoiceDataLayerEvent } from "@/lib/invoiceGtmEvents";
 import { readLogoFile } from "@/lib/invoice/logo";
@@ -222,30 +221,33 @@ export default function InvoiceEditor() {
 
   function download() {
     if (!invoice || !totals) return;
-    const result = invoicePdfBlob(invoice);
-    if (!result.ok) {
-      setPdfErrors(result.errors);
-      return;
-    }
-    setPdfErrors([]);
-    const filename = `${invoice.invoiceNumber.replace(/[^A-Za-z0-9._-]+/g, "_") || "invoice"}.pdf`;
-    if (phone) {
-      const host = browserInvoicePdfShareHost();
-      if (!host) return;
-      void deliverInvoicePdf({ blob: result.blob, filename, preferShare: true, host }).then((delivery) => {
-        if (!delivery.initiated) return;
-        trackInvoiceDataLayerEvent(invoiceDownloadDataLayerEvent({ pdfGenerated: true, downloadInitiated: true }));
-      });
-      return;
-    }
-    completeInvoiceDownloadTracking(true, () => {
-      const url = URL.createObjectURL(result.blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      anchor.click();
-      URL.revokeObjectURL(url);
-    }, trackInvoiceDataLayerEvent);
+    const snapshot = invoice;
+    void import("@/lib/invoice/generateInvoicePdf").then(({ invoicePdfBlob }) => {
+      const result = invoicePdfBlob(snapshot);
+      if (!result.ok) {
+        setPdfErrors(result.errors);
+        return;
+      }
+      setPdfErrors([]);
+      const filename = `${snapshot.invoiceNumber.replace(/[^A-Za-z0-9._-]+/g, "_") || "invoice"}.pdf`;
+      if (phone) {
+        const host = browserInvoicePdfShareHost();
+        if (!host) return;
+        void deliverInvoicePdf({ blob: result.blob, filename, preferShare: true, host }).then((delivery) => {
+          if (!delivery.initiated) return;
+          trackInvoiceDataLayerEvent(invoiceDownloadDataLayerEvent({ pdfGenerated: true, downloadInitiated: true }));
+        });
+        return;
+      }
+      completeInvoiceDownloadTracking(true, () => {
+        const url = URL.createObjectURL(result.blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      }, trackInvoiceDataLayerEvent);
+    });
   }
 
   if (!invoice || !totals) {

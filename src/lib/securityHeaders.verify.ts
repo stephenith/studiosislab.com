@@ -32,12 +32,12 @@ assert.ok(config.includes("shouldAttachCspReportOnly"));
 assert.ok(config.includes("CSP_REPORT_ONLY_HEADER"));
 assert.ok(config.includes("headersForThisBuild"));
 
-assert.equal(shouldAttachCspReportOnly({}), false);
-assert.equal(shouldAttachCspReportOnly({ VERCEL_ENV: "preview" }), false);
-assert.equal(shouldAttachCspReportOnly({ VERCEL: "1", VERCEL_ENV: "production" }), false);
-assert.equal(shouldAttachCspReportOnly({ VERCEL: "1", VERCEL_ENV: "development" }), false);
-assert.equal(shouldAttachCspReportOnly({ VERCEL: "1" }), false);
-assert.equal(shouldAttachCspReportOnly({ VERCEL: "1", VERCEL_ENV: "preview" }), true);
+assert.equal(shouldAttachCspReportOnly(undefined, undefined), false);
+assert.equal(shouldAttachCspReportOnly(undefined, "preview"), false);
+assert.equal(shouldAttachCspReportOnly("1", "production"), false);
+assert.equal(shouldAttachCspReportOnly("1", "development"), false);
+assert.equal(shouldAttachCspReportOnly("1", undefined), false);
+assert.equal(shouldAttachCspReportOnly("1", "preview"), true);
 
 assert.equal(CSP_REPORT_ONLY_HEADER, "Content-Security-Policy-Report-Only");
 assert.equal(CSP_REPORT_ONLY_VALUE.includes("unsafe-inline"), false);
@@ -50,13 +50,13 @@ assert.ok(CSP_REPORT_ONLY_VALUE.includes("worker-src 'self' blob:"));
 assert.ok(CSP_REPORT_ONLY_EXPECTED_VIOLATIONS.length >= 4);
 
 assert.equal(
-  process.env.VERCEL_ENV === "production" && shouldAttachCspReportOnly(process.env),
+  process.env.VERCEL_ENV === "production" && shouldAttachCspReportOnly(),
   false,
   "a Production process env must not attach Report-Only"
 );
 
 void (async () => {
-  const { default: nextConfig } = await import("../../next.config.ts");
+  const { default: nextConfig } = await import("../../next.config");
   const routes = await nextConfig.headers!();
   const keys = routes[0]!.headers.map((header) => header.key);
   assert.ok(keys.includes("X-Content-Type-Options"));
@@ -64,6 +64,6 @@ void (async () => {
   assert.ok(keys.includes("Referrer-Policy"));
   assert.ok(keys.includes("Permissions-Policy"));
   assert.equal(keys.includes("Content-Security-Policy"), false);
-  assert.equal(keys.includes(CSP_REPORT_ONLY_HEADER), shouldAttachCspReportOnly(process.env));
+  assert.equal(keys.includes(CSP_REPORT_ONLY_HEADER), shouldAttachCspReportOnly());
   console.log("securityHeaders.verify: pass");
 })();

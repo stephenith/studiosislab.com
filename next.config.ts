@@ -31,7 +31,7 @@ const SECURITY_HEADERS = [
   { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
 ];
 
-const headersForThisBuild = shouldAttachCspReportOnly(process.env)
+const headersForThisBuild = shouldAttachCspReportOnly(process.env.VERCEL, process.env.VERCEL_ENV)
   ? [...SECURITY_HEADERS, { key: CSP_REPORT_ONLY_HEADER, value: CSP_REPORT_ONLY_VALUE }]
   : SECURITY_HEADERS;
 

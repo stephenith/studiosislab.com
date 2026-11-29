@@ -73,14 +73,12 @@ export const CSP_REPORT_ONLY_VALUE = [
   "form-action 'self'",
 ].join("; ");
 
-export type CspReportOnlyEnv = {
-  VERCEL?: string;
-  VERCEL_ENV?: string;
-};
-
 /** True only for a Vercel Preview build. Local and Production builds stay off. */
-export function shouldAttachCspReportOnly(env: CspReportOnlyEnv = process.env): boolean {
-  return env.VERCEL === "1" && env.VERCEL_ENV === "preview";
+export function shouldAttachCspReportOnly(
+  vercel: string | undefined = process.env.VERCEL,
+  vercelEnv: string | undefined = process.env.VERCEL_ENV,
+): boolean {
+  return vercel === "1" && vercelEnv === "preview";
 }
 
 export const CSP_REPORT_ONLY_EXPECTED_VIOLATIONS = [

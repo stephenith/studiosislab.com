@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import InvoiceHowItWorks from "@/components/content/InvoiceHowItWorks";
 import InvoiceEditor from "./InvoiceEditor";
 
 export const metadata: Metadata = {
@@ -21,5 +22,9 @@ export const metadata: Metadata = {
 };
 
 export default function InvoicePage() {
-  return <InvoiceEditor />;
+  return (
+    <InvoiceEditor>
+      <InvoiceHowItWorks />
+    </InvoiceEditor>
+  );
 }

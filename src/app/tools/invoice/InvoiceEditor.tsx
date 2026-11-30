@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Download, Plus, Trash2 } from "lucide-react";
 import { computeInvoiceTotals, formatMinor, taxRowCaption } from "@/lib/invoice/calculations";
 import { browserInvoicePdfShareHost, deliverInvoicePdf } from "@/lib/invoice/invoicePdfShare";
@@ -46,7 +46,7 @@ function InvoicePublicIntro() {
   );
 }
 
-export default function InvoiceEditor() {
+export default function InvoiceEditor({ children }: { children?: ReactNode }) {
   const [invoice, setInvoice] = useState<InvoiceData | null>(null);
   const [status, setStatus] = useState("Checking this browser…");
   const [migrationNote, setMigrationNote] = useState<string | null>(null);
@@ -270,6 +270,7 @@ export default function InvoiceEditor() {
     return (
       <InvoiceChrome>
         <InvoicePublicIntro />
+        {children}
         {checking ? <BrandLoadMark label="Opening invoice" /> : <StorageNotice status={status} />}
         {migrationNote ? (
           <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -298,6 +299,7 @@ export default function InvoiceEditor() {
         currentLabel={currentLabel}
       >
         <InvoicePublicIntro />
+        {children}
         <InvoicePhoneForm
           invoice={invoice}
           totals={totals}
@@ -322,8 +324,11 @@ export default function InvoiceEditor() {
 
   return (
     <InvoiceChrome>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <InvoicePublicIntro />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <InvoicePublicIntro />
+          {children}
+        </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void startNew()} className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium">
             New invoice

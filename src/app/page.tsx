@@ -8,6 +8,7 @@ import HomeSectionEsign from "@/components/home/HomeSectionEsign";
 import HomeSectionInvoice from "@/components/home/HomeSectionInvoice";
 import HomeSectionResume from "@/components/home/HomeSectionResume";
 import HomeHeaderAuth from "@/components/HomeHeaderAuth";
+import HomeDocumentOverview from "@/components/content/HomeDocumentOverview";
 import HeroSection from "@/components/HeroSection";
 import SiteFooter from "@/components/layout/SiteFooter";
 
@@ -53,6 +54,10 @@ export default function HomePage() {
 
         <section className="flex min-h-[calc(100dvh-6rem)] flex-col">
           <HeroSection />
+        </section>
+
+        <section className="mx-auto w-full max-w-3xl px-4 py-10">
+          <HomeDocumentOverview />
         </section>
 
         <section className="flex min-h-[calc(100dvh-6rem)] flex-col items-center justify-center px-4 py-6 sm:min-h-[calc(100dvh-6.5rem)] sm:py-8">

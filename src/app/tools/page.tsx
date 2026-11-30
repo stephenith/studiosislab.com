@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ToolsHowItWorks from "@/components/content/ToolsHowItWorks";
 import ToolsHubClient from "./ToolsHubClient";
 
 export const metadata: Metadata = {
@@ -24,5 +25,9 @@ export const metadata: Metadata = {
 };
 
 export default function ToolsPage() {
-  return <ToolsHubClient />;
+  return (
+    <ToolsHubClient>
+      <ToolsHowItWorks />
+    </ToolsHubClient>
+  );
 }

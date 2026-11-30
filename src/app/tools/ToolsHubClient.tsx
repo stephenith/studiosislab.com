@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   collection,
@@ -236,7 +236,7 @@ function ToolsSignInLink() {
   );
 }
 
-export default function EsignToolsPage() {
+export default function EsignToolsPage({ children }: { children?: ReactNode }) {
   const router = useRouter();
   const { user, authReady } = useAuth();
 
@@ -754,6 +754,7 @@ export default function EsignToolsPage() {
             <HomeHeaderAuth />
           </header>
           <PublicEsignIntro />
+          {children}
           {authReady ? (
             <ToolsSignInLink />
           ) : (
@@ -834,6 +835,7 @@ export default function EsignToolsPage() {
             />
           </div>
           <PublicEsignIntro />
+          {children}
         </div>
 
         <section className="mt-10 flex flex-col items-center">

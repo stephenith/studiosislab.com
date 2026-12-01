@@ -24,15 +24,16 @@ export default function HeroSection() {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 py-10">
       <div className="flex flex-col items-center text-center">
-        <div className="relative mb-6 flex h-48 w-full max-w-[336px] shrink-0 items-center justify-center">
+        <div className="mb-6 flex h-48 w-full max-w-[336px] shrink-0 items-center justify-center">
           <Image
             src={HOME_LOGOS_LIGHT.heroLab}
             alt="StudiosisLab"
-            fill
+            width={1042}
+            height={1042}
             priority
             fetchPriority="high"
             quality={70}
-            className="object-contain object-center"
+            className="h-full w-auto max-h-48 object-contain object-center"
             sizes="(max-width: 768px) 90vw, 336px"
           />
         </div>

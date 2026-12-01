@@ -30,6 +30,7 @@ export default function HeroSection() {
             alt="StudiosisLab"
             fill
             priority
+            fetchPriority="high"
             quality={70}
             className="object-contain object-center"
             sizes="(max-width: 768px) 90vw, 336px"

@@ -34,7 +34,7 @@ export default function HeroSection() {
             fetchPriority="high"
             quality={70}
             className="h-full w-auto max-h-48 object-contain object-center"
-            sizes="(max-width: 768px) 90vw, 336px"
+            sizes="192px"
           />
         </div>
 

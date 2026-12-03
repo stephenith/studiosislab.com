@@ -229,8 +229,8 @@ export default function MacDock() {
         role="toolbar"
         aria-label="App dock"
         className="relative z-10 mx-auto flex max-w-full cursor-default items-end justify-center gap-1 overflow-visible rounded-2xl border border-white/10 bg-zinc-900/70 px-2.5 pb-0.5 pt-0.5 shadow-[0_12px_32px_-14px_rgba(0,0,0,0.48),0_28px_56px_-20px_rgba(0,0,0,0.32),0_1px_0_0_rgba(255,255,255,0.08)_inset] backdrop-blur-xl sm:gap-1.5 sm:px-3 sm:pb-0.5 sm:pt-1"
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: 14 }}
+        animate={{ y: 0 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}

@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Suspense } from "react";
 import { Inter, Poppins } from "next/font/google";
 import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
+import { AuthPreconnect } from "@/components/AuthPreconnect";
 import { GoogleAnalyticsPageView } from "@/components/analytics/GoogleAnalyticsPageView";
 import { GoogleTagManagerHead, GoogleTagManagerNoScript } from "@/components/analytics/GoogleTagManager";
 import { Providers } from "./providers";
@@ -95,6 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <GoogleTagManagerHead />
       </head>
       <body className="h-full font-body">
+        <AuthPreconnect />
         <GoogleTagManagerNoScript />
         <script
           type="application/ld+json"

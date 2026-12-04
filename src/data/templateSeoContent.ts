@@ -1832,7 +1832,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     writingTips: [
       "Show how your decisions impacted cost, lead times, inventory balance or fulfillment reliability.",
-      "Use concise bullets with baseline challenge, action taken and operational result.",
+      "Use the fictional Calder Goods bullet only as a pattern. In “Planned weekly replenishment for 120 stocked parts and reduced emergency orders,” the action is the replenishment plan and the result is fewer emergency orders. Replace the employer, the part count and the result with your own work. Leave the number out if you cannot support it.",
       "Highlight collaboration across procurement, warehouse, finance and planning stakeholders.",
       "Avoid generic operations wording and focus on measurable supply chain improvements.",
     ],
@@ -1840,7 +1840,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "What metrics are most useful on a supply chain manager resume?",
         answer:
-          "Lead time reduction, inventory turns, service-level performance and cost optimization outcomes are usually the most useful metrics.",
+          "Lead time, inventory turns, on-time shipments and cost are useful when they come from your own work. The sample figure of 120 stocked parts is fictional. Use your own figure, or describe the change without a number.",
       },
       {
         question: "Should I include vendor management responsibilities explicitly?",

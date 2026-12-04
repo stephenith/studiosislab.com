@@ -274,51 +274,7 @@ export default async function TemplateSeoPage({ params }: TemplateSeoPageProps) 
         <section className="mt-6 rounded-2xl border border-zinc-200/80 bg-white/90 p-5 shadow-sm sm:p-7">
           <h2 className="font-heading text-2xl font-semibold tracking-tight text-zinc-900">ATS tips</h2>
           <p className="mt-4 text-sm leading-relaxed text-zinc-700 sm:text-base">
-            {page.slug === "office-manager-resume"
-              ? "These are writing suggestions. Read the downloaded PDF or PNG  before you share or submit it."
-              : page.slug === "accountant-ats-resume"
-              ? "These are writing suggestions.  Read the downloaded PDF or PNG before you share or submit it."
-              : page.slug === "marketing-manager-ats-resume" ||
-                page.slug === "graphic-designer-ats-resume"
-              ? "These are writing suggestions. Read the downloaded PDF or PNG before you share or submit it."
-              : page.slug === "human-resources-manager-resume" ||
-            page.slug === "data-scientist-resume"
-              ? "These are writing suggestions.  Read the downloaded PDF before you share or submit it."
-              : page.slug === "registered-nurse-practitioner-resume" ||
-                page.slug === "customer-support-representative-resume" ||
-                page.slug === "supply-chain-manager-resume"
-              ? "These are writing suggestions. Read the downloaded PDF before you submit it."
-              : page.slug === "registered-nurse-resume" ||
-            page.slug === "project-manager-resume" ||
-            page.slug === "data-analyst-resume" ||
-            page.slug === "customer-service-representative-resume" ||
-            page.slug === "business-analyst-resume" ||
-            page.slug === "teacher-resume" ||
-            page.slug === "cybersecurity-analyst-resume" ||
-            page.slug === "human-resources-resume" ||
-            page.slug === "warehouse-worker-resume" ||
-            page.slug === "it-support-specialist-resume" ||
-            page.slug === "marketing-manager-resume" ||
-            page.slug === "medical-assistant-resume" ||
-            page.slug === "ux-designer-resume" ||
-            page.slug === "sales-associate-resume" ||
-            page.slug === "accountant-resume" ||
-            page.slug === "graphic-designer-resume" ||
-            page.slug === "administrative-assistant-resume" ||
-            page.slug === "customer-success-manager-resume" ||
-            page.slug === "financial-analyst-resume" ||
-            page.slug === "operations-manager-resume" ||
-            page.slug === "physical-therapist-resume" ||
-            page.slug === "product-manager-resume" ||
-            page.slug === "software-developer-resume" ||
-            page.slug === "executive-assistant-resume" ||
-            page.slug === "social-media-manager-resume" ||
-            page.slug === "occupational-therapist-resume" ||
-            page.slug === "business-development-manager-resume" ||
-            page.slug === "mechanical-engineer-resume" ||
-            page.slug === "entry-level-software-engineer-resume"
-              ? "These are writing suggestions. Read the downloaded PDF before you share or submit it."
-              : "These are writing suggestions. StudiosisLab does not test Resume Templates in applicant-tracking systems. A clear layout is not a promise that an employer's system will accept the file. Read the downloaded PDF before you submit it."}
+            These are writing suggestions. The current PDF download is an image of your resume and does not contain selectable text. StudiosisLab has not tested these PDFs in applicant-tracking systems. Check the employer’s file requirements before applying.
           </p>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700 sm:text-base">
             {page.atsTips.map((item) => (

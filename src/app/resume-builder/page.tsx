@@ -42,7 +42,7 @@ const resumeFaqItems = [
   {
     question: "Are templates suitable for ATS workflows?",
     answer:
-      "Yes in our template gallery we have few templates specifically designed as per the ATS workflow.",
+      "The current PDF download is an image of your resume and does not contain selectable text. StudiosisLab has not tested these PDFs in applicant-tracking systems. Check the employer’s file requirements before applying.",
   },
 ] as const;
 

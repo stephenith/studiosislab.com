@@ -25,10 +25,10 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     slug: "entry-level-software-engineer-resume",
     seoTitle: "Entry-Level Software Engineer Resume Template | StudiosisLab",
     seoDescription:
-      "Use this entry-level software engineer resume template to present projects, internships, and technical skills clearly for ATS and hiring managers.",
+      "Use this entry-level software engineer resume template to present projects, internships, and technical skills clearly for hiring managers.",
     h1: "Entry Level Software Engineer Resume Template",
     intro:
-      "Breaking into software roles usually means proving ability before long job history. This template helps you highlight coding projects, internships and core skills in a format that reads well in ATS tools and makes sense to technical recruiters.",
+      "Breaking into software roles usually means proving ability before long job history. This template helps you highlight coding projects, internships and core skills in a format that makes sense to technical recruiters.",
     bestFor: [
       "Computer science students and recent graduates applying to SWE roles.",
       "Bootcamp graduates with strong project portfolios and limited full time experience.",
@@ -46,7 +46,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Use job posting language naturally for core skills like JavaScript, Python, React, SQL and APIs.",
       "Keep section headings standard: Summary, Skills, Projects, Experience, Education.",
       "Write complete skill names at least once instead of only abbreviations.",
-      "Avoid text in images so ATS can parse all key details.",
+      "Keep important details clear and easy to read in the downloaded PDF.",
     ],
     writingTips: [
       "Lead project bullets with action and end with measurable result when possible.",
@@ -99,7 +99,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Match specialty keywords from the posting such as telemetry, triage or discharge planning.",
       "Use full terms and abbreviations where appropriate for example Electronic Health Record (EHR).",
-      "List credentials consistently to avoid ATS mismatch across sections.",
+      "List credentials consistently so reviewers can compare them across sections.",
       "Keep date formats and job titles clean and readable.",
     ],
     writingTips: [
@@ -152,7 +152,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Reflect target-job terms like risk management, roadmap, sprint planning or vendor management.",
-      "Use standard headings so ATS systems can classify your experience correctly.",
+      "Use standard headings so reviewers can identify your experience correctly.",
       "Include both strategic and execution keywords across summary and bullets.",
       "Avoid overusing jargon if a plain term communicates the same point.",
     ],
@@ -176,7 +176,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "Do I need a certifications section?",
         answer:
-          "Include it if you have recognized PM credentials. It helps recruiters and ATS filters identify your profile quickly.",
+          "Include it if you have recognized PM credentials. It helps reviewers identify your profile quickly.",
       },
     ],
     relatedTemplateIds: ["t045", "t043", "t048"],
@@ -207,7 +207,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use explicit tool names from the job description, such as Tableau, Power BI or Looker.",
       "Include both analyst and business terms like KPI, trend analysis and stakeholder reporting.",
-      "Keep project titles descriptive so ATS and recruiters understand context immediately.",
+      "Keep project titles descriptive so reviewers understand context immediately.",
       "Use readable bullet formatting and avoid dense paragraphs.",
     ],
     writingTips: [
@@ -260,7 +260,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Mirror role terms like customer support, call handling, escalation and retention.",
-      "Use recognized section names so ATS can parse your work history correctly.",
+      "Use recognized section names so reviewers can identify your work history correctly.",
       "Include both soft skills and system skills in separate sections.",
       "Avoid uncommon abbreviations without full names.",
     ],
@@ -315,7 +315,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use language from postings: requirements gathering, gap analysis, UAT, process improvement.",
       "Include both technical and business-facing terms for balanced relevance.",
-      "Structure sections cleanly so ATS can recognize skills and accomplishments.",
+      "Structure sections cleanly so reviewers can identify skills and accomplishments.",
       "List software tools with complete names where possible.",
     ],
     writingTips: [
@@ -369,7 +369,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use role specific terms such as differentiated instruction, classroom management and formative assessment.",
       "Include grade bands and subject areas in your experience entries.",
-      "Keep credential names clear for quick ATS matching.",
+      "Keep credential names clear so reviewers can identify them.",
       "Avoid decorative formatting that can hide important text.",
     ],
     writingTips: [
@@ -423,7 +423,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use exact skill terms from postings, including SOC, SIEM, incident response and threat intelligence.",
       "Include both technical controls and governance language when role requires both.",
-      "Expand acronyms at least once for ATS readability.",
+      "Expand acronyms at least once so reviewers can read them.",
       "Use clear chronology for security roles and projects.",
     ],
     writingTips: [
@@ -531,7 +531,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use posting keywords naturally, including inventory, shipping, receiving and forklift.",
       "Include measurable details such as volume handled per shift when available.",
-      "Use standard headings so ATS can parse your work history and skills.",
+      "Use standard headings so reviewers can identify your work history and skills.",
       "Keep formatting simple with clear bullets and dates.",
     ],
     writingTips: [
@@ -585,7 +585,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use the same technical terms listed in job descriptions, such as help desk, ticket triage and root cause analysis.",
       "Name the tools you use, including ticketing systems, remote support tools and directory management.",
-      "Keep section headings standard so ATS can classify skills, work experience and certifications correctly.",
+      "Keep section headings standard so reviewers can identify skills, work experience and certifications correctly.",
       "Write out full product or platform names at least once instead of only abbreviations.",
     ],
     writingTips: [
@@ -638,7 +638,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use role specific keywords naturally, including campaign strategy, demand generation and performance marketing.",
-      "Include both strategic language and execution terms so ATS captures your full scope.",
+      "Include both strategic language and execution terms so reviewers can identify your full scope.",
       "Mention channels explicitly, such as email, paid search, social, content or lifecycle marketing.",
       "Keep metric language consistent and easy to parse in bullet points.",
     ],
@@ -694,7 +694,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Use exact role terms from postings, such as patient intake, charting and clinical support.",
       "Include certification names and credential abbreviations in a consistent format.",
       "List EHR and healthcare systems by full names where possible.",
-      "Keep section headings straightforward so ATS can parse clinical and administrative experience clearly.",
+      "Keep section headings straightforward so reviewers can identify clinical and administrative experience clearly.",
     ],
     writingTips: [
       "Demonstrate reliability with specific examples of workflow accuracy and patient support.",
@@ -747,7 +747,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use keywords found in job postings, such as user research, interaction design, prototyping and usability testing.",
       "Mention core tools and workflows with clear naming, including Figma and prototyping platforms.",
-      "Avoid overly stylized section titles that ATS systems may not parse well.",
+      "Avoid overly stylized section titles so reviewers can read each section.",
       "Include both research and execution terms if the role spans end-to-end product design.",
     ],
     writingTips: [
@@ -802,7 +802,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Use role terms from job postings, including sales associate, merchandising and customer service.",
       "Include measurable sales details where possible instead of generic responsibility lists.",
       "Name POS platforms or retail systems if they are relevant to the target role.",
-      "Keep formatting simple and chronological so ATS can parse employment history accurately.",
+      "Keep formatting simple and chronological so reviewers can identify employment history accurately.",
     ],
     writingTips: [
       "Show how you contributed to revenue, not just that you assisted customers.",
@@ -838,7 +838,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Accountant resume template focused on bookkeeping, financial reporting, reconciliations, tax support, and accounting software skills.",
     h1: "Accountant Resume Template",
     intro:
-      "Hiring teams for accounting roles look for reliable financial accuracy and strong reporting discipline. This template helps you present reconciliations, close cycle work and system skills in a clear format that works for ATS screening and hiring manager review.",
+      "Hiring teams for accounting roles look for reliable financial accuracy and strong reporting discipline. This template helps you present reconciliations, close cycle work and system skills in a clear format for hiring manager review.",
     bestFor: [
       "Accountants handling general ledger, reconciliations and month end close tasks.",
       "Bookkeeping professionals moving into broader accounting roles.",
@@ -855,7 +855,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use role specific terms naturally, including reconciliations, AP/AR, financial reporting and month end close.",
       "Include software names exactly as listed in job posts, such as QuickBooks, Excel and ERP platforms.",
-      "Keep headings standard so ATS can parse accounting experience, skills and education correctly.",
+      "Keep headings standard so reviewers can identify accounting experience, skills and education correctly.",
       "Add both technical keywords and process terms to reflect day-to-day accounting responsibilities.",
     ],
     writingTips: [
@@ -910,7 +910,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Use exact role terms like branding, layout design, typography and visual communication from job descriptions.",
       "List tool names clearly, including Adobe Illustrator, Photoshop, InDesign and Figma where relevant.",
       "Include both creative and execution keywords to reflect concept to delivery work.",
-      "Keep section labels simple so ATS can identify skills, experience and portfolio context correctly.",
+      "Keep section labels simple so reviewers can identify skills, experience and portfolio context correctly.",
     ],
     writingTips: [
       "Describe what design problem you solved, not just what asset you created.",
@@ -946,7 +946,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Administrative assistant resume template focused on scheduling, office coordination, communication, documentation, and administrative support.",
     h1: "Administrative Assistant Resume Template",
     intro:
-      "Administrative assistant roles depend on precision, communication and reliable follow through. This template helps you organize calendar support, documentation and office coordination achievements into a resume format that is easy for ATS tools and hiring teams to review.",
+      "Administrative assistant roles depend on precision, communication and reliable follow through. This template helps you organize calendar support, documentation and office coordination achievements into a resume format that is easy for hiring teams to review.",
     bestFor: [
       "Administrative assistants supporting executives, teams or department operations.",
       "Office coordinators handling scheduling, documentation and communication workflows.",
@@ -963,7 +963,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use job post language such as calendar management, office coordination and administrative support.",
       "Include software skills explicitly, especially Microsoft Office, Google Workspace and CRM tools.",
-      "Keep headings conventional so ATS can parse responsibilities and systems experience accurately.",
+      "Keep headings conventional so reviewers can identify responsibilities and systems experience accurately.",
       "Add practical workflow terms like documentation, correspondence and scheduling support.",
     ],
     writingTips: [
@@ -1000,7 +1000,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Customer success manager resume template focused on client retention, onboarding, renewals, account growth, and SaaS customer relationships.",
     h1: "Customer Success Manager Resume Template",
     intro:
-      "Customer success teams are measured on retention, expansion and customer outcomes, not just support responsiveness. This template helps you present onboarding execution, churn reduction efforts, QBR ownership and account growth contributions in a way ATS systems and hiring managers can evaluate quickly.",
+      "Customer success teams are measured on retention, expansion and customer outcomes, not just support responsiveness. This template helps you present onboarding execution, churn reduction efforts, QBR ownership and account growth contributions in a way hiring managers can evaluate quickly.",
     bestFor: [
       "Customer success managers owning onboarding, adoption and renewal outcomes in SaaS teams.",
       "CS professionals managing strategic accounts, customer health scores and expansion opportunities.",
@@ -1017,8 +1017,8 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use role terms naturally, including customer onboarding, renewals, retention, churn reduction and account growth.",
       "Include SaaS and CRM keywords from postings where they match your actual experience.",
-      "Write out business metrics clearly so ATS can parse renewal and customer health context.",
-      "Keep section headings standard so systems can classify summary, experience and skills correctly.",
+      "Write out business metrics clearly so reviewers can identify renewal and customer health context.",
+      "Keep section headings standard so reviewers can identify summary, experience and skills correctly.",
     ],
     writingTips: [
       "Lead bullets with outcomes, then show the customer success actions that produced them.",
@@ -1054,7 +1054,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Registered nurse practitioner resume template focused on patient assessment, treatment planning, clinical documentation, primary care, and advanced nursing skills.",
     h1: "Registered Nurse Practitioner Resume Template",
     intro:
-      "Nurse practitioner hiring teams look for clear evidence of advanced clinical judgment, patient management and documentation quality. This template helps you present patient assessment, diagnosis, treatment planning and chronic disease management in a practical format for ATS review and clinical hiring decisions.",
+      "Nurse practitioner hiring teams look for clear evidence of advanced clinical judgment, patient management and documentation quality. This template helps you present patient assessment, diagnosis, treatment planning and chronic disease management in a practical format for clinical hiring decisions.",
     bestFor: [
       "Registered nurse practitioners applying to primary care, family practice or outpatient NP roles.",
       "NP candidates managing diagnosis, treatment planning and medication management workflows.",
@@ -1070,9 +1070,9 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use role relevant terms from postings, such as patient assessment, diagnosis, treatment planning and primary care.",
-      "Include complete credential wording and common abbreviations where applicable for ATS matching.",
-      "Mention EHR and clinical documentation explicitly so systems and recruiters can parse core workflow skills.",
-      "Keep chronology and section names clear to avoid ATS ambiguity across licenses, experience and certifications.",
+      "Include complete credential wording and common abbreviations so reviewers can identify your credentials.",
+      "Mention EHR and clinical documentation explicitly so reviewers can identify core workflow skills.",
+      "Keep chronology and section names clear so reviewers can identify licenses, experience and certifications.",
     ],
     writingTips: [
       "Prioritize clinical outcomes and patient management scope over broad duty lists.",
@@ -1108,7 +1108,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Financial analyst resume template focused on financial modeling, forecasting, budgeting, reporting, Excel, FP&A, and business analysis.",
     h1: "Financial Analyst Resume Template",
     intro:
-      "Financial analyst hiring teams expect strong modeling discipline and clear business storytelling. This template helps you present FP&A work, variance analysis, budgeting support and reporting outcomes in a format that reads well in ATS scans and recruiter reviews.",
+      "Financial analyst hiring teams expect strong modeling discipline and clear business storytelling. This template helps you present FP&A work, variance analysis, budgeting support and reporting outcomes in a format that reads well in recruiter reviews.",
     bestFor: [
       "Financial analysts supporting budgeting, forecasting and monthly performance reporting.",
       "FP&A candidates building financial models and business planning recommendations.",
@@ -1124,7 +1124,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use job post language naturally, including financial modeling, forecasting, budgeting, FP&A and variance analysis.",
-      "Include full tool names and core finance terms so ATS systems can map your skills accurately.",
+      "Include full tool names and core finance terms so a reviewer can see your skills.",
       "Keep section headings conventional: Summary, Experience, Skills, Education, Certifications.",
       "Show both technical analysis and business communication keywords across your bullets.",
     ],
@@ -1143,7 +1143,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "Should I mention Excel explicitly even for senior analyst roles?",
         answer:
-          "Yes. Excel remains a core requirement for many analyst roles and naming it helps both ATS filtering and recruiter screening.",
+          "Yes. Excel remains a core requirement for many analyst roles and naming it helps reviewers see that skill.",
       },
       {
         question: "How do I show FP&A experience clearly?",
@@ -1162,7 +1162,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Operations manager resume template focused on process improvement, team leadership, workflow optimization, logistics, and operational performance.",
     h1: "Operations Manager Resume Template",
     intro:
-      "Operations manager resumes should show execution leadership and measurable efficiency gains. This template helps you present process improvement work, logistics coordination, KPI ownership and team leadership in a way ATS tools and hiring managers can quickly evaluate.",
+      "Operations manager resumes should show execution leadership and measurable efficiency gains. This template helps you present process improvement work, logistics coordination, KPI ownership and team leadership in a way hiring managers can quickly evaluate.",
     bestFor: [
       "Operations managers leading daily workflows across multi team business functions.",
       "Professionals improving process reliability, cost control and operational efficiency.",
@@ -1178,7 +1178,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use posting keywords naturally, including process improvement, workflow optimisation, logistics, KPIs and operational efficiency.",
-      "Include standard section names so ATS systems can parse leadership and operations experience correctly.",
+      "Include standard section names so reviewers can identify leadership and operations experience correctly.",
       "Write out measurable outcomes in your bullets instead of generic management claims.",
       "List tools or systems relevant to operations tracking and reporting where applicable.",
     ],
@@ -1232,8 +1232,8 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use jobpost language naturally: recruitment, onboarding, employee relations, HR operations, compliance and workforce planning.",
-      "Include HR systems and process terms clearly so ATS can classify operational HR experience.",
-      "Keep section labels conventional for better ATS parsing of leadership and policy work.",
+      "Include HR systems and process terms clearly so reviewers can identify operational HR experience.",
+      "Keep section labels conventional so reviewers can identify leadership and policy work.",
       "Avoid unsupported keyword lists and align each term to real achievements in experience bullets.",
     ],
     writingTips: [
@@ -1286,8 +1286,8 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use posting terms naturally, including rehabilitation, treatment planning, patient assessment, mobility training and clinical documentation.",
-      "Include complete credential and licensure wording where relevant for ATS matching.",
-      "Use standard section headings so systems can parse clinical experience and certifications clearly.",
+      "Include complete credential and licensure wording so reviewers can identify your credentials.",
+      "Use standard section headings so reviewers can identify clinical experience and certifications clearly.",
       "Mention care setting context to align your profile with target role requirements.",
     ],
     writingTips: [
@@ -1305,7 +1305,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "Should I include clinical documentation systems on my resume?",
         answer:
-          "Yes. Documentation workflow experience is important in many PT roles and helps ATS and hiring teams assess readiness.",
+          "Yes. Documentation workflow experience is important in many PT roles and helps hiring teams assess readiness.",
       },
       {
         question: "How do I present treatment planning experience clearly?",
@@ -1324,7 +1324,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Product manager resume template focused on product strategy, roadmaps, agile teams, user research, stakeholder management, and product launches.",
     h1: "Product Manager Resume Template",
     intro:
-      "Product manager resumes need to show strategic thinking and execution ownership across teams. This template helps you present roadmap planning, user research insights, sprint execution, stakeholder alignment and launch outcomes in language that ATS systems and hiring managers can quickly assess.",
+      "Product manager resumes need to show strategic thinking and execution ownership across teams. This template helps you present roadmap planning, user research insights, sprint execution, stakeholder alignment and launch outcomes in language that hiring managers can quickly assess.",
     bestFor: [
       "Product managers owning roadmap priorities, delivery planning and launch execution.",
       "PM candidates working with agile teams across engineering, design and business stakeholders.",
@@ -1340,7 +1340,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use role specific terms from postings naturally, such as roadmap, product strategy, agile, sprint planning, user research and product launches.",
-      "Include both discovery and delivery keywords so ATS captures full PM responsibilities.",
+      "Include both discovery and delivery keywords so reviewers can identify full PM responsibilities.",
       "Keep section labels standard for better parsing of experience, skills, and outcomes.",
       "Use measurable outcomes to support claims around prioritization and execution impact.",
     ],
@@ -1378,7 +1378,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Software developer resume template focused on programming skills, web development, APIs, frameworks, agile teams, and technical projects.",
     h1: "Software Developer Resume Template",
     intro:
-      "Software developer hiring teams want clear evidence that you can build, debug and ship reliable features. This template helps you present programming strengths, project ownership and collaboration with product and QA in language that works for ATS scans and technical interview screening.",
+      "Software developer hiring teams want clear evidence that you can build, debug and ship reliable features. This template helps you present programming strengths, project ownership and collaboration with product and QA in language that works for technical interview screening.",
     bestFor: [
       "Software developers applying for front end, back end or full stack roles.",
       "Developers with project driven experience in web applications and API integrations.",
@@ -1395,7 +1395,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use exact role keywords naturally, such as software developer, APIs, JavaScript, Python and agile workflows.",
       "Include complete framework and tool names as listed in target job descriptions.",
-      "Keep section headings standard so ATS can parse skills, projects and experience clearly.",
+      "Keep section headings standard so reviewers can identify skills, projects and experience clearly.",
       "Balance technical keywords with business facing outcomes in bullet points.",
     ],
     writingTips: [
@@ -1432,7 +1432,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Executive assistant resume template focused on calendar management, executive support, meeting coordination, travel planning, and office operations.",
     h1: "Executive Assistant Resume Template",
     intro:
-      "Executive assistant roles require high trust coordination and consistent follow through. This template helps you present executive scheduling, communication support and operational reliability in a format that ATS systems and hiring managers can review quickly.",
+      "Executive assistant roles require high trust coordination and consistent follow through. This template helps you present executive scheduling, communication support and operational reliability in a format that hiring managers can review quickly.",
     bestFor: [
       "Executive assistants supporting founders, senior leadership or department heads.",
       "Administrative professionals handling high volume scheduling and meeting preparation.",
@@ -1449,7 +1449,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use posting language such as executive support, calendar management, travel coordination and office operations.",
       "Include software skills clearly, especially calendar, communication and documentation platforms.",
-      "Keep chronology and section names simple so ATS can parse responsibilities accurately.",
+      "Keep chronology and section names simple so reviewers can identify responsibilities accurately.",
       "Use practical workflow terms instead of generic assistant buzzwords.",
     ],
     writingTips: [
@@ -1486,7 +1486,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Data scientist resume template focused on machine learning, Python, SQL, statistics, predictive analytics, data visualization, and business impact.",
     h1: "Data Scientist Resume Template",
     intro:
-      "Data scientist resumes should show both modeling depth and business value. This template helps you present machine learning projects, statistical reasoning and decision impact in a structure that ATS tools and technical hiring teams can evaluate efficiently.",
+      "Data scientist resumes should show both modeling depth and business value. This template helps you present machine learning projects, statistical reasoning and decision impact in a structure that technical hiring teams can evaluate efficiently.",
     bestFor: [
       "Data scientists building predictive models and analytical solutions for product or business teams.",
       "Candidates applying to machine learning, experimentation or applied analytics roles.",
@@ -1503,7 +1503,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Include role relevant terms from postings, such as machine learning, feature engineering, predictive modelling and experimentation.",
       "Name tools and libraries explicitly when relevant, including Python ecosystem and SQL workflows.",
-      "Use clear section labels so ATS can parse technical skills and project outcomes effectively.",
+      "Use clear section labels so reviewers can identify technical skills and project outcomes effectively.",
       "Balance modeling keywords with practical business impact language.",
     ],
     writingTips: [
@@ -1526,7 +1526,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "Do ATS systems parse technical libraries and tools well?",
         answer:
-          "Generally yes when listed clearly with standard names in skills and project descriptions.",
+          "List them with standard names in the skills and project descriptions so a reviewer can identify them. StudiosisLab has not tested whether an applicant-tracking system reads them.",
       },
     ],
     relatedTemplateIds: ["t043", "t060", "t065"],
@@ -1540,7 +1540,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Social media manager resume template focused on content strategy, campaign management, engagement growth, social analytics, and brand awareness.",
     h1: "Social Media Manager Resume Template",
     intro:
-      "Social media manager hiring teams look for strategic planning and consistent execution, not only posting frequency. This template helps you present content strategy, campaign performance and audience growth in a way ATS systems and marketing leaders can quickly understand.",
+      "Social media manager hiring teams look for strategic planning and consistent execution, not only posting frequency. This template helps you present content strategy, campaign performance and audience growth in a way marketing leaders can quickly understand.",
     bestFor: [
       "Social media managers leading multi channel content and campaign execution.",
       "Marketers responsible for engagement growth, community responses and brand consistency.",
@@ -1557,7 +1557,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use role keywords naturally, including content strategy, social analytics, engagement growth and campaign management.",
       "Include platform and tooling terms from postings where they match your experience.",
-      "Keep bullets readable and outcome driven so ATS and recruiters can scan quickly.",
+      "Keep bullets readable and outcome driven so reviewers can scan quickly.",
       "Combine creative and performance language to reflect full social ownership.",
     ],
     writingTips: [
@@ -1610,7 +1610,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use posting terminology naturally, such as occupational therapy, patient assessment, treatment planning and adaptive equipment.",
-      "Include complete credential and licensure wording so ATS can match clinical requirements.",
+      "Include complete credential and licensure wording so reviewers can identify clinical requirements.",
       "Use standard section headers for easier parsing of experience and certifications.",
       "Reference care setting context when it aligns with the target employer environment.",
     ],
@@ -1648,7 +1648,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Business development manager resume template focused on lead generation, client acquisition, partnerships, pipeline management, and revenue growth.",
     h1: "Business Development Manager Resume Template",
     intro:
-      "Business development manager hiring teams look for growth outcomes backed by consistent execution. This template helps you present lead generation, partnership development and pipeline performance in language that ATS systems and hiring managers can quickly assess.",
+      "Business development manager hiring teams look for growth outcomes backed by consistent execution. This template helps you present lead generation, partnership development and pipeline performance in language that hiring managers can quickly assess.",
     bestFor: [
       "Business development managers owning outbound strategy, pipeline growth and deal progression.",
       "Professionals focused on client acquisition, account expansion and strategic partnerships.",
@@ -1665,8 +1665,8 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use target role terms naturally, including business development, client acquisition, pipeline management and partnerships.",
       "Include measurable revenue or pipeline indicators to support growth claims with concrete outcomes.",
-      "List CRM and reporting tools clearly for ATS matching against required platform experience.",
-      "Keep headings clean and standard so systems can parse sales, strategy and management contributions.",
+      "List CRM and reporting tools clearly so reviewers can identify your skills.",
+      "Keep headings clean and standard so reviewers can identify sales, strategy and management contributions.",
     ],
     writingTips: [
       "Frame each major bullet with market opportunity, action taken and growth result.",
@@ -1718,7 +1718,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use posting keywords naturally, including customer support, ticket resolution, CRM and call center experience.",
-      "Include both communication skills and platform/tool terminology for balanced ATS matching.",
+      "Include both communication skills and platform/tool terminology so reviewers can identify your skills.",
       "Keep role titles and dates clear so systems can interpret support experience chronology accurately.",
       "Use standard section names to improve parsing of skills, work history and service metrics.",
     ],
@@ -1810,7 +1810,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Supply chain manager resume template focused on logistics, procurement, inventory management, vendor coordination, forecasting, and supply chain optimization.",
     h1: "Supply Chain Manager Resume Template",
     intro:
-      "Supply chain manager resumes need to show how operational decisions improve flow, cost and reliability. This template helps you present logistics leadership, procurement strategy and inventory optimization in language ATS systems and hiring teams can evaluate quickly.",
+      "Supply chain manager resumes need to show how operational decisions improve flow, cost and reliability. This template helps you present logistics leadership, procurement strategy and inventory optimization in language hiring teams can evaluate quickly.",
     bestFor: [
       "Supply chain managers overseeing logistics, procurement and inventory planning across operations.",
       "Professionals managing vendor performance, fulfillment consistency and cost optimization initiatives.",
@@ -1827,7 +1827,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     atsTips: [
       "Use role specific language naturally, including logistics, procurement, inventory management and supply chain optimization.",
       "Include forecasting and vendor management terms from target job descriptions when relevant.",
-      "Use clear section headings so ATS can parse operations achievements and tool proficiency accurately.",
+      "Use clear section headings so reviewers can identify operations achievements and tool proficiency accurately.",
       "Support keyword usage with measurable outcomes such as lead time, cost or service level improvements.",
     ],
     writingTips: [
@@ -1869,7 +1869,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "&#x20;Anyone who wants the final format to be download as PNG or PDF",
     ],
     whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details in text, not only in images", "Read the downloaded PDF before you submit it"],
+    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
     writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
     faq: [
       {
@@ -1893,7 +1893,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "anyone looking to download as PDF or PNG",
     ],
     whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details in text, not only in images", "Read the downloaded PDF before you submit it"],
+    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
     writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
     faq: [
       {
@@ -1917,7 +1917,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Anyone who wants to edit and download in PDF & PNG format&#x20;",
     ],
     whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details in text, not only in images", "Read the downloaded PDF before you submit it"],
+    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
     writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
     faq: [
       {
@@ -1941,7 +1941,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Downloading as PDF or PNG",
     ],
     whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details in text, not only in images", "Read the downloaded PDF before you submit it"],
+    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
     writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
     faq: [
       {

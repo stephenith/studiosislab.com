@@ -50,7 +50,7 @@ const faqItems = [
   {
     question: "Are resume templates ATS-friendly?",
     answer:
-      "StudiosisLab does not test Resume Templates in applicant-tracking systems. Read the downloaded PDF before you submit it.",
+      "The current PDF download is an image of your resume and does not contain selectable text. StudiosisLab has not tested these PDFs in applicant-tracking systems. Check the employer’s file requirements before applying.",
   },
   {
     question: "Where is my invoice saved?",

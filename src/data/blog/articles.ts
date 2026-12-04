@@ -282,10 +282,11 @@ export const blogArticles: BlogArticle[] = [
     slug: "how-to-choose-the-right-resume-template",
     title: "How to Choose the Right Resume Template for Your Role",
     description:
-      "Choose a resume template based on your target role, experience level, ATS readability, and design style without overcomplicating your job search.",
+      "Choose a resume template based on your target role, experience level, and design style without overcomplicating your job search.",
     excerpt:
       "A practical framework to pick the right resume template for fresher, mid-level, and specialized roles.",
     publishedAt: "2026-06-14",
+    updatedAt: "2026-12-04",
     category: "Resume",
     tags: ["resume template", "ATS resume format", "job applications", "resume design"],
     readTime: "2 min read",
@@ -294,7 +295,7 @@ export const blogArticles: BlogArticle[] = [
         heading: "Start with role clarity before design choice",
         paragraphs: [
           "The best resume template depends first on the role you are targeting, not the most decorative layout.",
-          "A clean role-matched Resume Template is easier for a person to scan. StudiosisLab does not test Resume Templates in applicant-tracking systems.",
+          "A clean role-matched Resume Template is easier for a person to scan. The current PDF download is an image of your resume and does not contain selectable text. StudiosisLab has not tested these PDFs in applicant-tracking systems. Check the employer’s file requirements before applying.",
         ],
         links: [{ label: "Build your resume", href: "/resume" }],
       },
@@ -1006,6 +1007,7 @@ export const blogArticles: BlogArticle[] = [
     excerpt:
       "A practical way to structure a resume so a person can read it. This is not a test result from an applicant-tracking system.",
     publishedAt: "2026-05-12",
+    updatedAt: "2026-12-04",
     category: "Resume",
     tags: ["ATS resume", "resume format", "job applications", "resume builder"],
     readTime: "2 min read",
@@ -1021,7 +1023,7 @@ export const blogArticles: BlogArticle[] = [
         heading: "Use a clean section structure",
         paragraphs: [
           "Prioritize standard headings such as Summary, Experience, Education, Skills, and Projects. Avoid unusual section names that can confuse automated parsing.",
-          "Keep chronology consistent and use one date format throughout the document. This improves both ATS extraction and recruiter scanning speed.",
+          "Keep chronology consistent and use one date format throughout the document. This makes the resume easier for a person to scan. The current StudiosisLab PDF download is an image and does not contain selectable text.",
         ],
         bullets: [
           "One-column layout for maximum parser reliability",

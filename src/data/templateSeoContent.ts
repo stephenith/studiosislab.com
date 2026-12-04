@@ -1131,7 +1131,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     writingTips: [
       "Lead with outcome first bullets that connect analysis to planning or performance decisions.",
       "Quantify improvements such as forecast accuracy, reporting speed or cost visibility gains.",
-      "Explain model purpose briefly so reviewers see business context, not just spreadsheet work.",
+      "The sample says “Develop and maintain financial models to evaluate and project company performance,” which names the work but not the inputs or the decision. An illustration of the fuller pattern, not a line on this template, is: “Compared the sales forecast with actual orders, traced the gap to one product line, and recommended a smaller next-month forecast.” Name your sources, the comparison or model you ran, and the decision or result it supported. Use your own facts, and omit a figure you cannot support.",
       "Avoid broad finance jargon and keep examples tied to real responsibilities.",
     ],
     faq: [

@@ -1216,9 +1216,10 @@ export const blogArticles: BlogArticle[] = [
     excerpt:
       "Replace duty-based lines with high-impact achievement bullets recruiters can evaluate quickly.",
     publishedAt: "2026-05-09",
+    updatedAt: "2026-12-06",
     category: "Resume",
     tags: ["achievement bullets", "resume writing", "interviews"],
-    readTime: "1 min read",
+    readTime: "2 min read",
     sections: [
       {
         heading: "Why most bullets underperform",
@@ -1230,20 +1231,31 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Use an action-impact structure",
         paragraphs: [
-          "A reliable format is: action verb + what changed + result metric. Keep each bullet concise and specific.",
-          "Example: 'Redesigned onboarding flow, reducing time-to-first-action by 27% and improving trial activation quality.'",
+          "Build each bullet from facts you can explain. Ask: What task did you personally do? Which records, requests or tools did you use? What did you change, compare or create? What output or supported result followed?",
+          "Fictional example—use it only as a writing pattern. Before: “Responsible for onboarding.” After: “Rewrote the onboarding instructions into a step-by-step setup guide for new users.” The revision names the action and output. Include a percentage only when you can support it with evidence from your own work.",
         ],
       },
       {
         heading: "What to quantify",
         paragraphs: [
           "Quantify time saved, conversion improvements, cost reduction, error rate decline, ticket volume reduction, throughput gains, or delivery speed.",
-          "If exact numbers are confidential, use percentage ranges or directional improvements with context.",
         ],
         bullets: [
           "Before/after performance",
           "Scale of ownership (team, users, projects)",
           "Cross-functional impact",
+        ],
+      },
+      {
+        heading: "When you do not have a number",
+        paragraphs: [
+          "A useful bullet can name a report, guide, analysis or other output without claiming an unmeasured improvement. A recommendation is not an adopted decision: write “recommended” if that is all you can support. Do not say it was implemented or produced a result unless you know that happened.",
+        ],
+        bullets: [
+          "Use a number only if you can explain its source and are permitted to disclose it.",
+          "Describe a recommendation as a recommendation; do not claim an adopted decision or measured result without evidence.",
+          "Exclude confidential revenue, customer information and personal data. Do not assume percentages or ranges are safe to disclose.",
+          "If you have no supportable figure, leave it out and name the action and output instead.",
         ],
       },
       {

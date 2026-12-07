@@ -5,7 +5,7 @@ import SectionBlock from "@/components/legal/SectionBlock";
 export const metadata: Metadata = {
   title: "Free Online Resume Builder | StudiosisLab",
   description:
-    "Build a resume in the browser from a Resume Template or a blank page. Sign in with Google to save it. Download a PDF, or a PNG on a larger screen. No payment is required today.",
+    "Build a resume in the browser from a Resume Template or a blank page. Sign in with Google to save it. Download a PDF or a PNG. No payment is required today.",
   alternates: {
     canonical: "/resume-builder",
   },
@@ -37,7 +37,7 @@ const resumeFaqItems = [
   {
     question: "Can I use the builder on mobile?",
     answer:
-      "Yes. On a phone, choosing a Resume Template opens the phone editor. PDF download is available there. PNG download is for a larger screen.",
+      "Yes. On a phone, choosing a Resume Template opens the phone editor. PDF and PNG downloads are available there.",
   },
   {
     question: "Are templates suitable for ATS workflows?",

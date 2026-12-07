@@ -1671,14 +1671,14 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     writingTips: [
       "Frame each major bullet with market opportunity, action taken and growth result.",
       "Show how you collaborated with sales, marketing and product teams to move deals forward.",
-      "Use practical metrics such as pipeline value, qualified opportunities or win rate improvements.",
+      "Name the prospecting work and the opportunity it produced before you add a figure. An illustration, not a line on this template: “Contacted facilities managers from the inquiry list, confirmed budget and timing with four of them, and recorded those four as qualified opportunities.” The action is the outreach and the qualification check. The output is the qualified opportunities. Add pipeline value, a win rate or closed revenue only when that figure comes from your own work.",
       "Avoid generic relationship building language unless it is tied to specific commercial impact.",
     ],
     faq: [
       {
         question: "Which metrics matter most on a business development manager resume?",
         answer:
-          "Pipeline growth, qualified opportunity volume, conversion rates and revenue outcomes are typically the most useful metrics.",
+          "Pipeline growth, qualified opportunity volume, conversion rates and revenue are useful when they come from your own work. If you cannot support a revenue figure, state the prospecting you did and the opportunity stage you reached, and leave the number out.",
       },
       {
         question: "Should partnerships be listed separately from direct sales work?",

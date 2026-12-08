@@ -56,12 +56,8 @@ export default function HomeApps() {
             key={app.href}
             href={app.href}
             surface={app.surface}
-            className="relative flex min-h-[8.5rem] flex-col overflow-hidden rounded-2xl border border-black/5 bg-white p-4 text-left text-zinc-900 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+            className={`relative flex min-h-[8.5rem] flex-col rounded-2xl border border-black/5 p-4 text-left text-zinc-900 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${app.tint}`}
           >
-            <span
-              aria-hidden
-              className={`pointer-events-none absolute inset-x-0 top-0 h-[2.125rem] rounded-t-2xl ${app.tint}`}
-            />
             <Image
               src={app.icon}
               alt=""

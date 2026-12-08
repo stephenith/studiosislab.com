@@ -235,10 +235,6 @@ export default function EditorShell({
 
   const [filename, setFilename] = useState("Untitled Resume");
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
-  const [isAdOpen, setIsAdOpen] = useState(false);
-  const [pendingExport, setPendingExport] = useState<
-    null | { format: "pdf" | "png"; pages: number[] }
-  >(null);
   const [selectedDownloadFormat, setSelectedDownloadFormat] = useState<"pdf" | "png">(
     "pdf"
   );
@@ -361,21 +357,6 @@ export default function EditorShell({
     },
     [editor?.addImageFromUrl, editor?.docId]
   );
-
-  const handleAdComplete = useCallback(() => {
-    if (!pendingExport) {
-      setIsAdOpen(false);
-      return;
-    }
-    const { format, pages } = pendingExport;
-    setPendingExport(null);
-    setIsAdOpen(false);
-    const exported =
-      format === "pdf" ? editor?.exportPDF?.(pages) === true : editor?.exportPNG?.(pages) === true;
-    if (exported) {
-      trackEvent("export_success", { format, flow: "resume_editor" });
-    }
-  }, [editor, pendingExport]);
 
   const rawZoomPercent =
     editor?.getZoomPercent?.() ?? Math.round((editor?.zoom ?? 1) * 100);
@@ -1692,11 +1673,19 @@ export default function EditorShell({
                     format: selectedDownloadFormat,
                     flow: "resume_editor",
                   });
-                  setPendingExport({ format: selectedDownloadFormat, pages: selectedPages });
-                  setIsAdOpen(true);
+                  const exported =
+                    selectedDownloadFormat === "pdf"
+                      ? editor?.exportPDF?.(selectedPages) === true
+                      : editor?.exportPNG?.(selectedPages) === true;
+                  if (exported) {
+                    trackEvent("export_success", {
+                      format: selectedDownloadFormat,
+                      flow: "resume_editor",
+                    });
+                  }
                 }}
               >
-                Continue
+                Download
               </button>
             </div>
           </div>
@@ -1740,40 +1729,6 @@ export default function EditorShell({
                 Cancel
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {isAdOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" />
-
-          <div className="relative w-[860px] max-w-[95vw] rounded-2xl bg-white shadow-2xl border p-6">
-            <div className="flex items-center justify-between">
-              <div className="text-base font-semibold text-zinc-900">Finish export</div>
-              <button
-                className="text-sm text-zinc-500 hover:text-zinc-700"
-                onClick={() => setIsAdOpen(false)}
-                type="button"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-600">
-              When you continue, your selected pages will be exported in the format you chose. You can
-              close this dialog to go back without exporting.
-            </div>
-
-            <div className="mt-4 text-sm text-zinc-700">Ready when you are.</div>
-
-            <button
-              className="mt-4 w-full rounded-xl bg-black px-4 py-3 text-sm text-white"
-              onClick={handleAdComplete}
-              type="button"
-            >
-              Continue to download
-            </button>
           </div>
         </div>
       )}

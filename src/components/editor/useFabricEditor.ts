@@ -16,6 +16,7 @@ import { jsPDF } from "jspdf";
 import { getSystemTemplateById } from "@/data/systemTemplates/registry";
 import { toHexColor } from "@/lib/color";
 import { auth } from "@/lib/firebaseAuth";
+import { noteGuestResumeEdit } from "@/components/editor/GuestResumeSignInPrompt";
 import { useAuthUser } from "@/lib/useAuthUser";
 import { createResumeDoc, getResumeDoc, updateResumeDoc, updateResumeThumbnail } from "@/lib/resumeDocs";
 import { generateResumeThumbnail } from "@/lib/resumePreviewExport";
@@ -684,6 +685,7 @@ export function useFabricEditor({
   const [docAutosaveRevision, setDocAutosaveRevision] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isDocDataReady, setIsDocDataReady] = useState(false);
+  const guestPromptArmedRef = useRef(false);
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>(null);
 
   const bgColorRef = useRef(bgColor);
@@ -1814,6 +1816,7 @@ export function useFabricEditor({
     redoRef.current = [];
     docRevisionRef.current += 1;
     markDirtyRef.current(snap);
+    if (guestPromptArmedRef.current && !auth.currentUser) noteGuestResumeEdit();
   }, [getCanvas, serialize]);
 
   useEffect(() => {
@@ -3553,7 +3556,8 @@ try {
         objectAdded: (e: any) => {
           applyRotationDefaults(e?.target);
           updateLayers();
-          if (e?.target?.role === "grid") return;
+          const role = e?.target?.role;
+          if (role === "grid" || role === "pageBackground" || role === "page-bg" || role === "pageBg") return;
           if (!isApplyingRef.current) pushHistory("added");
         },
         objectRemoved: (e: any) => {
@@ -4399,6 +4403,10 @@ try {
   const treatBlank = isNewVariant || (isTemplateVariant && isBlank);
 
   useEffect(() => {
+    guestPromptArmedRef.current = false;
+  }, [initialTemplateId, mode, resolvedDocId]);
+
+  useEffect(() => {
     if (!isDocVariant) {
       setIsDocDataReady(true);
       return;
@@ -4410,8 +4418,8 @@ try {
     }
     if (authLoading) return;
     if (!user) {
-      setLoadError("Please login to load your resume");
-      setIsDocDataReady(true);
+      setLoadError("Sign in to open this saved resume.");
+      setIsDocDataReady(false);
       return;
     }
 
@@ -4567,6 +4575,9 @@ try {
 
         await applySnapshotRef.current(snapshotForLoad);
         if (cancelled) return;
+        window.setTimeout(() => {
+          if (!cancelled) guestPromptArmedRef.current = true;
+        }, 400);
 
         autosaveRevisionRef.current = Number(snapshotForLoad?.autosaveRevision || 0);
         setDocAutosaveRevision(autosaveRevisionRef.current);

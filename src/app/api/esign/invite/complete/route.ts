@@ -4,6 +4,9 @@ import { getPublicAppUrl } from "@/lib/getPublicAppUrl";
 import { renderEsignEmailHeader } from "@/lib/mail/esignEmailLayout";
 import { sendEmail } from "@/lib/mail/sendEmail";
 import { buildAuditRecord, appendAuditCertificatePage } from "@/lib/esignAudit";
+import { decideInviteCompletion } from "@/lib/esignAccess";
+import { readEsignOriginalFile } from "@/lib/esignDocumentBytes";
+import { buildSignedPdf, type SignaturePlacement } from "@/lib/esignSignatureImage";
 import {
   ESIGN_TARGET_ERRORS,
   mergeRecipientPlacement,
@@ -117,8 +120,12 @@ function resolveAppOrigin(req: NextRequest): string {
   }
 }
 
-function buildCompletionDownloadUrl(appOrigin: string, documentId: string): string {
-  return `${appOrigin}/api/esign/download?documentId=${encodeURIComponent(documentId)}&final=1`;
+function buildCompletionDownloadUrl(
+  appOrigin: string,
+  documentId: string,
+  inviteToken: string
+): string {
+  return `${appOrigin}/tools/esign/${encodeURIComponent(documentId)}?token=${encodeURIComponent(inviteToken)}`;
 }
 
 function collectCompletionRecipients(
@@ -175,7 +182,7 @@ async function sendCompletionEmails(params: {
 
   const attachmentNote = includeAttachment
     ? "A copy of the final signed PDF is attached to this email."
-    : "The final signed PDF is available using the download link below.";
+    : "Sign in with Google to open the completed agreement.";
 
   const emailHtml = (recipient: string, role: "Sender" | "Signer") => `
 <!doctype html>
@@ -223,7 +230,7 @@ ${renderEsignEmailHeader("Final Signed Document")}
                   font-size:14px;
                   font-weight:600;
                 ">
-                  Download Final Signed PDF
+                  Open signed agreement
                 </a>
               </td>
             </tr>
@@ -367,16 +374,36 @@ export async function POST(req: NextRequest) {
 
     const inviteDoc = inviteSnap.docs[0];
     const inviteData = inviteDoc.data() as any;
-
-    // Ensure recipient is the one completing (or set on first completion).
-    if (inviteData.recipientUid && inviteData.recipientUid !== uid) {
+    const completion = decideInviteCompletion({
+      callerUid: uid,
+      presentedToken: token,
+      invite: {
+        token: typeof inviteData.token === "string" ? inviteData.token : null,
+        status: typeof inviteData.status === "string" ? inviteData.status : null,
+        recipientUid:
+          typeof inviteData.recipientUid === "string" ? inviteData.recipientUid : null,
+        expiresAt: toDate(inviteData.expiresAt),
+      },
+      now: new Date(),
+    });
+    if (!completion.ok) {
+      return new Response(JSON.stringify({ ok: false, error: completion.error }), {
+        status: completion.status,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (completion.alreadyCompleted) {
       return new Response(
         JSON.stringify({
-          ok: false,
-          error: "You are not allowed to complete this invite",
+          ok: true,
+          alreadyCompleted: true,
+          signedPdfUrl:
+            typeof inviteData.signedPdfUrl === "string" ? inviteData.signedPdfUrl : null,
+          signedPdfPath:
+            typeof inviteData.signedPdfPath === "string" ? inviteData.signedPdfPath : null,
         }),
         {
-          status: 403,
+          status: 200,
           headers: { "Content-Type": "application/json" },
         }
       );
@@ -452,16 +479,8 @@ export async function POST(req: NextRequest) {
     let finalized = false;
 
     try {
-    // Generate final signed PDF by reusing the existing export route.
-    const origin = req.nextUrl.origin;
-    const exportRes = await fetch(`${origin}/api/esign/export`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ documentId, placements: allPlacements }),
-    });
-
-    if (!exportRes.ok) {
-      const text = await exportRes.text().catch(() => "");
+    const original = await readEsignOriginalFile(documentId);
+    if (!original.ok || !original.contentType.includes("pdf")) {
       await releaseRecipientCompletion(
         inviteDoc.ref,
         claim.claimId,
@@ -470,7 +489,7 @@ export async function POST(req: NextRequest) {
       return new Response(
         JSON.stringify({
           ok: false,
-          error: `Failed to generate signed PDF: ${text || exportRes.status}`,
+          error: "Failed to generate signed PDF",
         }),
         {
           status: 500,
@@ -479,8 +498,43 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const pdfArrayBuffer = await exportRes.arrayBuffer();
-    const pdfBuffer = Buffer.from(pdfArrayBuffer);
+    const signaturePlacements: SignaturePlacement[] = [];
+    for (const item of allPlacements) {
+      if (!item || typeof item !== "object") {
+        await releaseRecipientCompletion(
+          inviteDoc.ref,
+          claim.claimId,
+          claim.previousStatus
+        );
+        return new Response(
+          JSON.stringify({ ok: false, error: "Failed to generate signed PDF" }),
+          { status: 500, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      const row = item as Record<string, unknown>;
+      if (typeof row.imageDataUrl !== "string" || row.imageDataUrl.length === 0) {
+        await releaseRecipientCompletion(
+          inviteDoc.ref,
+          claim.claimId,
+          claim.previousStatus
+        );
+        return new Response(
+          JSON.stringify({ ok: false, error: "Failed to generate signed PDF" }),
+          { status: 500, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      signaturePlacements.push({
+        page: Number(row.page) || 1,
+        xNorm: Number(row.xNorm) || 0,
+        yNorm: Number(row.yNorm) || 0,
+        wNorm: Number(row.wNorm) || 0,
+        hNorm: Number(row.hNorm) || 0,
+        imageDataUrl: row.imageDataUrl,
+        locked: row.locked === true,
+      });
+    }
+    const signedBytes = await buildSignedPdf(original.bytes, signaturePlacements);
+    const pdfBuffer = Buffer.from(signedBytes);
 
     // Build base audit record (hash and storage paths filled in below).
     const senderEmail: string =
@@ -594,7 +648,7 @@ export async function POST(req: NextRequest) {
         now instanceof Date ? now.toISOString() : String(now ?? "");
       const docName = (docData.fileName as string | undefined) || "Document";
       const appOrigin = resolveAppOrigin(req);
-      const downloadUrl = buildCompletionDownloadUrl(appOrigin, documentId);
+      const downloadUrl = buildCompletionDownloadUrl(appOrigin, documentId, token);
       const recipients = collectCompletionRecipients(senderEmail, clientEmail);
 
       if (recipients.length > 0) {

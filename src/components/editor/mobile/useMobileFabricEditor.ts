@@ -100,6 +100,9 @@ import {
   setStarRatingValueOnGroup,
 } from "@/lib/editor/starRating/starRatingFactory";
 import { commitMobileResumeDoc, getResumeDoc, updateResumeThumbnail } from "@/lib/resumeDocs";
+import { deleteAutosaveDraft, readAutosaveDraft, saveAutosaveDraft } from "@/lib/editor/autosaveStore";
+import { mobileGuestDraftKey } from "@/lib/editor/mobileGuestDraft";
+import { noteGuestResumeEdit } from "@/components/editor/GuestResumeSignInPrompt";
 import { normalizeToFabricJson } from "@/lib/editor/fabricJson";
 import {
   describePhoneResumeLoadFailure,
@@ -224,6 +227,8 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
   const saveQueuedRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressDirtyRef = useRef(false);
+  const guestMigratedUidRef = useRef<string | null>(null);
+  const guestPromptArmedRef = useRef(false);
   const objectUrlsRef = useRef<string[]>([]);
   const viewStateRef = useRef<MobileViewportState>({ zoom: 1, panX: 0, panY: 0 });
   const baseZoomRef = useRef(1);
@@ -645,12 +650,22 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
     [fitToContainer, scrollPageIntoView]
   );
 
+  useEffect(() => {
+    guestPromptArmedRef.current = false;
+    if (loading) return;
+    const id = window.setTimeout(() => {
+      guestPromptArmedRef.current = true;
+    }, 800);
+    return () => window.clearTimeout(id);
+  }, [blank, docId, loading, templateId]);
+
   const markUnsaved = useCallback(() => {
     if (suppressDirtyRef.current) return;
     saveGenRef.current += 1;
     setSaveError(null);
     setSaveStatus((status) => (status === "stale" ? status : "unsaved"));
-  }, []);
+    if (!user?.uid && guestPromptArmedRef.current) noteGuestResumeEdit();
+  }, [user?.uid]);
 
   const setDocTitle = useCallback(
     (title: string) => {
@@ -713,11 +728,40 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
       return false;
     }
     const canvas = canvasRef.current;
-    if (!canvas || !user?.uid) {
+    if (!canvas) {
       saveStatusRef.current = "error";
       setSaveStatus("error");
-      setSaveError("Sign in again to save this resume.");
+      setSaveError("The editor isn't ready to store this draft yet.");
       return false;
+    }
+    if (!user?.uid) {
+      rememberPageEdits();
+      const payload = mobileSavePayload({
+        shape: shapeRef.current,
+        serverPages: serverPagesRef.current,
+        activeIndex: stackMetaRef.current ? -1 : activePageRef.current,
+        activeJson: stackMetaRef.current ? { objects: [] } : serializeCanvasForSave(canvas),
+      });
+      const pages = payload.pagesData || (payload.canvasJson ? [payload.canvasJson] : serverPagesRef.current);
+      try {
+        await saveAutosaveDraft({
+          key: mobileGuestDraftKey({ uid: null, blank, templateId }),
+          snapshot: { pages, title: docTitle || "Untitled Resume" },
+          hash: String(Date.now()),
+          revision: 1,
+          updatedAt: Date.now(),
+        });
+        saveStatusRef.current = "saved";
+        setSaveStatus("saved");
+        setSaveError(null);
+        return true;
+      } catch (err) {
+        console.error("[mobile-editor] Local draft failed", err);
+        saveStatusRef.current = "error";
+        setSaveStatus("error");
+        setSaveError("This browser couldn't store the draft. Nothing was saved to an account.");
+        return false;
+      }
     }
     rememberPageEdits();
     const activeJson = serializeCanvasForSave(canvas);
@@ -829,7 +873,7 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
         setSaveKick((value) => value + 1);
       }
     }
-  }, [docTitle, pathname, rememberPageEdits, router, templateId, user?.uid]);
+  }, [blank, docTitle, pathname, rememberPageEdits, router, templateId, user?.uid]);
 
   useEffect(() => {
     if (saveStatus !== "unsaved") return;
@@ -1010,6 +1054,30 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
           stage = "hydrate_render";
           await renderStackedPages(serverPagesRef.current, { activeIndex: 0, fit: true });
         }
+        if (decision.type !== "document" && !cancelled) {
+          const signedDraft = user?.uid
+            ? await readAutosaveDraft(mobileGuestDraftKey({ uid: user.uid, blank, templateId })).catch(() => null)
+            : null;
+          const anonymousDraft = await readAutosaveDraft(
+            mobileGuestDraftKey({ uid: null, blank, templateId })
+          ).catch(() => null);
+          const localDraft =
+            Array.isArray(signedDraft?.snapshot?.pages) && signedDraft.snapshot.pages.length
+              ? signedDraft
+              : Array.isArray(anonymousDraft?.snapshot?.pages) && anonymousDraft.snapshot.pages.length
+                ? anonymousDraft
+                : null;
+          const localPages = localDraft?.snapshot?.pages;
+          if (Array.isArray(localPages) && localPages.length) {
+            serverPagesRef.current = localPages;
+            if (localPages.length > 1) shapeRef.current = "pages";
+            if (typeof localDraft?.snapshot?.title === "string" && localDraft.snapshot.title) {
+              setDocTitleState(localDraft.snapshot.title);
+            }
+            setPageCount(localPages.length);
+            await renderStackedPages(localPages, { activeIndex: 0, fit: true });
+          }
+        }
         if (cancelled) return;
         loadedKeyRef.current = key;
         setSaveStatus("idle");
@@ -1028,6 +1096,20 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
       cancelled = true;
     };
   }, [authReady, blank, canvasEpoch, canvasReady, docId, reloadNonce, renderStackedPages, templateId, user]);
+
+  useEffect(() => {
+    if (!user?.uid || !canvasReady || loading || docId) return;
+    if (guestMigratedUidRef.current === user.uid) return;
+    guestMigratedUidRef.current = user.uid;
+    const anonKey = mobileGuestDraftKey({ uid: null, blank, templateId });
+    void (async () => {
+      const draft = await readAutosaveDraft(anonKey).catch(() => null);
+      const pages = draft?.snapshot?.pages;
+      if (!Array.isArray(pages) || !pages.length) return;
+      const ok = await save();
+      if (ok) await deleteAutosaveDraft(anonKey).catch(() => {});
+    })();
+  }, [blank, canvasReady, docId, loading, save, templateId, user?.uid]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -1582,14 +1664,14 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
   const uploadImages = useCallback(
     async (files: File[]) => {
       const canvas = canvasRef.current;
-      if (!canvas || !user?.uid) {
-        setActionNotice("Sign in again before uploading a photo.");
+      if (!canvas || !authReady) {
+        setActionNotice("The editor isn't ready for a photo yet.");
         return;
       }
       const page = pageSizeRef.current;
       const result = await processLocalImageFiles({
         files,
-        uid: user.uid,
+        uid: user?.uid || "anonymous",
         docId: docIdRef.current || "draft",
         addImageFromUrl: async (url, meta) => {
           const obj = await addMobileImage(canvas, url, page, meta);
@@ -1605,7 +1687,7 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
       });
       setActionNotice(result.uploadedCount ? null : "That photo could not be added. Try Upload again.");
     },
-    [markUnsaved, offsetNewObjectToActivePage, pageRectForObject, selectObject, user?.uid]
+    [authReady, markUnsaved, offsetNewObjectToActivePage, pageRectForObject, selectObject, user?.uid]
   );
 
   const updateSelectedText = useCallback(

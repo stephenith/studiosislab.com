@@ -45,15 +45,14 @@ export function UploadPanel({ onClose, editor }: UploadPanelProps) {
     fileInputRef.current?.click();
   };
 
+  const assetUid = user?.uid || "anonymous";
+
   const loadAssets = useCallback(async () => {
-    if (!user?.uid) {
-      setAssets([]);
-      return;
-    }
+    if (authLoading) return;
     setLoading(true);
     setError(null);
     try {
-      const rows = await listAssets(user.uid);
+      const rows = await listAssets(assetUid);
       setAssets(rows);
     } catch (err) {
       console.error("[UploadPanel] load local assets failed", err);
@@ -62,7 +61,7 @@ export function UploadPanel({ onClose, editor }: UploadPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [user?.uid]);
+  }, [assetUid, authLoading]);
 
   useEffect(() => {
     void loadAssets();
@@ -109,7 +108,7 @@ export function UploadPanel({ onClose, editor }: UploadPanelProps) {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files?.length) return;
-    if (authLoading || !user?.uid) {
+    if (authLoading) {
       setError("Please wait, loading user session...");
       e.target.value = "";
       return;
@@ -120,7 +119,7 @@ export function UploadPanel({ onClose, editor }: UploadPanelProps) {
 
     const { failedCount } = await processLocalImageFiles({
       files: Array.from(files),
-      uid: user.uid,
+      uid: assetUid,
       docId: String(editor?.docId || "draft"),
       addImageFromUrl: editor?.addImageFromUrl,
     });

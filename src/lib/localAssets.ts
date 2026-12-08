@@ -76,6 +76,24 @@ export async function deleteOldAssets(ttlDays: number): Promise<number> {
   return removed;
 }
 
+export async function adoptGuestAssets(uid: string): Promise<void> {
+  const owner = String(uid || "").trim();
+  if (!owner || owner === "anonymous") return;
+  const all = (await entries(assetStore)) as Array<[string, LocalAssetRecord]>;
+  await Promise.all(
+    all
+      .filter(([, value]) => value?.uid === "anonymous" && value.assetId)
+      .map(async ([, value]) => {
+        const next: LocalAssetRecord = {
+          ...value,
+          uid: owner,
+          lastAccessAt: Date.now(),
+        };
+        await set(value.assetId, next, assetStore);
+      })
+  );
+}
+
 export async function listAssets(uid: string): Promise<LocalAssetRecord[]> {
   const all = (await entries(assetStore)) as Array<[string, LocalAssetRecord]>;
   return all

@@ -41,6 +41,7 @@ import { doc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { HOME_LOGOS_DARK } from "@/components/home/homeLogoAssets";
 import BrandLoadMark from "@/components/brand/BrandLoadMark";
 import { endGalleryEditorOpen } from "@/lib/editor/galleryEditorOpen";
+import { GuestResumeSignInPrompt } from "@/components/editor/GuestResumeSignInPrompt";
 import { auth } from "@/lib/firebaseAuth";
 import { db } from "@/lib/firebaseData";
 import { trackEvent } from "@/lib/analytics";
@@ -349,11 +350,7 @@ export default function EditorShell({
       const files = extractImageFiles(e.dataTransfer.files || []);
       if (!files.length) return;
 
-      const uid = auth.currentUser?.uid;
-      if (!uid) {
-        console.warn("[editor-drop] user session not ready; ignoring dropped files");
-        return;
-      }
+      const uid = auth.currentUser?.uid || "anonymous";
 
       await processLocalImageFiles({
         files,
@@ -748,7 +745,9 @@ export default function EditorShell({
                 : autosaveStatus === "syncing"
                   ? "Syncing..."
                   : autosaveStatus === "offlinePending"
-                    ? "Offline changes pending"
+                    ? auth.currentUser
+                      ? "Offline changes pending"
+                      : "Saved on this device"
                     : "All changes saved"}
             </span>
           )}
@@ -989,6 +988,7 @@ export default function EditorShell({
           {editor.loadError}
         </div>
       )}
+      <GuestResumeSignInPrompt />
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Left sidebar: icon strip + expandable panels (Canva/LidoJS style) */}
@@ -1790,12 +1790,7 @@ export default function EditorShell({
             return;
           }
 
-          const uid = auth.currentUser?.uid;
-          if (!uid) {
-            console.warn("[editor-upload] user session not ready; ignoring local image upload");
-            e.target.value = "";
-            return;
-          }
+          const uid = auth.currentUser?.uid || "anonymous";
 
           try {
             await processLocalImageFiles({

@@ -36,6 +36,8 @@ import { MOBILE_SHAPE_CHOICES, MOBILE_TEXT_FONTS } from "@/components/editor/mob
 import { useMobileFabricEditor } from "@/components/editor/mobile/useMobileFabricEditor";
 import BrandLoadMark from "@/components/brand/BrandLoadMark";
 import { endGalleryEditorOpen } from "@/lib/editor/galleryEditorOpen";
+import { GuestResumeSignInPrompt } from "@/components/editor/GuestResumeSignInPrompt";
+import { useAuth } from "@/lib/useAuth";
 import { SYSTEM_TEMPLATES } from "@/data/systemTemplates/registry";
 
 type MobileEditorShellProps = {
@@ -489,6 +491,7 @@ function CropChrome({
 }
 
 export default function MobileEditorShell({ templateId, docId, blank = false }: MobileEditorShellProps) {
+  const { user } = useAuth();
   const editor = useMobileFabricEditor({ templateId, docId, blank });
   const shellRef = useRef<HTMLElement>(null);
   const [tool, setTool] = useState<DockTool | null>(null);
@@ -798,11 +801,16 @@ export default function MobileEditorShell({ templateId, docId, blank = false }: 
       </div>
 
       <div className="flex max-h-[54%] min-h-0 flex-col overflow-hidden">
-      {editor.saveStatus === "saving" || editor.saveStatus === "unsaved" || editor.saveStatus === "error" || editor.saveStatus === "stale" ? (
+      {editor.saveStatus === "saving" ||
+      editor.saveStatus === "unsaved" ||
+      editor.saveStatus === "error" ||
+      editor.saveStatus === "stale" ||
+      (editor.saveStatus === "saved" && !user) ? (
         <p className="shrink-0 bg-white px-3 py-1 text-center text-xs text-zinc-600" aria-live="polite">
-          {saveStatusLabel(editor.saveStatus)}
+          {!user && editor.saveStatus === "saved" ? "Saved on this device" : saveStatusLabel(editor.saveStatus)}
         </p>
       ) : null}
+      <GuestResumeSignInPrompt />
       <p className="sr-only" aria-live="polite">
         {`Page ${editor.pageIndex + 1} of ${editor.pageCount}`}
       </p>

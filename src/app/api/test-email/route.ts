@@ -1,6 +1,16 @@
+import { testEmailIsPubliclyCallable } from "@/lib/esignAccess";
 import { sendEmail } from "@/lib/mail/sendEmail";
 
 export async function GET() {
+  if (
+    !testEmailIsPubliclyCallable({
+      NODE_ENV: process.env.NODE_ENV,
+      VERCEL_ENV: process.env.VERCEL_ENV,
+    })
+  ) {
+    return new Response(null, { status: 404 });
+  }
+
   try {
     await sendEmail({
       to: "pstephen027@gmail.com",

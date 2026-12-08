@@ -324,6 +324,8 @@ function EsignPdfViewerInner(
     showStaticTarget = false,
     useFinalPdf = false,
     onSignaturesPainted,
+    authorization = null,
+    inviteRef,
     touchChrome = false,
     viewScale = 1,
     selectedPage = null,
@@ -350,6 +352,8 @@ function EsignPdfViewerInner(
     showStaticTarget?: boolean;
     useFinalPdf?: boolean;
     onSignaturesPainted?: () => void;
+    authorization?: string | null;
+    inviteRef?: React.MutableRefObject<string | null>;
     touchChrome?: boolean;
     viewScale?: number;
     selectedPage?: number | null;
@@ -700,19 +704,24 @@ function EsignPdfViewerInner(
 
         (pdfjsLib as any).GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
 
+        if (!authorization) return;
+        const invite = inviteRef?.current?.trim() || "";
         const url = `/api/esign/download?documentId=${encodeURIComponent(
           documentId
-        )}${useFinalPdf ? "&final=1" : ""}`;
+        )}${useFinalPdf ? "&final=1" : ""}${
+          invite ? `&invite=${encodeURIComponent(invite)}` : ""
+        }`;
+        const authHeaders = { Authorization: authorization };
         const sharedBytes = useFinalPdf
           ? await (async () => {
-              const response = await fetch(url);
+              const response = await fetch(url, { headers: authHeaders });
               if (!response.ok) {
                 throw new Error("Failed to render document");
               }
               return new Uint8Array(await response.arrayBuffer());
             })()
           : await loadEsignOriginalPreview(documentId, async () => {
-          const response = await fetch(url);
+          const response = await fetch(url, { headers: authHeaders });
           if (!response.ok) {
             throw new Error("Failed to render document");
           }
@@ -911,7 +920,7 @@ function EsignPdfViewerInner(
       pageRenderTaskRef.current.clear();
     };
     // PDF pages only rerender when document/zoom/source change. Signatures are rendered in a separate effect.
-  }, [documentId, zoomMode, zoomScale, containerWidth, useFinalPdf, touchChrome]);
+  }, [documentId, zoomMode, zoomScale, containerWidth, useFinalPdf, touchChrome, authorization, inviteRef]);
 
   useEffect(() => {
     if (!touchChrome || loading) return;
@@ -1470,6 +1479,27 @@ export default function EsignViewerClient({
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const isRecipientMode = Boolean(token);
+  const inviteRef = useRef<string | null>(null);
+  inviteRef.current = token;
+  const [esignAuthorization, setEsignAuthorization] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) {
+      setEsignAuthorization(null);
+      return;
+    }
+    let alive = true;
+    user
+      .getIdToken()
+      .then((value) => {
+        if (alive) setEsignAuthorization(`Bearer ${value}`);
+      })
+      .catch(() => {
+        if (alive) setEsignAuthorization(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user]);
   const [inviteValid, setInviteValid] = useState<boolean>(false);
   const [inviteValidating, setInviteValidating] = useState<boolean>(Boolean(token));
   const [recipientComplete, setRecipientComplete] = useState(false);
@@ -2125,16 +2155,21 @@ export default function EsignViewerClient({
   // Start the original download as soon as the sender is known so it overlaps
   // Firestore metadata. A same-tab upload already stored these bytes.
   useEffect(() => {
-    if (!user || !documentId) return;
-    const url = `/api/esign/download?documentId=${encodeURIComponent(documentId)}`;
+    if (!user || !documentId || !esignAuthorization) return;
+    const invite = inviteRef.current?.trim() || "";
+    const url = `/api/esign/download?documentId=${encodeURIComponent(documentId)}${
+      invite ? `&invite=${encodeURIComponent(invite)}` : ""
+    }`;
     loadEsignOriginalPreview(documentId, async () => {
-      const response = await fetch(url);
+      const response = await fetch(url, {
+        headers: { Authorization: esignAuthorization },
+      });
       if (!response.ok) throw new Error("Failed to download document");
       return new Uint8Array(await response.arrayBuffer());
     }).catch(() => {
       // The PDF viewer surfaces the failure if the bytes are still unavailable.
     });
-  }, [user, documentId]);
+  }, [user, documentId, esignAuthorization]);
 
   useEffect(() => {
     if (
@@ -2868,6 +2903,26 @@ export default function EsignViewerClient({
       : signatureLocked,
     isRecipientMode ? "recipient" : "sender"
   );
+  const downloadCompletedAgreement = async () => {
+    if (!user) return;
+    const idToken = await user.getIdToken();
+    const invite = token ? `&invite=${encodeURIComponent(token)}` : "";
+    const response = await fetch(
+      `/api/esign/download?documentId=${encodeURIComponent(documentId)}&final=1${invite}`,
+      { headers: { Authorization: `Bearer ${idToken}` } }
+    );
+    if (!response.ok) return;
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = "signed-agreement.pdf";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(objectUrl);
+  };
+
   const handleDownloadSignedCopy = async () => {
     if (signatures.length === 0 || !hasLockedSignature || downloading) return;
     setDownloadError(null);
@@ -2884,7 +2939,10 @@ export default function EsignViewerClient({
       }));
       const res = await fetch("/api/esign/export", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(esignAuthorization ? { Authorization: esignAuthorization } : {}),
+        },
         body: JSON.stringify({ documentId, placements }),
       });
       if (!res.ok) {
@@ -3216,6 +3274,8 @@ export default function EsignViewerClient({
               <EsignPdfViewer
                 ref={viewerRef}
                 documentId={documentId}
+                authorization={esignAuthorization}
+                inviteRef={inviteRef}
                 activeSignature={activeSignature}
                 placing={placing}
                 onSignaturePlaced={() => setPlacing(false)}
@@ -3304,12 +3364,13 @@ export default function EsignViewerClient({
           </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
             {recipientFinished ? (
-              <a
-                href={`/api/esign/download?documentId=${encodeURIComponent(documentId)}&final=1`}
+              <button
+                type="button"
+                onClick={() => void downloadCompletedAgreement()}
                 className="inline-flex w-full items-center justify-center rounded-lg bg-orange-500 px-3 py-2 text-xs font-medium text-white hover:bg-orange-600"
               >
                 Download completed agreement
-              </a>
+              </button>
             ) : (
             <button
               type="button"

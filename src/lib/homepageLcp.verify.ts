@@ -1,5 +1,6 @@
 /**
- * Homepage LCP: below-fold dock illustrations lazy-load; hero stays eager.
+ * Homepage LCP: the first screen is text plus small app icons.
+ * The large hero logo is gone, and below-fold illustrations stay lazy.
  * Run: npx --yes tsx src/lib/homepageLcp.verify.ts
  */
 import assert from "node:assert/strict";
@@ -23,9 +24,36 @@ for (const rel of [
   assert.ok(src.includes('decoding="async"'), `${rel} must decode the illustration asynchronously`);
 }
 
+const page = read("src/app/page.tsx");
+assert.match(page, /HOME_LOGOS_LIGHT\.header/);
+assert.doesNotMatch(page, /min-h-\[calc\(100dvh-6rem\)\] flex-col">\s*<HeroSection/);
+
 const hero = read("src/components/HeroSection.tsx");
-assert.ok(hero.includes("HOME_LOGOS_LIGHT.heroLab"));
-assert.ok(hero.includes("priority"));
-assert.equal(hero.includes('loading="lazy"'), false);
+assert.match(hero, /Namaste World!|NamasteWorld/);
+assert.match(hero, /Create/);
+assert.match(hero, /documents/);
+assert.match(hero, /for FREE\./);
+assert.equal(hero.includes("HOME_LOGOS_LIGHT.heroLab"), false);
+assert.equal(hero.includes("priority"), false);
+assert.equal(hero.includes("fetchPriority"), false);
+assert.equal(hero.includes("<Dock"), false);
+assert.equal(hero.includes('from "./Dock"'), false);
+
+const apps = read("src/components/home/HomeApps.tsx");
+for (const href of ["/resume", "/tools", "/dashboard/login", "/games", "/tools/invoice"]) {
+  assert.ok(apps.includes(`href: "${href}"`), `apps must link to ${href}`);
+}
+assert.match(apps, /Edit free\. Sign in to save\./);
+assert.match(apps, /PDF signing needs Google sign-in\./);
+assert.match(apps, /Invite-only access\./);
+assert.match(apps, /Four games\. No account\./);
+assert.match(apps, /Saved in this browser\./);
+assert.match(apps, /grid-cols-2/);
+assert.match(apps, /md:grid-cols-3/);
+assert.match(apps, /xl:grid-cols-5/);
+assert.match(apps, /loading="lazy"/);
+assert.match(apps, /fetchPriority="low"/);
+assert.equal(apps.includes('fetchPriority="high"'), false);
+assert.doesNotMatch(apps, /\bpriority\b/);
 
 console.log("homepageLcp.verify: pass");

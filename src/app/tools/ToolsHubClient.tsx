@@ -49,7 +49,13 @@ type RecentAgreementItem = {
   auditId?: string | null;
 };
 
-function PdfThumbnail({ url }: { url?: string | null }) {
+function PdfThumbnail({
+  url,
+  authorization,
+}: {
+  url?: string | null;
+  authorization?: string | null;
+}) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<"idle" | "loading" | "ready" | "unavailable">(
@@ -63,8 +69,13 @@ function PdfThumbnail({ url }: { url?: string | null }) {
       setPhase("unavailable");
       return;
     }
+    if (!authorization) {
+      setPhase("loading");
+      return;
+    }
 
     const safeUrl: string = url;
+    const authHeaders = { Authorization: authorization };
 
     setPhase("loading");
 
@@ -82,7 +93,7 @@ function PdfThumbnail({ url }: { url?: string | null }) {
       // Small ranged read: enough to validate PDF magic without downloading the full file twice.
       try {
         const res = await fetch(u, {
-          headers: { Range: "bytes=0-1023" },
+          headers: { ...authHeaders, Range: "bytes=0-1023" },
           cache: "no-store",
         });
         if (!res.ok) return false;
@@ -117,7 +128,16 @@ function PdfThumbnail({ url }: { url?: string | null }) {
         (pdfjsLib as any).GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const loadingTask = (pdfjsLib as any).getDocument(safeUrl);
+        const pdfResponse = await fetch(safeUrl, {
+          headers: authHeaders,
+          cache: "no-store",
+        });
+        if (!pdfResponse.ok) {
+          setPhase("unavailable");
+          return;
+        }
+        const pdfBytes = new Uint8Array(await pdfResponse.arrayBuffer());
+        const loadingTask = (pdfjsLib as any).getDocument({ data: pdfBytes });
         const pdf = await loadingTask.promise;
 
         if (cancelled) return;
@@ -170,7 +190,7 @@ function PdfThumbnail({ url }: { url?: string | null }) {
         c.height = 0;
       }
     };
-  }, [url]);
+  }, [url, authorization]);
 
   return (
     <div
@@ -239,6 +259,25 @@ function ToolsSignInLink() {
 export default function EsignToolsPage() {
   const router = useRouter();
   const { user, authReady } = useAuth();
+  const [downloadAuthorization, setDownloadAuthorization] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) {
+      setDownloadAuthorization(null);
+      return;
+    }
+    let alive = true;
+    user
+      .getIdToken()
+      .then((value) => {
+        if (alive) setDownloadAuthorization(`Bearer ${value}`);
+      })
+      .catch(() => {
+        if (alive) setDownloadAuthorization(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user]);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -1002,7 +1041,7 @@ export default function EsignToolsPage() {
                     key={docItem.id}
                     className="flex w-full flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition hover:border-zinc-300 hover:shadow-md"
                   >
-                    <PdfThumbnail url={thumbUrl} />
+                    <PdfThumbnail url={thumbUrl} authorization={downloadAuthorization} />
                     <div className="text-sm font-semibold leading-tight truncate">
                       {docItem.fileName}
                     </div>

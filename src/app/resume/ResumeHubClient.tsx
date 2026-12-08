@@ -20,7 +20,6 @@ import {
 import { db } from "@/lib/firebaseData";
 import { useAuth } from "@/lib/useAuth";
 import { trackEvent } from "@/lib/analytics";
-import { isSafeInternalNextPath } from "@/lib/safeNextPath";
 import {
   editorHrefForViewport,
   phoneEditorViewportMatch,
@@ -377,22 +376,13 @@ export default function ResumeTemplatesPage({
     setFilterKey("all");
   }, []);
 
-  const getLoginPathWithNext = useCallback((nextPath: string) => {
-    if (!isSafeInternalNextPath(nextPath)) return "/login";
-    return `/login?next=${encodeURIComponent(nextPath)}`;
-  }, []);
-
   const openEditor = useCallback(
     (target: EditorOpenTarget) => {
       if (!authReady) return;
-      const href = editorHrefForViewport(target, phoneEditorViewportMatch());
-      if (user) {
-        router.push(href);
-        return;
-      }
-      router.push(getLoginPathWithNext(href));
+      if (target.docId && !user) return;
+      router.push(editorHrefForViewport(target, phoneEditorViewportMatch()));
     },
-    [authReady, getLoginPathWithNext, router, user]
+    [authReady, router, user]
   );
 
   const openTemplate = useCallback(
@@ -439,7 +429,7 @@ export default function ResumeTemplatesPage({
             Find a <span className="text-violet-600">Resume Template</span> and start editing.
           </h1>
           <p className="mx-auto mt-4 max-w-lg text-sm text-zinc-600 sm:text-base">
-            Search role and open a Resume Template. Sign in with Google to edit, save and download. A saved resume stays with that account. You can re-edit or delete it from this hub anytime you like.
+            Search role and open a Resume Template. You can edit and download without an account. Sign in with Google to save a resume to your account and open it on another device.
           </p>
           {isGuest ? (
             <p className="mx-auto mt-3 max-w-lg text-xs text-zinc-500 sm:text-sm">

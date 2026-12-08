@@ -65,8 +65,10 @@ assert.match(mobile, /editor\.loadError/);
 assert.match(mobile, /editor\.loading/);
 
 const authGate = readFileSync(path.join(__dirname, "../../components/editor/EditorAuthGate.tsx"), "utf8");
-assert.match(authGate, /endGalleryEditorOpen/);
-assert.match(authGate, /Redirecting/);
+assert.match(authGate, /Opening editor/);
+assert.doesNotMatch(authGate, /Redirecting/);
+assert.doesNotMatch(authGate, /getLoginRedirectUrl/);
+assert.doesNotMatch(authGate, /endGalleryEditorOpen/);
 
 const desktopTemplate = readFileSync(
   path.join(__dirname, "../../app/editor/template/[templateId]/page.tsx"),

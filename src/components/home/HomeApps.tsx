@@ -1,0 +1,78 @@
+import Image from "next/image";
+import { HomeCtaLink } from "@/components/analytics/HomeCtaLink";
+
+const APPS = [
+  {
+    href: "/resume",
+    surface: "home_app_resume",
+    title: "Resume",
+    description: "Edit free. Sign in to save.",
+    icon: "/dock/resume.svg",
+    tint: "bg-violet-50",
+  },
+  {
+    href: "/tools",
+    surface: "home_app_esign",
+    title: "E-sign",
+    description: "PDF signing needs Google sign-in.",
+    icon: "/dock/esign.svg",
+    tint: "bg-sky-50",
+  },
+  {
+    href: "/dashboard/login",
+    surface: "home_app_publisher",
+    title: "Publisher",
+    description: "Invite-only access.",
+    icon: "/dock/docs.svg",
+    tint: "bg-amber-50",
+  },
+  {
+    href: "/games",
+    surface: "home_app_games",
+    title: "Games",
+    description: "Four games. No account.",
+    icon: "/dock/games.svg",
+    tint: "bg-emerald-50",
+  },
+  {
+    href: "/tools/invoice",
+    surface: "home_app_invoice",
+    title: "Invoice",
+    description: "Saved in this browser.",
+    icon: "/dock/invoice.svg",
+    tint: "bg-rose-50",
+  },
+] as const;
+
+export default function HomeApps() {
+  return (
+    <section className="mx-auto mt-8 w-full max-w-6xl sm:mt-12 lg:mt-16" aria-labelledby="home-apps-heading">
+      <h2 id="home-apps-heading" className="px-1 text-sm font-medium text-zinc-700">
+        Apps
+      </h2>
+      <div className="mt-3 grid grid-cols-2 justify-items-stretch gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {APPS.map((app) => (
+          <HomeCtaLink
+            key={app.href}
+            href={app.href}
+            surface={app.surface}
+            className={`flex min-h-[8.5rem] flex-col rounded-2xl border border-black/5 p-4 text-left text-zinc-900 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${app.tint}`}
+          >
+            <Image
+              src={app.icon}
+              alt=""
+              width={40}
+              height={40}
+              loading="lazy"
+              fetchPriority="low"
+              unoptimized
+              className="h-10 w-10 object-contain object-left"
+            />
+            <span className="mt-3 text-base font-medium leading-tight text-zinc-900">{app.title}</span>
+            <span className="mt-1 text-sm leading-snug text-zinc-500">{app.description}</span>
+          </HomeCtaLink>
+        ))}
+      </div>
+    </section>
+  );
+}

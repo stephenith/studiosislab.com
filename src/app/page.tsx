@@ -9,6 +9,7 @@ import HomeSectionInvoice from "@/components/home/HomeSectionInvoice";
 import HomeSectionResume from "@/components/home/HomeSectionResume";
 import HomeHeaderAuth from "@/components/HomeHeaderAuth";
 import HeroSection from "@/components/HeroSection";
+import HomeApps from "@/components/home/HomeApps";
 import SiteFooter from "@/components/layout/SiteFooter";
 
 export const metadata: Metadata = {
@@ -51,8 +52,9 @@ export default function HomePage() {
           <HomeHeaderAuth />
         </header>
 
-        <section className="flex min-h-[calc(100dvh-6rem)] flex-col">
+        <section className="flex flex-col pb-8 sm:pb-12">
           <HeroSection />
+          <HomeApps />
         </section>
 
         <section className="flex min-h-[calc(100dvh-6rem)] flex-col items-center justify-center px-4 py-6 sm:min-h-[calc(100dvh-6.5rem)] sm:py-8">

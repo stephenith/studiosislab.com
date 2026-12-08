@@ -56,18 +56,23 @@ export default function HomeApps() {
             key={app.href}
             href={app.href}
             surface={app.surface}
-            className={`flex min-h-[8.5rem] flex-col rounded-2xl border border-black/5 p-4 text-left text-zinc-900 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${app.tint}`}
+            className="relative flex min-h-[8.5rem] flex-col overflow-hidden rounded-2xl border border-black/5 bg-white p-4 text-left text-zinc-900 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
           >
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute inset-x-0 top-0 h-[2.125rem] rounded-t-2xl ${app.tint}`}
+            />
             <Image
               src={app.icon}
               alt=""
-              width={40}
-              height={40}
+              width={56}
+              height={56}
               loading="lazy"
               fetchPriority="low"
               unoptimized
-              className="h-10 w-10 object-contain object-left"
+              className="absolute left-4 top-2 z-10 h-14 w-14 object-contain object-left"
             />
+            <span aria-hidden className="h-10" />
             <span className="mt-3 text-base font-medium leading-tight text-zinc-900">{app.title}</span>
             <span className="mt-1 text-sm leading-snug text-zinc-500">{app.description}</span>
           </HomeCtaLink>

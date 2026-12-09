@@ -752,7 +752,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     writingTips: [
       "Describe design challenges and outcomes, not only deliverables.",
-      "Show how your work improved clarity, usability, adoption or conversion where possible.",
+      "Name the research or design work, the finding or artifact, and what you personally did. An illustration, not a line on this template: “Interviewed people who abandoned checkout, found they could not tell which fee was added, and redrew that fee line in the checkout wireframe.” The interviews are the research, the unclear fee is the finding, and the wireframe is the artifact. Say a design was adopted only when you know that happened, and leave out an engagement or conversion figure you cannot support.",
       "Keep bullets tied to one clear decision or contribution each.",
       "Use your portfolio to expand details, and keep resume bullets concise and outcome focused.",
     ],

@@ -182,9 +182,10 @@ function makeThumbnailFromCanvasEl(canvasEl: HTMLCanvasElement, maxW = 360): str
 }
 
 type EditorShellProps =
-  | { variant: "new"; templateId?: never; docId?: never }
-  | { variant: "template"; templateId: string; docId?: never }
-  | { variant: "doc"; docId: string; templateId?: never };
+  | { variant: "new"; templateId?: never; docId?: never; draftId?: never }
+  | { variant: "template"; templateId: string; docId?: never; draftId?: never }
+  | { variant: "doc"; docId: string; templateId?: never; draftId?: never }
+  | { variant: "generated"; draftId: string; templateId?: never; docId?: never };
 
 const PAGE_HEADER_HEIGHT = 48;
 const PAGE_GAP = 48;
@@ -224,6 +225,7 @@ function getAvatarColor(name: string | null | undefined): string {
 export default function EditorShell({
   templateId,
   docId,
+  draftId,
   variant,
 }: EditorShellProps) {
   const router = useRouter();
@@ -257,7 +259,9 @@ export default function EditorShell({
       ? ({ variant, docId } as const)
       : variant === "template"
         ? ({ variant, templateId } as const)
-        : ({ variant: "new" } as const);
+        : variant === "generated"
+          ? ({ variant, draftId } as const)
+          : ({ variant: "new" } as const);
 
   const editor = useFabricEditor(editorParams);
 

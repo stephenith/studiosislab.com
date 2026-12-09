@@ -44,6 +44,7 @@ type MobileEditorShellProps = {
   templateId: string | null;
   docId: string | null;
   blank?: boolean;
+  generatedDraftId?: string | null;
 };
 
 type DockTool = "templates" | "text" | "shapes" | "tables" | "frames" | "upload";
@@ -490,9 +491,14 @@ function CropChrome({
   );
 }
 
-export default function MobileEditorShell({ templateId, docId, blank = false }: MobileEditorShellProps) {
+export default function MobileEditorShell({
+  templateId,
+  docId,
+  blank = false,
+  generatedDraftId = null,
+}: MobileEditorShellProps) {
   const { user } = useAuth();
-  const editor = useMobileFabricEditor({ templateId, docId, blank });
+  const editor = useMobileFabricEditor({ templateId, docId, blank, generatedDraftId });
   const shellRef = useRef<HTMLElement>(null);
   const [tool, setTool] = useState<DockTool | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);

@@ -74,6 +74,7 @@ export type EditorOpenTarget = {
   templateId?: string | null;
   docId?: string | null;
   blank?: boolean;
+  generatedDraftId?: string | null;
 };
 
 function cleanTemplateId(templateId: string | null | undefined): string {
@@ -83,6 +84,11 @@ function cleanTemplateId(templateId: string | null | undefined): string {
 }
 
 export function editorHrefForViewport(target: EditorOpenTarget, phone: boolean): string {
+  const generatedDraftId = String(target.generatedDraftId || "").trim();
+  if (generatedDraftId) {
+    const encoded = encodeURIComponent(generatedDraftId);
+    return phone ? `/editor/mobile/generated/${encoded}` : `/editor/generated/${encoded}`;
+  }
   const docId = String(target.docId || "").trim();
   if (phone) {
     if (docId) {
@@ -99,6 +105,8 @@ export function editorHrefForViewport(target: EditorOpenTarget, phone: boolean):
 
 export function phoneEditorHrefFromDesktopPath(pathname: string): string | null {
   const path = String(pathname || "").split("?")[0];
+  const generated = path.match(/^\/editor\/generated\/([^/]+)$/);
+  if (generated) return `/editor/mobile/generated/${generated[1]}`;
   const template = path.match(/^\/editor\/template\/([^/]+)$/);
   if (template) {
     return editorHrefForViewport({ templateId: decodeURIComponent(template[1]) }, true);

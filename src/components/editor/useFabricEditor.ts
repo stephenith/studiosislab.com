@@ -82,6 +82,11 @@ import {
   readAutosaveDraft,
   saveAutosaveDraft,
 } from "@/lib/editor/autosaveStore";
+import {
+  fabricPageFromAutosaveSnapshot,
+  migrateGeneratedDrafts,
+  readNewestGeneratedDraft,
+} from "@/lib/resumeGenerate/drafts";
 import { ensureObjectId } from "./editor/utils/fabricHelpers";
 import {
   isImageFrame,
@@ -513,18 +518,21 @@ type CloudSaveResult =
   | { ok: false; reason: CloudSaveSkipReason };
 
 type UseFabricEditorParams =
-  | { variant: "new"; templateId?: never; docId?: never }
-  | { variant: "template"; templateId: string; docId?: never }
-  | { variant: "doc"; docId: string; templateId?: never };
+  | { variant: "new"; templateId?: never; docId?: never; draftId?: never }
+  | { variant: "template"; templateId: string; docId?: never; draftId?: never }
+  | { variant: "doc"; docId: string; templateId?: never; draftId?: never }
+  | { variant: "generated"; draftId: string; templateId?: never; docId?: never };
 
 export function useFabricEditor({
   variant,
   templateId: templateIdInput,
   docId: docIdInput,
+  draftId: draftIdInput,
 }: UseFabricEditorParams) {
   const mode = variant;
   const initialTemplateId = templateIdInput;
   const docIdParam = docIdInput;
+  const generatedDraftId = variant === "generated" ? String(draftIdInput || "").trim() : "";
   const canvasRef = useRef<Canvas | null>(null);
   const pageCanvasesRef = useRef<Map<string, Canvas>>(new Map());
   const pageCanvasElementsRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
@@ -1490,20 +1498,22 @@ export function useFabricEditor({
   const getAutosaveDocKey = useCallback(() => {
     const resolvedUser = user ?? auth.currentUser;
     const uid = resolvedUser?.uid || "anonymous";
+    if (mode === "generated" && generatedDraftId) return `${uid}:generated:${generatedDraftId}`;
     const sourceId =
       cloudDocId ||
       resolvedDocId ||
       `${mode}:${String(initialTemplateId || "blank").toLowerCase().trim()}`;
     return `${uid}:${sourceId}`;
-  }, [cloudDocId, initialTemplateId, mode, resolvedDocId, user]);
+  }, [cloudDocId, generatedDraftId, initialTemplateId, mode, resolvedDocId, user]);
 
   const getAutosaveSourceId = useCallback((): string => {
+    if (mode === "generated" && generatedDraftId) return `generated:${generatedDraftId}`;
     return (
       cloudDocId ||
       resolvedDocId ||
       `${mode}:${String(initialTemplateId || "blank").toLowerCase().trim()}`
     );
-  }, [cloudDocId, initialTemplateId, mode, resolvedDocId]);
+  }, [cloudDocId, generatedDraftId, initialTemplateId, mode, resolvedDocId]);
 
   const getAutosaveMetaStorageKey = useCallback(() => {
     return `slb:autosave:meta:${getAutosaveDocKey()}`;
@@ -1667,7 +1677,7 @@ export function useFabricEditor({
         hasPendingSync: false,
       });
       setAutosaveStatus("synced");
-      void deleteAutosaveDraft(getAutosaveDocKey()).catch(() => {});
+      if (mode !== "generated") void deleteAutosaveDraft(getAutosaveDocKey()).catch(() => {});
       return;
     }
     const resolvedUser = user ?? auth.currentUser;
@@ -1734,7 +1744,7 @@ export function useFabricEditor({
           hasPendingSync: false,
         });
         setAutosaveStatus("synced");
-        void deleteAutosaveDraft(getAutosaveDocKey()).catch(() => {});
+        if (mode !== "generated") void deleteAutosaveDraft(getAutosaveDocKey()).catch(() => {});
       } else {
         setAutosaveStatus("saving");
       }
@@ -1875,6 +1885,7 @@ export function useFabricEditor({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (mode === "generated") return;
     if (!isDocDataReady) return;
     const autosaveKey = getAutosaveDocKey();
     if (restoreCheckKeyRef.current === autosaveKey) return;
@@ -4536,6 +4547,7 @@ try {
   ]);
 
   useEffect(() => {
+    if (mode === "generated") return;
     const c = getCanvas();
     if (!c || !canvasReady) return;
     if (isDocVariant && !isDocDataReady) return;
@@ -4611,6 +4623,40 @@ try {
     trimmedDocId,
     treatBlank,
   ]);
+
+  useEffect(() => {
+    if (mode !== "generated" || !generatedDraftId) return;
+    const canvas = getCanvas();
+    if (!canvas || !canvasReady) return;
+    let cancelled = false;
+    const run = async () => {
+      const uid = (user ?? auth.currentUser)?.uid || null;
+      if (uid) await migrateGeneratedDrafts(uid, generatedDraftId).catch(() => {});
+      if (cancelled) return;
+      const record = await readNewestGeneratedDraft(uid, generatedDraftId);
+      if (cancelled) return;
+      const snapshot = fabricPageFromAutosaveSnapshot(record?.snapshot);
+      if (!snapshot) {
+        setLoadError("This generated resume is not on this device.");
+        return;
+      }
+      setLoadError(null);
+      await applySnapshotRef.current(snapshot);
+      if (cancelled) return;
+      const title = String((record?.snapshot as { title?: unknown } | undefined)?.title || "Untitled Resume");
+      setDocTitle(title);
+      lastAppliedTemplateRef.current = `generated:${generatedDraftId}`;
+      undoRef.current = [snapshot];
+      redoRef.current = [];
+      window.setTimeout(() => {
+        if (!cancelled) guestPromptArmedRef.current = true;
+      }, 400);
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [canvasReady, generatedDraftId, getCanvas, mode, user]);
 
   useEffect(() => {
     if (pageSize !== "Custom") {

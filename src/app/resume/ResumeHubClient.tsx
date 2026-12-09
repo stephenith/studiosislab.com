@@ -433,11 +433,20 @@ export default function ResumeTemplatesPage({
           </p>
           {isGuest ? (
             <p className="mx-auto mt-3 max-w-lg text-xs text-zinc-500 sm:text-sm">
-              Sign in with Google to save and edit resumes. No payment is required for the resume features
+              Sign in with Google to save a resume to your account. No payment is required for the resume features
               available today.
             </p>
           ) : null}
         </header>
+
+        <div className="mx-auto mt-6 flex justify-center">
+          <Link
+            href="/resume/generate"
+            className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
+          >
+            Generate a resume
+          </Link>
+        </div>
 
         <div className="mx-auto mt-10 flex w-full max-w-2xl flex-col items-center gap-3 sm:mt-12 sm:gap-3.5">
           <input

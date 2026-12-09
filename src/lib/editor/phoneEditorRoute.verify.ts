@@ -114,6 +114,14 @@ assert.equal(
 );
 
 assert.equal(phoneEditorHrefFromDesktopPath("/editor/template/t001"), "/editor/mobile/template/t001");
+assert.equal(
+  phoneEditorHrefFromDesktopPath("/editor/generated/gen_aaaaaaaaaaaaaaaaaaaa"),
+  "/editor/mobile/generated/gen_aaaaaaaaaaaaaaaaaaaa"
+);
+assert.equal(
+  editorHrefForViewport({ generatedDraftId: "gen_aaaaaaaaaaaaaaaaaaaa" }, false),
+  "/editor/generated/gen_aaaaaaaaaaaaaaaaaaaa"
+);
 assert.equal(phoneEditorHrefFromDesktopPath("/editor/mobile/template/t001"), null);
 assert.equal(phoneEditorHrefFromDesktopPath(`/editor/doc/${DOC}`), `/editor/mobile/template/resume?doc=${DOC}`);
 assert.equal(phoneEditorHrefFromDesktopPath("/editor/new"), "/editor/mobile/template/blank");

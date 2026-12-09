@@ -102,6 +102,11 @@ import {
 import { commitMobileResumeDoc, getResumeDoc, updateResumeThumbnail } from "@/lib/resumeDocs";
 import { deleteAutosaveDraft, readAutosaveDraft, saveAutosaveDraft } from "@/lib/editor/autosaveStore";
 import { mobileGuestDraftKey } from "@/lib/editor/mobileGuestDraft";
+import {
+  migrateGeneratedDrafts,
+  phonePagesFromAutosaveSnapshot,
+  readNewestGeneratedDraft,
+} from "@/lib/resumeGenerate/drafts";
 import { noteGuestResumeEdit } from "@/components/editor/GuestResumeSignInPrompt";
 import { normalizeToFabricJson } from "@/lib/editor/fabricJson";
 import {
@@ -139,6 +144,7 @@ type UseMobileFabricEditorOptions = {
   templateId: string | null;
   docId: string | null;
   blank?: boolean;
+  generatedDraftId?: string | null;
 };
 
 type GestureMode = "none" | "pan" | "pinch" | "move";
@@ -201,7 +207,12 @@ async function preparePhoneSnapshot(
   return { snapshot: prepared, missingAssetIds: hydration.missingAssetIds };
 }
 
-export function useMobileFabricEditor({ templateId, docId, blank = false }: UseMobileFabricEditorOptions) {
+export function useMobileFabricEditor({
+  templateId,
+  docId,
+  blank = false,
+  generatedDraftId = null,
+}: UseMobileFabricEditorOptions) {
   const { user, authReady } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -745,7 +756,7 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
       const pages = payload.pagesData || (payload.canvasJson ? [payload.canvasJson] : serverPagesRef.current);
       try {
         await saveAutosaveDraft({
-          key: mobileGuestDraftKey({ uid: null, blank, templateId }),
+          key: mobileGuestDraftKey({ uid: null, blank, templateId, generatedDraftId }),
           snapshot: { pages, title: docTitle || "Untitled Resume" },
           hash: String(Date.now()),
           revision: 1,
@@ -873,7 +884,7 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
         setSaveKick((value) => value + 1);
       }
     }
-  }, [blank, docTitle, pathname, rememberPageEdits, router, templateId, user?.uid]);
+  }, [blank, docTitle, generatedDraftId, pathname, rememberPageEdits, router, templateId, user?.uid]);
 
   useEffect(() => {
     if (saveStatus !== "unsaved") return;
@@ -919,9 +930,11 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
     const key =
       decision.type === "document"
         ? `doc:${decision.docId}`
-        : blank
-          ? "blank"
-          : `tpl:${templateId || ""}`;
+        : generatedDraftId
+          ? `generated:${generatedDraftId}`
+          : blank
+            ? "blank"
+            : `tpl:${templateId || ""}`;
     if (loadedKeyRef.current === key) return;
 
     let cancelled = false;
@@ -1003,6 +1016,30 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
           }
           stage = "hydrate_render";
           await renderStackedPages(parsed.pages, { activeIndex: 0, fit: true });
+        } else if (generatedDraftId) {
+          stage = "hydrate_render";
+          if (user?.uid) await migrateGeneratedDrafts(user.uid, generatedDraftId).catch(() => {});
+          if (cancelled) return;
+          const record = await readNewestGeneratedDraft(user?.uid, generatedDraftId);
+          const phoneDraft = phonePagesFromAutosaveSnapshot(record?.snapshot, "Untitled Resume");
+          if (!phoneDraft) {
+            failLoad(
+              describePhoneResumeLoadFailure({
+                err: new Error("Generated resume is not on this device."),
+                stage: "hydrate_render",
+                source: "generated",
+              })
+            );
+            return;
+          }
+          serverPagesRef.current = phoneDraft.pages;
+          shapeRef.current = phoneDraft.pages.length > 1 ? "pages" : "canvas";
+          docIdRef.current = null;
+          baseRevisionRef.current = null;
+          baseUpdatedAtRef.current = null;
+          setDocTitleState(phoneDraft.title);
+          setPageCount(phoneDraft.pages.length);
+          await renderStackedPages(phoneDraft.pages, { activeIndex: 0, fit: true });
         } else if (blank || !templateId) {
           const box = { w: 794, h: 1123 };
           pageSizeRef.current = box;
@@ -1054,7 +1091,7 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
           stage = "hydrate_render";
           await renderStackedPages(serverPagesRef.current, { activeIndex: 0, fit: true });
         }
-        if (decision.type !== "document" && !cancelled) {
+        if (decision.type !== "document" && !generatedDraftId && !cancelled) {
           const signedDraft = user?.uid
             ? await readAutosaveDraft(mobileGuestDraftKey({ uid: user.uid, blank, templateId })).catch(() => null)
             : null;
@@ -1095,13 +1132,13 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
     return () => {
       cancelled = true;
     };
-  }, [authReady, blank, canvasEpoch, canvasReady, docId, reloadNonce, renderStackedPages, templateId, user]);
+  }, [authReady, blank, canvasEpoch, canvasReady, docId, generatedDraftId, reloadNonce, renderStackedPages, templateId, user]);
 
   useEffect(() => {
     if (!user?.uid || !canvasReady || loading || docId) return;
     if (guestMigratedUidRef.current === user.uid) return;
     guestMigratedUidRef.current = user.uid;
-    const anonKey = mobileGuestDraftKey({ uid: null, blank, templateId });
+    const anonKey = mobileGuestDraftKey({ uid: null, blank, templateId, generatedDraftId });
     void (async () => {
       const draft = await readAutosaveDraft(anonKey).catch(() => null);
       const pages = draft?.snapshot?.pages;
@@ -1109,7 +1146,7 @@ export function useMobileFabricEditor({ templateId, docId, blank = false }: UseM
       const ok = await save();
       if (ok) await deleteAutosaveDraft(anonKey).catch(() => {});
     })();
-  }, [blank, canvasReady, docId, loading, save, templateId, user?.uid]);
+  }, [blank, canvasReady, docId, generatedDraftId, loading, save, templateId, user?.uid]);
 
   useEffect(() => {
     const viewport = viewportRef.current;

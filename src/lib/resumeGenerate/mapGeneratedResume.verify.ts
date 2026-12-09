@@ -1,0 +1,208 @@
+/**
+ * Generated resumes place confirmed facts and drop fictional sample text.
+ * Run: npx tsx src/lib/resumeGenerate/mapGeneratedResume.verify.ts
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { GENERATION_DESIGNS, type GenerationTemplateId } from "./designs";
+import {
+  desktopGeneratedDraftKey,
+  fabricPageFromAutosaveSnapshot,
+  isGeneratedDraftId,
+  newerDraft,
+  phoneGeneratedDraftKey,
+  phonePagesFromAutosaveSnapshot,
+} from "./drafts";
+import { dictationIsReady } from "./dictation";
+import {
+  defaultSelection,
+  mapGeneratedResume,
+  sectionHidden,
+  snapshotText,
+  textBoxCapacity,
+} from "./mapGeneratedResume";
+import { classifyExtractedPdfText, pdfExtractFailure } from "./pdfText";
+import { mergePdfSuggestion, suggestProfileFromText } from "./pdfSuggest";
+import { emptyResumeProfile, type ResumeProfile } from "./profile";
+
+const root = process.cwd();
+
+function readTemplate(id: GenerationTemplateId) {
+  return JSON.parse(fs.readFileSync(path.join(root, `src/data/template-json/${id}.json`), "utf8"));
+}
+
+function slotIds(id: GenerationTemplateId): string[] {
+  const design = GENERATION_DESIGNS[id];
+  return [
+    design.name,
+    design.headline,
+    design.contact,
+    design.summary,
+    ...design.jobs.flatMap((job) => [job.title, job.dates, ...job.bullets]),
+    ...design.education,
+    design.skills || "",
+    ...design.projects.flatMap((project) => [project.title, project.description]),
+    ...design.certifications,
+    design.languages || "",
+  ].filter(Boolean);
+}
+
+function profile(): ResumeProfile {
+  return {
+    fullName: "Ada Lovelace",
+    headline: "Mathematician",
+    contact: "ada@example.com",
+    summary: "Wrote notes on the analytical engine.",
+    jobs: [
+      {
+        id: "job-1",
+        title: "Analyst",
+        organization: "Analytical Engines",
+        dates: "1843",
+        bullets: ["Wrote notes", "Checked tables", "Kept the third fact", "Named the method", "This fifth bullet stays in the profile"],
+      },
+      {
+        id: "job-2",
+        title: "Correspondent",
+        organization: "Babbage",
+        dates: "1842 – 1843",
+        bullets: ["Exchanged letters"],
+      },
+      {
+        id: "job-3",
+        title: "Keeper",
+        organization: "Kept Employer",
+        dates: "1840",
+        bullets: ["This job does not fit"],
+      },
+    ],
+    education: [
+      { id: "edu-1", line: "Mathematics study" },
+      { id: "edu-2", line: "Second school stays in the profile" },
+    ],
+    skills: "Analysis",
+    projects: [{ id: "proj-1", title: "Notes", description: "A commentary" }],
+    certifications: [{ id: "cert-1", line: "No invented certificate" }],
+    languages: "English",
+    importedText: "",
+  };
+}
+
+const sampleNames = ["Jordan Whitaker", "Elara Jensen", "Jadyn Prescott", "Nexara", "VeroLux"];
+
+for (const id of ["t101", "t103", "t105"] as const) {
+  const source = readTemplate(id);
+  const before = JSON.stringify(source);
+  for (const slotId of slotIds(id)) {
+    assert.match(before, new RegExp(slotId), `${id} is missing ${slotId}`);
+  }
+  const facts = profile();
+  const selection = {
+    ...defaultSelection(facts, id),
+    jobIds: ["job-1", "job-2", "job-3"],
+    bulletIndexesByJob: { "job-1": [0, 1, 2, 3, 4], "job-2": [0], "job-3": [0] },
+    educationIds: ["edu-1", "edu-2"],
+    projectIds: ["proj-1"],
+    certificationIds: ["cert-1"],
+  };
+  const mapped = mapGeneratedResume(source, id, facts, selection);
+  assert.equal(JSON.stringify(source), before, `${id} source snapshot was mutated`);
+  assert.match(fs.readFileSync(path.join(root, `src/data/template-json/${id}.json`), "utf8"), /fictional_sample_only/);
+  const text = snapshotText(mapped.snapshot);
+  assert.match(text, /Ada Lovelace/);
+  assert.match(text, /Analytical Engines/);
+  assert.doesNotMatch(text, /Kept Employer/);
+  assert.doesNotMatch(text, /fifth bullet/);
+  assert.doesNotMatch(text, /Second school/);
+  for (const name of sampleNames) assert.doesNotMatch(text, new RegExp(name));
+  assert.ok(mapped.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Kept Employer")));
+  assert.ok(mapped.unplaced.some((fact) => fact.kind === "bullet" && fact.label.includes("fifth bullet")));
+  assert.ok(mapped.unplaced.some((fact) => fact.kind === "education"));
+  assert.equal(facts.jobs.length, 3);
+}
+
+const t101 = readTemplate("t101");
+const empty = emptyResumeProfile();
+empty.fullName = "Ada Lovelace";
+const headerOnly = mapGeneratedResume(t101, "t101", empty, defaultSelection(empty, "t101"));
+assert.equal(sectionHidden(headerOnly.snapshot, "experience"), true);
+assert.equal(sectionHidden(headerOnly.snapshot, "education"), true);
+assert.equal(sectionHidden(headerOnly.snapshot, "certifications"), true);
+assert.doesNotMatch(snapshotText(headerOnly.snapshot), /EXPERIENCE|EDUCATION|CERTIFICATIONS|Jordan/);
+
+const longSummary = `${"A".repeat(800)}`;
+const overflowProfile = profile();
+overflowProfile.summary = longSummary;
+const overflow = mapGeneratedResume(t101, "t101", overflowProfile, defaultSelection(overflowProfile, "t101"));
+assert.ok(overflow.warnings.some((warning) => warning.label === "Summary" && warning.textLength === 800));
+assert.match(snapshotText(overflow.snapshot), new RegExp("A".repeat(800)));
+assert.ok(textBoxCapacity({ width: 698, height: 31, fontSize: 11, lineHeight: 1.4 }) < 800);
+
+const t103 = readTemplate("t103");
+const withCert = profile();
+const t103Mapped = mapGeneratedResume(t103, "t103", withCert, defaultSelection(withCert, "t103"));
+assert.ok(t103Mapped.unplaced.some((fact) => fact.kind === "certification"));
+assert.match(snapshotText(t103Mapped.snapshot), /Notes/);
+
+const t105 = readTemplate("t105");
+const t105Mapped = mapGeneratedResume(t105, "t105", profile(), defaultSelection(profile(), "t105"));
+assert.ok(t105Mapped.unplaced.some((fact) => fact.kind === "languages" && fact.label === "English"));
+assert.doesNotMatch(snapshotText(t105Mapped.snapshot), /^English$/m);
+
+assert.equal(desktopGeneratedDraftKey(null, "gen_aaaaaaaaaaaaaaaaaaaa"), "anonymous:generated:gen_aaaaaaaaaaaaaaaaaaaa");
+assert.equal(phoneGeneratedDraftKey(null, "gen_aaaaaaaaaaaaaaaaaaaa"), "anonymous:mgenerated:gen_aaaaaaaaaaaaaaaaaaaa");
+assert.notEqual(
+  desktopGeneratedDraftKey(null, "gen_aaaaaaaaaaaaaaaaaaaa"),
+  "anonymous:template:t101"
+);
+assert.notEqual(phoneGeneratedDraftKey(null, "gen_aaaaaaaaaaaaaaaaaaaa"), "anonymous:tpl:t101");
+assert.equal(isGeneratedDraftId("gen_aaaaaaaaaaaaaaaaaaaa"), true);
+assert.equal(isGeneratedDraftId("t101"), false);
+
+const older = { key: "a", snapshot: { objects: [{ text: "old" }] }, hash: "1", revision: 1, updatedAt: 10 };
+const newer = { key: "b", snapshot: { pages: [{ objects: [{ text: "new" }] }], title: "Ada" }, hash: "2", revision: 1, updatedAt: 20 };
+assert.equal(newerDraft([older, newer])?.key, "b");
+const page = fabricPageFromAutosaveSnapshot(newer.snapshot);
+assert.ok(page && Array.isArray(page.objects));
+const phone = phonePagesFromAutosaveSnapshot(older.snapshot, "Untitled Resume");
+assert.equal(phone?.pages.length, 1);
+
+assert.equal(dictationIsReady("available"), true);
+assert.equal(dictationIsReady("downloadable"), false);
+assert.equal(dictationIsReady("unavailable"), false);
+assert.equal(classifyExtractedPdfText("short"), "empty");
+assert.equal(classifyExtractedPdfText("This sentence has enough selectable text."), "text");
+assert.equal(pdfExtractFailure({ name: "PasswordException" }), "password");
+assert.equal(pdfExtractFailure({ name: "Error" }), "parse");
+
+const suggested = suggestProfileFromText(`Ada Lovelace
+Mathematician
+ada@example.com
+SUMMARY
+Wrote notes on the analytical engine.
+EXPERIENCE
+Analyst — Analytical Engines
+1843
+• Wrote notes
+EDUCATION
+Mathematics study
+SKILLS
+Analysis
+`);
+assert.equal(suggested.fullName, "Ada Lovelace");
+assert.equal(suggested.jobs[0]?.organization, "Analytical Engines");
+assert.equal(suggested.jobs[0]?.bullets[0], "Wrote notes");
+const sameLine = suggestProfileFromText(`EXPERIENCE
+Engineer — Analytical Engines | 1843 - Present
+- Designed the first published algorithm.
+`);
+assert.equal(sameLine.jobs[0]?.title, "Engineer");
+assert.equal(sameLine.jobs[0]?.dates, "1843 - Present");
+assert.equal(suggested.education[0]?.line, "Mathematics study");
+assert.equal(suggested.skills, "Analysis");
+const merged = mergePdfSuggestion(emptyResumeProfile(), "No headings here but enough characters to keep.");
+assert.match(merged.importedText, /No headings/);
+assert.equal(merged.jobs.length, 0);
+
+console.log("mapGeneratedResume.verify: ok");

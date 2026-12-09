@@ -33,7 +33,7 @@ export type PhoneResumeLoadStage =
   | "hydrate_render"
   | "unknown";
 
-export type PhoneResumeLoadSource = "template" | "blank" | "document";
+export type PhoneResumeLoadSource = "template" | "blank" | "document" | "generated";
 
 export type PhoneResumeLoadFailure = {
   message: string;

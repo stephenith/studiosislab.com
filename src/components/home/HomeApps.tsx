@@ -3,7 +3,7 @@ import { HomeCtaLink } from "@/components/analytics/HomeCtaLink";
 
 const APPS = [
   {
-    href: "/resume",
+    href: "/resume/start",
     surface: "home_app_resume",
     title: "Resume",
     description: "Edit free. Sign in to save.",

@@ -40,7 +40,9 @@ assert.equal(hero.includes("<Dock"), false);
 assert.equal(hero.includes('from "./Dock"'), false);
 
 const apps = read("src/components/home/HomeApps.tsx");
-for (const href of ["/resume", "/tools", "/dashboard/login", "/games", "/tools/invoice"]) {
+assert.ok(apps.includes('href: "/resume/start"'), "apps must link Resume to /resume/start");
+assert.equal(apps.includes('href: "/resume"'), false);
+for (const href of ["/tools", "/dashboard/login", "/games", "/tools/invoice"]) {
   assert.ok(apps.includes(`href: "${href}"`), `apps must link to ${href}`);
 }
 assert.match(apps, /Edit free\. Sign in to save\./);

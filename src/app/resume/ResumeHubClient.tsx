@@ -29,35 +29,10 @@ import { beginGalleryEditorOpen, subscribeGalleryEditorOpen } from "@/lib/editor
 
 import NoiseBackground from "@/components/home/NoiseBackground";
 import { HOME_LOGOS_LIGHT } from "@/components/home/homeLogoAssets";
-import { TEMPLATE_CATEGORIES } from "@/data/templateCategories";
 import { useRuntimeResumeCatalog } from "@/lib/runtimeResumeCatalogClient";
 import { RecentResumePreview } from "@/components/resume/RecentResumePreview";
 
 const RESUME_GALLERY_HIDDEN_TEMPLATE_IDS = new Set(["t001", "t002", "t003"]);
-
-/** Legacy fallback for older templates with weak category metadata. */
-const TEMPLATE_ID_TO_FILTER_LEGACY: Partial<Record<string, (typeof TEMPLATE_CATEGORIES)[number]["id"]>> = {
-  t001: "others",
-  t002: "creative",
-  t003: "business",
-  t004: "business",
-};
-
-type TemplateFilterId = (typeof TEMPLATE_CATEGORIES)[number]["id"];
-type FilterKey = "all" | TemplateFilterId;
-
-const FILTER_CATEGORY_ALIASES: Record<TemplateFilterId, string[]> = {
-  business: ["business", "business-management"],
-  creative: ["creative", "creative-designing"],
-  finance: ["finance", "finance-accounting"],
-  government: ["government", "government-public-sector"],
-  healthcare: ["healthcare", "healthcare-medical"],
-  hospitality: ["hospitality", "hospitality-travel"],
-  it: ["it", "it-software"],
-  sales: ["sales", "sales-marketing-advertising"],
-  "customer-service": ["customer-service", "customer-service-administration"],
-  others: ["others", "student-entry-level", "others-student-entry-level"],
-};
 
 function normalizeSearchText(input: string): string {
   return String(input || "")
@@ -69,14 +44,6 @@ function normalizeSearchText(input: string): string {
 
 function toCompactSearchText(input: string): string {
   return normalizeSearchText(input).replace(/\s+/g, "");
-}
-
-const CATEGORY_LABEL_BY_ALIAS = new Map<string, string>();
-for (const category of TEMPLATE_CATEGORIES) {
-  const aliases = FILTER_CATEGORY_ALIASES[category.id] ?? [category.id];
-  for (const alias of aliases) {
-    CATEGORY_LABEL_BY_ALIAS.set(alias, category.label);
-  }
 }
 
 /** Thumbnail frame: subtle shadow + light ring (no heavy outer card). */
@@ -144,27 +111,14 @@ type RecentDoc = {
   canvasJson?: any;
 };
 
-export type ResumeRolePageLink = {
-  templateId: string;
-  href: string;
-  label: string;
-};
-
-export default function ResumeTemplatesPage({
-  rolePages,
-}: {
-  rolePages: ResumeRolePageLink[];
-}) {
+export default function ResumeTemplatesPage() {
   const router = useRouter();
   const { user, authReady } = useAuth();
-  const isGuest = authReady && !user;
 
   const [queryText, setQueryText] = useState("");
-  const [filterKey, setFilterKey] = useState<FilterKey>("all");
   const [openingTemplateId, setOpeningTemplateId] = useState<string | null>(null);
   const [showDeferredTemplates, setShowDeferredTemplates] = useState(false);
-  const { templates, featuredTemplates, recentTemplates: recentReleaseTemplates } =
-    useRuntimeResumeCatalog();
+  const { templates } = useRuntimeResumeCatalog();
 
   const [recents, setRecents] = useState<RecentDoc[]>([]);
   const [recentsLoading, setRecentsLoading] = useState(false);
@@ -227,106 +181,24 @@ export default function ResumeTemplatesPage({
   const filteredTemplates = useMemo(() => {
     const q = normalizeSearchText(queryText);
     const compactQ = toCompactSearchText(q);
-    const hasQuery = q.length > 0;
+    const seen = new Set<string>();
 
     return templates.filter((t) => {
-      if (RESUME_GALLERY_HIDDEN_TEMPLATE_IDS.has(t.id)) return false;
-
-      const categoryId = String((t as any).categoryId || "").toLowerCase().trim();
-      const category = String((t as any).category || "").toLowerCase().trim();
-      const categoryLabel =
-        CATEGORY_LABEL_BY_ALIAS.get(categoryId) ||
-        CATEGORY_LABEL_BY_ALIAS.get(category) ||
-        "";
-
-      if (!hasQuery && filterKey !== "all") {
-        const allowed = new Set(
-          (FILTER_CATEGORY_ALIASES[filterKey] ?? [filterKey]).map((item) => item.toLowerCase())
-        );
-        const matchesAlias = (categoryId && allowed.has(categoryId)) || (category && allowed.has(category));
-        if (!matchesAlias) {
-          const legacy = TEMPLATE_ID_TO_FILTER_LEGACY[t.id];
-          if (legacy !== filterKey) return false;
-        }
-      }
-
-      if (!hasQuery) return true;
-
-      const hay = normalizeSearchText(
-        [
-          t.id,
-          t.title,
-          categoryId,
-          category,
-          categoryLabel,
-          ...(Array.isArray(t.tags) ? t.tags : []),
-        ].join(" ")
-      );
-      const compactHay = toCompactSearchText(hay);
-
-      return hay.includes(q) || (compactQ.length > 0 && compactHay.includes(compactQ));
+      if (RESUME_GALLERY_HIDDEN_TEMPLATE_IDS.has(t.id) || seen.has(t.id)) return false;
+      seen.add(t.id);
+      if (!q) return true;
+      const title = normalizeSearchText(t.title);
+      const compactTitle = toCompactSearchText(t.title);
+      return title.includes(q) || (compactQ.length > 0 && compactTitle.includes(compactQ));
     });
-  }, [filterKey, queryText, templates]);
-
-  const isSearching = queryText.trim().length > 0;
-  /** Default gallery browse only — search/category must still surface every matching ID. */
-  const isDefaultBrowse = !isSearching && filterKey === "all";
-
-  /**
-   * Published-template section priority (by template id):
-   * 1. Recent templates
-   * 2. Featured templates (exclude Recent ids)
-   * 3. Remaining collection (exclude Recent + Featured ids) — default browse only
-   */
-  const recentSectionTemplates = useMemo(() => {
-    if (isSearching) return [];
-    const seen = new Set<string>();
-    const out: typeof recentReleaseTemplates = [];
-    for (const template of recentReleaseTemplates) {
-      if (RESUME_GALLERY_HIDDEN_TEMPLATE_IDS.has(template.id)) continue;
-      if (seen.has(template.id)) continue;
-      seen.add(template.id);
-      out.push(template);
-      if (out.length >= 5) break;
-    }
-    return out;
-  }, [isSearching, recentReleaseTemplates]);
-
-  const featuredSectionTemplates = useMemo(() => {
-    if (isSearching) return [];
-    const exclude = new Set(recentSectionTemplates.map((template) => template.id));
-    const seen = new Set<string>();
-    const out: typeof featuredTemplates = [];
-    for (const template of featuredTemplates) {
-      if (RESUME_GALLERY_HIDDEN_TEMPLATE_IDS.has(template.id)) continue;
-      if (exclude.has(template.id) || seen.has(template.id)) continue;
-      seen.add(template.id);
-      out.push(template);
-      if (out.length >= 5) break;
-    }
-    return out;
-  }, [featuredTemplates, isSearching, recentSectionTemplates]);
-
-  const remainingTemplates = useMemo(() => {
-    if (!isDefaultBrowse) return filteredTemplates;
-    const exclude = new Set<string>([
-      ...recentSectionTemplates.map((template) => template.id),
-      ...featuredSectionTemplates.map((template) => template.id),
-    ]);
-    return filteredTemplates.filter((template) => !exclude.has(template.id));
-  }, [
-    featuredSectionTemplates,
-    filteredTemplates,
-    isDefaultBrowse,
-    recentSectionTemplates,
-  ]);
+  }, [queryText, templates]);
 
   const templatesToRender = useMemo(
     () =>
       showDeferredTemplates
-        ? remainingTemplates
-        : remainingTemplates.slice(0, INITIAL_VISIBLE_TEMPLATE_COUNT),
-    [remainingTemplates, showDeferredTemplates]
+        ? filteredTemplates
+        : filteredTemplates.slice(0, INITIAL_VISIBLE_TEMPLATE_COUNT),
+    [filteredTemplates, showDeferredTemplates]
   );
 
   useEffect(() => {
@@ -335,7 +207,7 @@ export default function ResumeTemplatesPage({
       setShowDeferredTemplates(true);
     });
     return () => window.cancelAnimationFrame(id);
-  }, [remainingTemplates]);
+  }, [filteredTemplates]);
 
   const formatUpdated = (ts: any) => {
     try {
@@ -371,9 +243,8 @@ export default function ResumeTemplatesPage({
     []
   );
 
-  const clearTemplateFilters = useCallback(() => {
+  const clearTemplateSearch = useCallback(() => {
     setQueryText("");
-    setFilterKey("all");
   }, []);
 
   const openEditor = useCallback(
@@ -424,80 +295,50 @@ export default function ResumeTemplatesPage({
       </header>
 
       <div className="relative z-10 mx-auto w-full max-w-7xl">
-        <header className="px-1 pt-2 text-center sm:px-2 sm:pt-4">
-          <h1 className="mx-auto max-w-4xl font-heading text-xl font-medium leading-[1.08] tracking-tight text-zinc-900 sm:text-2xl md:text-3xl lg:text-4xl">
-            Find a <span className="text-violet-600">Resume Template</span> and start editing.
+        <header className="px-1 pt-2 sm:px-2 sm:pt-4">
+          <h1 className="font-heading text-2xl font-medium tracking-tight text-zinc-900 sm:text-3xl">
+            Resume Templates
           </h1>
-          <p className="mx-auto mt-4 max-w-lg text-sm text-zinc-600 sm:text-base">
-            Search role and open a Resume Template. You can edit and download without an account. Sign in with Google to save a resume to your account and open it on another device.
-          </p>
-          {isGuest ? (
-            <p className="mx-auto mt-3 max-w-lg text-xs text-zinc-500 sm:text-sm">
-              Sign in with Google to save a resume to your account. No payment is required for the resume features
-              available today.
-            </p>
-          ) : null}
         </header>
 
-        <div className="mx-auto mt-6 flex justify-center">
-          <Link
-            href="/resume/generate"
-            className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-          >
-            Generate a resume
-          </Link>
-        </div>
-
-        <div className="mx-auto mt-10 flex w-full max-w-2xl flex-col items-center gap-3 sm:mt-12 sm:gap-3.5">
+        <form
+          className="mx-auto mt-6 flex w-full max-w-xl items-center rounded-full border border-zinc-200 bg-white shadow-sm focus-within:border-zinc-300 focus-within:ring-2 focus-within:ring-violet-500/15"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQueryText(queryText);
+          }}
+        >
+          <label className="sr-only" htmlFor="resume-title-search">
+            Search resume by title
+          </label>
           <input
+            id="resume-title-search"
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
-            placeholder="Search by title, category, or tags…"
-            aria-label="Search templates"
-            className="w-full max-w-md rounded-full border border-zinc-200 bg-white px-4 py-2.5 text-left text-sm text-zinc-900 shadow-sm outline-none ring-zinc-900/5 transition placeholder:text-zinc-400 focus:border-zinc-300 focus:outline-none focus:ring-2 focus:ring-violet-500/15"
+            placeholder="Search resume by title"
+            className="min-h-11 w-full rounded-full bg-transparent px-4 py-2.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400"
           />
-
-          <div className="flex w-full max-w-xl flex-wrap justify-center gap-2 px-1">
-            <button
-              type="button"
-              onClick={() => setFilterKey("all")}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                filterKey === "all"
-                  ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
-                  : "border-zinc-200 bg-white/90 text-zinc-700 shadow-sm hover:border-zinc-300 hover:bg-zinc-50"
-              }`}
-            >
-              All
-            </button>
-            {TEMPLATE_CATEGORIES.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setFilterKey(c.id)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                  filterKey === c.id
-                    ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
-                    : "border-zinc-200 bg-white/90 text-zinc-700 shadow-sm hover:border-zinc-300 hover:bg-zinc-50"
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {!isSearching && isGuest && (
-          <section
-            className="mt-8 w-full sm:mt-10"
-            aria-label="Create blank resume"
+          <button
+            type="submit"
+            aria-label="Search"
+            className="mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-700 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 active:bg-zinc-200"
           >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+          </button>
+        </form>
+
+        {authReady ? (
+          <section className="mt-6 w-full" aria-label="Create blank resume">
             <button
               type="button"
               onClick={() => {
-                trackEvent("resume_create_blank", { surface: "resume_hub_guest" });
+                trackEvent("resume_create_blank", { surface: user ? "resume_hub" : "resume_hub_guest" });
                 openEditor({ blank: true });
               }}
-              className="group flex w-full max-w-xl items-center gap-3 rounded-xl border border-dashed border-zinc-300/90 bg-zinc-50/80 px-4 py-3.5 text-left shadow-none outline-none transition-colors hover:border-zinc-400 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:gap-4 sm:px-5 sm:py-4"
+              className="group mx-auto flex w-full max-w-xl items-center gap-3 rounded-xl border border-dashed border-zinc-300/90 bg-zinc-50/80 px-4 py-3.5 text-left shadow-none outline-none transition-colors hover:border-zinc-400 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white active:bg-zinc-100 sm:gap-4 sm:px-5 sm:py-4"
             >
               <span
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-xl font-semibold leading-none text-zinc-500 transition-colors group-hover:border-zinc-300 group-hover:text-zinc-700 sm:h-11 sm:w-11 sm:text-2xl"
@@ -515,9 +356,9 @@ export default function ResumeTemplatesPage({
               </span>
             </button>
           </section>
-        )}
+        ) : null}
 
-        {!isSearching && !!user && (
+        {!!user && (
           <div className="mt-12 flex items-center justify-between gap-3 sm:mt-14">
             <h2 className="text-lg font-semibold tracking-tight">Recent resumes</h2>
             <button
@@ -530,32 +371,11 @@ export default function ResumeTemplatesPage({
           </div>
         )}
 
-        {!isSearching && !!user && (
+        {!!user && (
           <section
             className={`${RECENTS_STRIP_GRID} mx-auto mt-8 max-w-[60rem] sm:mt-10`}
-            aria-label="Recent resumes and create blank"
+            aria-label="Recent resumes"
           >
-            {/* Create blank */}
-            <button
-              type="button"
-              onClick={() => {
-                trackEvent("resume_create_blank", { surface: "resume_hub" });
-                  openEditor({ blank: true });
-              }}
-              className="group flex w-full flex-col gap-1.5 border-0 bg-transparent p-0 text-left shadow-none outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-            >
-              <div
-                className={`${THUMB_FRAME} flex items-center justify-center border border-dashed border-zinc-300/90 bg-zinc-50/80 text-2xl font-semibold text-zinc-400 transition-colors group-hover:border-zinc-400 group-hover:text-zinc-600 sm:text-3xl`}
-              >
-                +
-              </div>
-              <div className="min-w-0 pt-0.5">
-                <div className="text-xs font-semibold leading-tight text-zinc-900 sm:text-sm">Create blank</div>
-                <div className="mt-0.5 text-[11px] text-zinc-500 sm:text-xs">Start from a clean canvas.</div>
-              </div>
-            </button>
-
-            {/* Recents */}
             {recentsLoading ? (
               <div className="flex flex-col gap-1.5">
                 <div className={`${THUMB_FRAME} animate-pulse bg-zinc-100`} />
@@ -722,95 +542,21 @@ export default function ResumeTemplatesPage({
           </section>
         )}
 
-        {!isSearching && recentSectionTemplates.length > 0 ? (
-          <section className="mt-12 sm:mt-14" aria-label="Recent templates">
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold tracking-tight">Recent templates</h2>
-            </div>
-            <div className={TEMPLATE_GALLERY_GRID}>
-              {recentSectionTemplates.map((template, index) => (
-                <button
-                  key={`recent-${template.id}`}
-                  type="button"
-                  disabled={!authReady || openingTemplateId !== null}
-                  onClick={() => openTemplate(template.id)}
-                  className="group flex w-full flex-col gap-2 border-0 bg-transparent p-0 text-left shadow-none outline-none disabled:cursor-not-allowed"
-                >
-                  <div className={THUMB_FRAME}>
-                    <TemplateThumbnail
-                      templateId={template.id}
-                      templateTitle={template.title}
-                      templateThumb={template.thumb}
-                      loading={index < 3 ? "eager" : "lazy"}
-                    />
-                  </div>
-                  <div className="min-w-0 pt-0.5">
-                    <div className="text-sm font-semibold leading-tight text-zinc-900">{template.title}</div>
-                    <div className="mt-0.5 text-xs text-zinc-500">{template.category}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {!isSearching && featuredSectionTemplates.length > 0 ? (
-          <section className="mt-12 sm:mt-14" aria-label="Featured templates">
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold tracking-tight">Featured templates</h2>
-            </div>
-            <div className={TEMPLATE_GALLERY_GRID}>
-              {featuredSectionTemplates.map((template, index) => (
-                <button
-                  key={`featured-${template.id}`}
-                  type="button"
-                  disabled={!authReady || openingTemplateId !== null}
-                  onClick={() => openTemplate(template.id)}
-                  className="group flex w-full flex-col gap-2 border-0 bg-transparent p-0 text-left shadow-none outline-none disabled:cursor-not-allowed"
-                >
-                  <div className={THUMB_FRAME}>
-                    <TemplateThumbnail
-                      templateId={template.id}
-                      templateTitle={template.title}
-                      templateThumb={template.thumb}
-                      loading={index < 3 ? "eager" : "lazy"}
-                    />
-                  </div>
-                  <div className="min-w-0 pt-0.5">
-                    <div className="text-sm font-semibold leading-tight text-zinc-900">{template.title}</div>
-                    <div className="mt-0.5 text-xs text-zinc-500">{template.category}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {(remainingTemplates.length > 0 || filteredTemplates.length === 0) && (
-        <section
-          className={`${
-            isSearching
-              ? "mt-10 sm:mt-12"
-              : authReady && user
-                ? "mt-12 sm:mt-14"
-                : "mt-8 sm:mt-10"
-          }`}
-          aria-label="Resume templates"
-        >
+        <section className="mt-10 sm:mt-12" aria-label="Resume templates">
           {filteredTemplates.length === 0 ? (
             <div className="mx-auto flex max-w-md flex-col items-center rounded-2xl border border-zinc-200/90 bg-zinc-50/80 px-6 py-10 text-center shadow-sm">
               <h3 className="font-heading text-lg font-semibold tracking-tight text-zinc-900">
                 No templates found
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-                Try changing your search or selected category.
+                No resume title matches that search.
               </p>
               <button
                 type="button"
-                onClick={clearTemplateFilters}
+                onClick={clearTemplateSearch}
                 className="mt-6 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-800"
               >
-                Clear filters
+                Clear search
               </button>
             </div>
           ) : (
@@ -847,24 +593,6 @@ export default function ResumeTemplatesPage({
             </div>
           )}
         </section>
-        )}
-
-        <nav aria-label="Resume samples by role" className="mt-16">
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">Resume samples by role</h2>
-          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-            {rolePages.map((page) => (
-              <li key={page.templateId}>
-                <Link
-                  href={page.href}
-                  prefetch={false}
-                  className="text-sm text-zinc-700 underline-offset-4 hover:text-zinc-900 hover:underline"
-                >
-                  {page.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
 
         <footer className="mt-20 text-center text-sm text-zinc-500">
           designed and powered by Studiosis

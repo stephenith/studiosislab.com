@@ -14,11 +14,19 @@ export type TemplateSeoPage = TemplateSeoEntry & {
   templateStatus?: string;
 };
 
+/** Static App Router segments under /resume. A role slug must not reuse one. */
+const RESERVED_RESUME_ROUTE_SLUGS = new Set(["start", "generate", "recents"]);
+
+function isReservedResumeRouteSlug(slug: string): boolean {
+  return RESERVED_RESUME_ROUTE_SLUGS.has(String(slug || "").trim().toLowerCase());
+}
+
 export function getAllPublishedTemplateSeoPages(): TemplateSeoPage[] {
-  return getRuntimeSeoPages();
+  return getRuntimeSeoPages().filter((page) => !isReservedResumeRouteSlug(page.slug));
 }
 
 export function getTemplateSeoBySlug(slug: string): TemplateSeoPage | null {
+  if (isReservedResumeRouteSlug(slug)) return null;
   return getRuntimeSeoPageBySlug(slug);
 }
 

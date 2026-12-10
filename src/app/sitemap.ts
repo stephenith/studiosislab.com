@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getAllArticles } from "@/lib/blog";
+import { listPromptCategories, listPrompts, promptPath } from "@/lib/prompts/catalog";
 import { getAllPublishedTemplateSeoPages } from "@/lib/templateSeo";
 
 /** Public, indexable URLs only (aligned with route metadata and robots policy). */
@@ -141,9 +142,31 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.75,
   }));
 
+  const promptRoutes: MetadataRoute.Sitemap = [
+    {
+      url: `${BASE_URL}/prompts`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    },
+    ...listPromptCategories().map((category) => ({
+      url: `${BASE_URL}/prompts/${category.id}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.65,
+    })),
+    ...listPrompts().map((prompt) => ({
+      url: `${BASE_URL}${promptPath(prompt)}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    })),
+  ];
+
   return [
     ...baseRoutes,
     ...blogRoutes,
     ...templateRoutes,
+    ...promptRoutes,
   ];
 }

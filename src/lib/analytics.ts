@@ -23,7 +23,10 @@ export type AnalyticsEventName =
   | "verify_success"
   | "blog_article_click"
   | "blog_cta_click"
-  | "contact_link_click";
+  | "contact_link_click"
+  | "prompt_category_open"
+  | "prompt_open"
+  | "prompt_copy";
 
 declare global {
   interface Window {

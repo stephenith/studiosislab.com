@@ -42,6 +42,14 @@ const APPS = [
     icon: "/dock/invoice.svg",
     tint: "bg-rose-50",
   },
+  {
+    href: "/prompts",
+    surface: "home_app_prompts",
+    title: "AI Prompt Library",
+    description: "Copy a prompt. No account.",
+    icon: "/dock/prompts.svg",
+    tint: "bg-indigo-50",
+  },
 ] as const;
 
 export default function HomeApps() {
@@ -50,7 +58,7 @@ export default function HomeApps() {
       <h2 id="home-apps-heading" className="px-1 text-sm font-medium text-zinc-700">
         Apps
       </h2>
-      <div className="mt-3 grid grid-cols-2 justify-items-stretch gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-3 grid grid-cols-2 justify-items-stretch gap-3 md:grid-cols-3">
         {APPS.map((app) => (
           <HomeCtaLink
             key={app.href}

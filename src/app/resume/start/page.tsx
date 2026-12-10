@@ -35,7 +35,7 @@ export default function ResumeStartPage() {
             href="/resume"
             className={`${choiceClass} border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800 active:bg-emerald-900`}
           >
-            Select a resume from the template gallery
+            Select from template gallery
           </Link>
           <Link
             href="/resume/generate"

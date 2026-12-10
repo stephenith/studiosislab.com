@@ -3,6 +3,7 @@
  * Run: npx tsx src/lib/prompts/prompts.verify.ts
  */
 import assert from "node:assert/strict";
+import { CATEGORY_ICONS, PROMPT_ICONS } from "../../components/prompts/promptIcons";
 import { PROMPT_CATEGORIES, PROMPTS, getPrompt, promptsInCategory } from "./catalog";
 import { PROMPT_CATEGORY_IDS } from "./types";
 
@@ -18,6 +19,7 @@ for (const category of PROMPT_CATEGORIES) {
   const prompts = promptsInCategory(category.id);
   assert.equal(prompts.length, 4, `${category.id} should have four prompts`);
   assert.ok(category.title.length > 0);
+  assert.equal(typeof CATEGORY_ICONS[category.id]?.icon, "object", `${category.id} needs an icon`);
   assert.equal(category.title.includes("ChatGPT"), false);
   assert.equal(category.title.includes("GPT"), false);
   for (const prompt of prompts) {
@@ -27,6 +29,7 @@ for (const category of PROMPT_CATEGORIES) {
     assert.equal(paths.has(path), false, path);
     paths.add(path);
     assert.equal(getPrompt(prompt.categoryId, prompt.slug)?.id, prompt.id);
+    assert.equal(typeof PROMPT_ICONS[prompt.id], "object", `${prompt.id} needs an icon`);
     assert.equal(prompt.title.includes("ChatGPT"), false);
     assert.equal(prompt.title.includes("GPT"), false);
     assert.match(prompt.purpose, /\S/);

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { CategoryMark } from "@/components/prompts/promptIcons";
 
 export type PromptSearchRecord = {
   id: string;
@@ -116,9 +117,10 @@ export default function PromptDirectory({
             <Link
               key={category.id}
               href={category.href}
-              className={`flex min-h-24 flex-col justify-end rounded-2xl border border-black/5 p-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${category.tint}`}
+              className={`flex min-h-24 flex-col rounded-2xl border border-black/5 p-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${category.tint}`}
             >
-              <span className="text-base font-medium leading-tight">{category.title}</span>
+              <CategoryMark id={category.id} />
+              <span className="mt-3 text-base font-medium leading-tight">{category.title}</span>
               <span className="mt-1 text-sm leading-snug text-zinc-600">{category.description}</span>
             </Link>
           ))}

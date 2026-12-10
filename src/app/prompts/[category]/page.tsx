@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PromptChrome from "@/components/prompts/PromptChrome";
+import { PromptMark } from "@/components/prompts/promptIcons";
 import PromptViewEvent from "@/components/prompts/PromptViewEvent";
 import { getPromptCategory, listPromptCategories, promptPath, promptsInCategory } from "@/lib/prompts/catalog";
 
@@ -68,10 +69,13 @@ export default async function PromptCategoryPage({ params }: CategoryPageProps) 
                   <li key={prompt.id}>
                     <Link
                       href={promptPath(prompt)}
-                      className={`block min-h-24 rounded-2xl border border-black/5 p-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${category.tint}`}
+                      className={`flex min-h-24 items-start gap-3 rounded-2xl border border-black/5 p-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${category.tint}`}
                     >
-                      <span className="block text-base font-medium">{prompt.title}</span>
-                      <span className="mt-1 block text-sm leading-snug text-zinc-600">{prompt.purpose}</span>
+                      <PromptMark id={prompt.id} categoryId={category.id} />
+                      <span className="min-w-0">
+                        <span className="block text-base font-medium">{prompt.title}</span>
+                        <span className="mt-1 block text-sm leading-snug text-zinc-600">{prompt.purpose}</span>
+                      </span>
                     </Link>
                   </li>
                 ))}

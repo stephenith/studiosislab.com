@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const choiceClass =
-  "flex min-h-14 w-full items-center justify-center rounded-2xl border px-5 py-4 text-center text-base font-semibold transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2";
+  "flex min-h-14 w-full max-w-full items-center justify-center whitespace-normal rounded-2xl border px-5 py-4 text-balance text-center text-base font-semibold uppercase leading-snug transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2";
 
 export default function ResumeStartPage() {
   return (
@@ -32,16 +32,16 @@ export default function ResumeStartPage() {
         <p className="mt-3 text-sm text-zinc-600">Choose how you want to begin. You can edit and download without an account.</p>
         <div className="mt-8 flex flex-col gap-4">
           <Link
-            href="/resume/generate"
-            className={`${choiceClass} border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 active:bg-zinc-950`}
+            href="/resume"
+            className={`${choiceClass} border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800 active:bg-emerald-900`}
           >
-            Generate a resume
+            Select a resume and edit from the template gallery
           </Link>
           <Link
-            href="/resume"
-            className={`${choiceClass} border-zinc-300 bg-white text-zinc-900 hover:border-zinc-900 hover:bg-zinc-50 active:bg-zinc-100`}
+            href="/resume/generate"
+            className={`${choiceClass} border-zinc-300 bg-white text-zinc-900 hover:border-zinc-400 hover:bg-zinc-50 active:border-zinc-400 active:bg-zinc-100`}
           >
-            Select and edit from template gallery
+            Generate a resume
           </Link>
         </div>
       </div>

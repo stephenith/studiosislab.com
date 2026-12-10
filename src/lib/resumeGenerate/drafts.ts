@@ -49,6 +49,15 @@ export function fabricPageFromAutosaveSnapshot(snapshot: unknown): Record<string
   return null;
 }
 
+export function generatedFabricPages(snapshot: unknown): unknown[] {
+  if (!snapshot || typeof snapshot !== "object") return [];
+  const record = snapshot as { generatedPages?: unknown; objects?: unknown; pages?: unknown };
+  if (Array.isArray(record.generatedPages) && record.generatedPages.length) return record.generatedPages;
+  if (Array.isArray(record.pages) && record.pages.length) return record.pages;
+  if (Array.isArray(record.objects)) return [snapshot];
+  return [];
+}
+
 export async function writeGeneratedEditorDrafts(input: {
   uid: string | null;
   draftId: string;
@@ -57,8 +66,9 @@ export async function writeGeneratedEditorDrafts(input: {
 }): Promise<void> {
   const now = Date.now();
   const title = input.title.trim() || "Untitled Resume";
+  const pages = generatedFabricPages(input.snapshot);
   const desktopSnapshot = { ...(input.snapshot as Record<string, unknown>), title };
-  const phoneSnapshot = { pages: [input.snapshot], title };
+  const phoneSnapshot = { pages, title };
   const keys = [
     { key: desktopGeneratedDraftKey(null, input.draftId), snapshot: desktopSnapshot, updatedAt: now },
     { key: phoneGeneratedDraftKey(null, input.draftId), snapshot: phoneSnapshot, updatedAt: now + 1 },

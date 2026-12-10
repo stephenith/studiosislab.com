@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
@@ -22,9 +22,7 @@ import {
   blankJob,
   createEntryId,
   emptyResumeProfile,
-  jobHasContent,
   type ResumeProfile,
-  type ResumeSelection,
 } from "@/lib/resumeGenerate/profile";
 import {
   activeGenerateSessionId,
@@ -105,14 +103,6 @@ export default function GenerateResumeClient() {
     void persist({ ...session, profile: nextProfile, step, updatedAt: Date.now() });
   };
 
-  const chosenJobs = useMemo(() => profile.jobs.filter(jobHasContent), [profile.jobs]);
-
-  const toggleId = (ids: string[], id: string, limit: number) => {
-    if (ids.includes(id)) return ids.filter((item) => item !== id);
-    if (ids.length >= limit) return ids;
-    return [...ids, id];
-  };
-
   const startDictation = (target: string, apply: (text: string) => void) => {
     stopDictation.current?.();
     setDictationNote("");
@@ -154,11 +144,12 @@ export default function GenerateResumeClient() {
   };
 
   const goPreview = async () => {
-    if (!session || !templateId || !selection) return;
+    if (!session || !templateId) return;
+    const fresh = defaultSelection(profile, templateId);
     const source = await loadGenerationTemplate(templateId);
-    const result = mapGeneratedResume(source, templateId, profile, selection);
+    const result = mapGeneratedResume(source, templateId, profile, fresh);
     setMapped(result);
-    await persist({ ...session, step: "preview", updatedAt: Date.now() });
+    await persist({ ...session, selection: fresh, step: "preview", updatedAt: Date.now() });
   };
 
   const openEditor = async () => {
@@ -238,7 +229,7 @@ export default function GenerateResumeClient() {
         {session.step === "details" || session.step === "review" ? (
           <section className="mt-8 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">{session.step === "review" ? "Review and choose what fits" : "Add your details"}</h2>
+              <h2 className="text-lg font-semibold">{session.step === "review" ? "Review your details" : "Add your details"}</h2>
               {design ? <p className="text-xs text-zinc-500">{design.title}. {design.capacityLabel}.</p> : null}
             </div>
             {session.step === "details" ? (
@@ -352,82 +343,6 @@ export default function GenerateResumeClient() {
               </label>
             ) : null}
 
-            {session.step === "review" && design && selection ? (
-              <div className="rounded-2xl border border-zinc-200 p-4">
-                <h3 className="text-sm font-semibold">What appears on this design</h3>
-                <p className="mt-1 text-xs text-zinc-500">Unchecked details stay in this profile. This design does not reflow.</p>
-                <div className="mt-3 space-y-2">
-                  {chosenJobs.map((job) => {
-                    const checked = selection.jobIds.includes(job.id);
-                    const atLimit = !checked && selection.jobIds.length >= design.capacity.jobs;
-                    const jobSlot = design.jobs[selection.jobIds.indexOf(job.id)] || design.jobs[selection.jobIds.length];
-                    const bulletLimit = jobSlot?.bullets.length || 0;
-                    return (
-                      <div key={job.id}>
-                        <label className="flex items-start gap-2 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={atLimit}
-                            onChange={() => {
-                              const jobIds = toggleId(selection.jobIds, job.id, design.capacity.jobs);
-                              void persist({ ...session, selection: { ...selection, jobIds }, updatedAt: Date.now() });
-                            }}
-                          />
-                          <span>{[job.title, job.organization].filter(Boolean).join(" — ") || "Untitled job"}{atLimit ? " — uncheck another job to use this one" : ""}</span>
-                        </label>
-                        {checked ? job.bullets.map((bullet, index) => {
-                          if (!bullet.trim()) return null;
-                          const selectedBullets = selection.bulletIndexesByJob[job.id] || [];
-                          const bulletChecked = selectedBullets.includes(index);
-                          const bulletFull = !bulletChecked && selectedBullets.length >= bulletLimit;
-                          return (
-                            <label key={`${job.id}-b-${index}`} className="ml-6 mt-1 flex items-start gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={bulletChecked}
-                                disabled={bulletFull}
-                                onChange={() => {
-                                  const next = toggleId(selectedBullets.map(String), String(index), bulletLimit).map(Number);
-                                  void persist({
-                                    ...session,
-                                    selection: { ...selection, bulletIndexesByJob: { ...selection.bulletIndexesByJob, [job.id]: next } },
-                                    updatedAt: Date.now(),
-                                  });
-                                }}
-                              />
-                              <span>{bullet}{bulletFull ? " — this job has no open bullet space" : ""}</span>
-                            </label>
-                          );
-                        }) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-                <ChoiceList
-                  title="Education"
-                  items={profile.education.filter((item) => item.line.trim()).map((item) => ({ id: item.id, label: item.line }))}
-                  selected={selection.educationIds}
-                  limit={design.capacity.education}
-                  onChange={(educationIds) => void persist({ ...session, selection: { ...selection, educationIds }, updatedAt: Date.now() })}
-                />
-                <ChoiceList
-                  title="Projects"
-                  items={profile.projects.filter((item) => item.title.trim() || item.description.trim()).map((item) => ({ id: item.id, label: item.title || item.description }))}
-                  selected={selection.projectIds}
-                  limit={design.capacity.projects}
-                  onChange={(projectIds) => void persist({ ...session, selection: { ...selection, projectIds }, updatedAt: Date.now() })}
-                />
-                <ChoiceList
-                  title="Certifications"
-                  items={profile.certifications.filter((item) => item.line.trim()).map((item) => ({ id: item.id, label: item.line }))}
-                  selected={selection.certificationIds}
-                  limit={design.capacity.certifications}
-                  onChange={(certificationIds) => void persist({ ...session, selection: { ...selection, certificationIds }, updatedAt: Date.now() })}
-                />
-              </div>
-            ) : null}
-
             <div className="flex flex-wrap gap-3">
               <button type="button" className="rounded-full border border-zinc-300 px-4 py-2 text-sm" onClick={() => void persist({ ...session, step: session.step === "review" ? "details" : "design", updatedAt: Date.now() })}>Back</button>
               {session.step === "details" ? (
@@ -450,7 +365,7 @@ export default function GenerateResumeClient() {
                   Review
                 </button>
               ) : (
-                <button type="button" className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white" onClick={() => void goPreview()}>Preview</button>
+                <button type="button" className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white" onClick={() => void goPreview()}>Generate</button>
               )}
             </div>
           </section>
@@ -519,45 +434,6 @@ function ListEditor({
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function ChoiceList({
-  title,
-  items,
-  selected,
-  limit,
-  onChange,
-}: {
-  title: string;
-  items: Array<{ id: string; label: string }>;
-  selected: string[];
-  limit: number;
-  onChange: (ids: string[]) => void;
-}) {
-  if (!items.length) return null;
-  return (
-    <div className="mt-4">
-      <h4 className="text-sm font-medium">{title}{limit === 0 ? " — this design has no space for these" : ""}</h4>
-      {items.map((item) => {
-        const checked = selected.includes(item.id);
-        const disabled = limit === 0 || (!checked && selected.length >= limit);
-        return (
-          <label key={item.id} className="mt-1 flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={checked && limit > 0}
-              disabled={disabled}
-              onChange={() => {
-                if (checked) onChange(selected.filter((id) => id !== item.id));
-                else if (selected.length < limit) onChange([...selected, item.id]);
-              }}
-            />
-            <span>{item.label}{disabled && !checked ? " — stays in your profile" : ""}</span>
-          </label>
-        );
-      })}
     </div>
   );
 }

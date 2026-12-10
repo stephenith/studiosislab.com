@@ -32,17 +32,32 @@ type FabricNode = {
   type?: string;
   text?: string;
   visible?: boolean;
+  left?: number;
+  top?: number;
   width?: number;
   height?: number;
+  scaleY?: number;
   fontSize?: number;
   lineHeight?: number;
+  id?: string;
   objects?: FabricNode[];
   data?: {
     id?: string;
+    role?: string;
+    kind?: string;
     section?: string;
     component?: string;
     fictional_sample_only?: boolean;
   };
+};
+
+type FabricPage = {
+  version?: string;
+  width?: number;
+  height?: number;
+  background?: string;
+  objects?: FabricNode[];
+  generatedPages?: FabricPage[];
 };
 
 const HEADING =
@@ -132,7 +147,7 @@ export function mapGeneratedResume(
   selection: ResumeSelection
 ): MappedResume {
   const design = generationDesign(templateId);
-  const snapshot = JSON.parse(JSON.stringify(source ?? { objects: [] })) as { objects?: FabricNode[] };
+  const snapshot = JSON.parse(JSON.stringify(source ?? { objects: [] })) as FabricPage;
   const byId = new Map<string, FabricNode>();
   walkFabric(snapshot.objects, (obj) => {
     const id = String(obj.data?.id || "");
@@ -195,13 +210,13 @@ export function mapGeneratedResume(
     });
   });
 
-  const education = takeSelected(
-    profile.education.filter((item) => item.line.trim()),
-    selection.educationIds,
-    design.capacity.education
+  placeAllEducation(
+    snapshot,
+    byId,
+    filled,
+    design.education[0],
+    profile.education.map((item) => item.line.trim()).filter(Boolean)
   );
-  education.unplaced.forEach((item) => unplaced.push({ kind: "education", id: item.id, label: item.line.trim() }));
-  education.placed.forEach((item, index) => place(design.education[index], item.line, `Education ${index + 1}`));
 
   const projects = takeSelected(
     profile.projects.filter((item) => item.title.trim() || item.description.trim()),
@@ -288,15 +303,150 @@ export function mapGeneratedResume(
     obj.visible = false;
   });
 
+  const pages = splitOverflowPages(snapshot);
+  if (pages.length > 1) {
+    snapshot.generatedPages = pages.map((item) => ({
+      version: item.version,
+      width: item.width,
+      height: item.height,
+      background: item.background || "#ffffff",
+      objects: item.objects,
+    }));
+  }
+
   return { snapshot, unplaced, warnings };
+}
+
+function placeAllEducation(
+  snapshot: FabricPage,
+  byId: Map<string, FabricNode>,
+  filled: Map<string, string>,
+  slotId: string | undefined,
+  lines: string[]
+) {
+  if (!slotId || !lines.length) return;
+  const prototype = byId.get(slotId);
+  if (!prototype || !Array.isArray(snapshot.objects)) return;
+  const originalHeight = boxHeight(prototype);
+  const originalBottom = Number(prototype.top || 0) + originalHeight;
+  fitTextBox(prototype, lines[0]);
+  filled.set(slotId, lines[0]);
+  prototype.text = lines[0];
+  prototype.visible = true;
+
+  const clones: FabricNode[] = [];
+  let cursor = Number(prototype.top || 0) + boxHeight(prototype);
+  lines.slice(1).forEach((line, index) => {
+    const clone = JSON.parse(JSON.stringify(prototype)) as FabricNode;
+    const id = `${slotId}__${index + 2}`;
+    clone.data = { ...(clone.data || {}), id, section: "education", fictional_sample_only: false };
+    clone.id = id;
+    clone.text = line;
+    clone.visible = true;
+    fitTextBox(clone, line);
+    clone.top = cursor + 6;
+    cursor = Number(clone.top) + boxHeight(clone);
+    clones.push(clone);
+    byId.set(id, clone);
+    filled.set(id, line);
+  });
+
+  const shift = Math.max(0, cursor - originalBottom);
+  if (shift > 0) {
+    const anchor = Number(prototype.top || 0);
+    for (const obj of snapshot.objects) {
+      if (obj === prototype || clones.includes(obj) || isPageBackground(obj)) continue;
+      if (Number(obj.top || 0) > anchor + 0.5) obj.top = Number(obj.top || 0) + shift;
+    }
+  }
+
+  const index = snapshot.objects.indexOf(prototype);
+  if (clones.length && index >= 0) snapshot.objects.splice(index + 1, 0, ...clones);
+}
+
+function fitTextBox(node: FabricNode, text: string) {
+  const minimum = boxHeight(node);
+  node.height = Math.max(minimum, fittedTextHeight(text, node));
+  let guard = 0;
+  while (guard < 8 && textBoxCapacity(node) < text.length) {
+    node.height = boxHeight(node) + (Number(node.fontSize) || 12);
+    guard += 1;
+  }
+}
+
+function fittedTextHeight(text: string, box: FabricNode): number {
+  const fontSize = Number(box.fontSize) || 12;
+  const lineHeight = Number(box.lineHeight) || 1.2;
+  const width = Number(box.width) || 0;
+  if (width <= 0) return boxHeight(box);
+  const charsPerLine = Math.max(1, Math.floor(width / (fontSize * 0.55)));
+  const lines = Math.max(1, Math.ceil(text.trim().length / charsPerLine));
+  return Math.ceil(lines * fontSize * lineHeight);
+}
+
+function boxHeight(node: FabricNode): number {
+  return Math.max(0, Number(node.height) || 0) * (Number(node.scaleY) || 1);
+}
+
+function boxBottom(node: FabricNode): number {
+  return Number(node.top || 0) + boxHeight(node);
+}
+
+function isPageBackground(obj: FabricNode): boolean {
+  const role = String(obj.data?.role || "");
+  const kind = String(obj.data?.kind || "");
+  return role === "pageBackground" || kind === "page-bg" || obj.data?.id === "page-root";
+}
+
+function splitOverflowPages(page: FabricPage): FabricPage[] {
+  const height = Number(page.height) || 1123;
+  const width = Number(page.width) || 794;
+  const safeBottom = height - 32;
+  const pages: FabricPage[] = [page];
+  for (let guard = 0; guard < 8; guard += 1) {
+    const current = pages[pages.length - 1];
+    const objects = current.objects || [];
+    const overflow = objects.filter((obj) => obj.visible !== false && !isPageBackground(obj) && boxBottom(obj) > safeBottom + 0.5);
+    if (!overflow.length) break;
+    const cutoff = Math.min(...overflow.map((obj) => Number(obj.top || 0)));
+    const moving = objects.filter((obj) => !isPageBackground(obj) && Number(obj.top || 0) >= cutoff - 0.5);
+    const minTop = Math.min(...moving.map((obj) => Number(obj.top || 0)));
+    const delta = minTop - 48;
+    if (!moving.length || delta <= 0.5) break;
+    for (const obj of moving) obj.top = Number(obj.top || 0) - delta;
+    current.objects = objects.filter((obj) => !moving.includes(obj));
+    const background = objects.find(isPageBackground);
+    const backgroundClone = background ? (JSON.parse(JSON.stringify(background)) as FabricNode) : null;
+    if (backgroundClone) {
+      backgroundClone.top = 0;
+      backgroundClone.left = 0;
+      backgroundClone.width = width;
+      backgroundClone.height = height;
+    }
+    pages.push({
+      version: page.version,
+      width,
+      height,
+      background: "#ffffff",
+      objects: backgroundClone ? [backgroundClone, ...moving] : [...moving],
+    });
+  }
+  return pages;
+}
+
+export function generatedPagesOf(snapshot: unknown): FabricPage[] {
+  const record = snapshot as FabricPage | null;
+  if (Array.isArray(record?.generatedPages) && record.generatedPages.length) return record.generatedPages;
+  return snapshot ? [snapshot as FabricPage] : [];
 }
 
 export function snapshotText(snapshot: unknown): string {
   const parts: string[] = [];
-  const root = snapshot as { objects?: unknown };
-  walkFabric(root?.objects, (obj) => {
-    if (typeof obj.text === "string" && obj.visible !== false && obj.text.trim()) parts.push(obj.text);
-  });
+  for (const page of generatedPagesOf(snapshot)) {
+    walkFabric(page?.objects, (obj) => {
+      if (typeof obj.text === "string" && obj.visible !== false && obj.text.trim()) parts.push(obj.text);
+    });
+  }
   return parts.join("\n");
 }
 

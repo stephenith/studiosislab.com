@@ -84,6 +84,7 @@ import {
 } from "@/lib/editor/autosaveStore";
 import {
   fabricPageFromAutosaveSnapshot,
+  generatedFabricPages,
   migrateGeneratedDrafts,
   readNewestGeneratedDraft,
 } from "@/lib/resumeGenerate/drafts";
@@ -4636,12 +4637,24 @@ try {
       const record = await readNewestGeneratedDraft(uid, generatedDraftId);
       if (cancelled) return;
       const snapshot = fabricPageFromAutosaveSnapshot(record?.snapshot);
-      if (!snapshot) {
+      const pages = generatedFabricPages(record?.snapshot);
+      if (!snapshot && !pages.length) {
         setLoadError("This generated resume is not on this device.");
         return;
       }
       setLoadError(null);
-      await applySnapshotRef.current(snapshot);
+      const firstPage = pages[0] || snapshot;
+      const { generatedPages: _generatedPages, ...firstWithoutPages } = (firstPage || {}) as {
+        generatedPages?: unknown;
+      };
+      await applySnapshotRef.current(firstWithoutPages);
+      if (pages.length > 1) {
+        pages.slice(1).forEach((page, index) => {
+          const { generatedPages: _ignored, ...clean } = (page || {}) as { generatedPages?: unknown };
+          pendingPageLoadRef.current.set(`page-${index + 2}`, { type: "doc-load", snapshot: clean });
+        });
+        setPages([{ id: "page-1" }, ...pages.slice(1).map((_, index) => ({ id: `page-${index + 2}` }))]);
+      }
       if (cancelled) return;
       const title = String((record?.snapshot as { title?: unknown } | undefined)?.title || "Untitled Resume");
       setDocTitle(title);

@@ -114,12 +114,13 @@ for (const id of ["t101", "t103", "t105"] as const) {
   assert.match(text, /Analytical Engines/);
   assert.doesNotMatch(text, /Kept Employer/);
   assert.doesNotMatch(text, /fifth bullet/);
-  assert.doesNotMatch(text, /Second school/);
+  assert.match(text, /Second school/);
   for (const name of sampleNames) assert.doesNotMatch(text, new RegExp(name));
   assert.ok(mapped.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Kept Employer")));
   assert.ok(mapped.unplaced.some((fact) => fact.kind === "bullet" && fact.label.includes("fifth bullet")));
-  assert.ok(mapped.unplaced.some((fact) => fact.kind === "education"));
+  assert.equal(mapped.unplaced.some((fact) => fact.kind === "education"), false);
   assert.equal(facts.jobs.length, 3);
+  assert.equal(educationOverlaps(mapped.snapshot), false, `${id} education overlaps other content`);
 }
 
 const t101 = readTemplate("t101");
@@ -200,6 +201,76 @@ Engineer — Analytical Engines | 1843 - Present
 assert.equal(sameLine.jobs[0]?.title, "Engineer");
 assert.equal(sameLine.jobs[0]?.dates, "1843 - Present");
 assert.equal(suggested.education[0]?.line, "Mathematics study");
+
+const several = profile();
+several.education = [
+  { id: "edu-primary", line: "Primary school, City School, 2008" },
+  { id: "edu-high", line: "High school, Central High, 2012" },
+  { id: "edu-bachelor", line: "Bachelor of Arts, State University, 2016" },
+  { id: "edu-master", line: "Master of Science, State University, 2018" },
+];
+for (const id of ["t101", "t103", "t105"] as const) {
+  const mapped = mapGeneratedResume(readTemplate(id), id, several, defaultSelection(several, id));
+  const text = snapshotText(mapped.snapshot);
+  for (const line of several.education) assert.match(text, new RegExp(line.line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.equal(mapped.unplaced.some((fact) => fact.kind === "education"), false);
+  assert.equal(educationOverlaps(mapped.snapshot), false, `${id} several education entries overlap`);
+  assert.equal(contentStaysOnPage(mapped.snapshot), true, `${id} education leaves the page`);
+}
+
+const none = profile();
+none.education = [{ id: "edu-empty", line: "   " }];
+const noEducation = mapGeneratedResume(readTemplate("t101"), "t101", none, defaultSelection(none, "t101"));
+assert.equal(sectionHidden(noEducation.snapshot, "education"), true);
+
+function educationOverlaps(snapshot: unknown): boolean {
+  const record = snapshot as { generatedPages?: Array<{ objects?: Array<Record<string, unknown>> }>; objects?: Array<Record<string, unknown>> };
+  const pages = Array.isArray(record.generatedPages) && record.generatedPages.length ? record.generatedPages : [record];
+  for (const page of pages) {
+    const objects = page.objects || [];
+    const boxes = objects.flatMap((obj) => {
+      const data = obj.data as { section?: string; role?: string } | undefined;
+      if (obj.visible === false) return [];
+      const text = typeof obj.text === "string" ? obj.text.trim() : "";
+      const height = Number(obj.height) || 0;
+      const width = Number(obj.width) || 0;
+      const isEducation = data?.section === "education" && text;
+      const isText = Boolean(text);
+      const isRule = obj.type === "Rect" && height > 0 && height <= 8;
+      if (!isEducation && !isText && !isRule) return [];
+      return [{
+        education: isEducation,
+        top: Number(obj.top) || 0,
+        bottom: (Number(obj.top) || 0) + height,
+        left: Number(obj.left) || 0,
+        right: (Number(obj.left) || 0) + width,
+      }];
+    });
+    const education = boxes.filter((box) => box.education);
+    const others = boxes.filter((box) => !box.education);
+    for (const entry of education) {
+      for (const other of [...education.filter((box) => box !== entry), ...others]) {
+        const separated = entry.bottom <= other.top + 0.5 || other.bottom <= entry.top + 0.5 || entry.right <= other.left + 0.5 || other.right <= entry.left + 0.5;
+        if (!separated) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function contentStaysOnPage(snapshot: unknown): boolean {
+  const record = snapshot as { generatedPages?: Array<{ height?: number; objects?: Array<Record<string, unknown>> }>; height?: number; objects?: Array<Record<string, unknown>> };
+  const pages = Array.isArray(record.generatedPages) && record.generatedPages.length ? record.generatedPages : [record];
+  return pages.every((page) => {
+    const limit = (Number(page.height) || 1123) - 32;
+    return (page.objects || []).every((obj) => {
+      const data = obj.data as { role?: string; kind?: string; id?: string } | undefined;
+      if (data?.role === "pageBackground" || data?.kind === "page-bg" || data?.id === "page-root") return true;
+      if (obj.visible === false) return true;
+      return (Number(obj.top) || 0) + (Number(obj.height) || 0) <= limit + 0.5;
+    });
+  });
+}
 assert.equal(suggested.skills, "Analysis");
 const merged = mergePdfSuggestion(emptyResumeProfile(), "No headings here but enough characters to keep.");
 assert.match(merged.importedText, /No headings/);

@@ -35,13 +35,13 @@ export default function ResumeStartPage() {
             href="/resume"
             className={`${choiceClass} border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800 active:bg-emerald-900`}
           >
-            Select a resume and edit from the template gallery
+            Select a resume from the template gallery
           </Link>
           <Link
             href="/resume/generate"
             className={`${choiceClass} border-zinc-300 bg-white text-zinc-900 hover:border-zinc-400 hover:bg-zinc-50 active:border-zinc-400 active:bg-zinc-100`}
           >
-            Generate a resume
+            Generate a new resume
           </Link>
         </div>
       </div>

@@ -10,7 +10,7 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: "jobs",
     title: "Jobs & Career",
-    description: "Resumes, cover letters, interviews, and networking notes from facts you supply.",
+    description: "Resumes, cover letters, and networking notes from facts you supply.",
     tint: "bg-violet-50",
   },
   {

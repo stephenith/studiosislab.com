@@ -18,12 +18,14 @@ import { dictationIsReady } from "./dictation";
 import {
   defaultSelection,
   mapGeneratedResume,
+  profileSupportsDesign,
   sectionHidden,
+  selectionForGenerate,
   snapshotText,
   textBoxCapacity,
 } from "./mapGeneratedResume";
 import { classifyExtractedPdfText, pdfExtractFailure } from "./pdfText";
-import { mergePdfSuggestion, suggestProfileFromText } from "./pdfSuggest";
+import { dedupeTokens, mergePdfSuggestion, replaceImportedText, suggestProfileFromText } from "./pdfSuggest";
 import { emptyResumeProfile, type ResumeProfile } from "./profile";
 
 const root = process.cwd();
@@ -86,6 +88,7 @@ function profile(): ResumeProfile {
     certifications: [{ id: "cert-1", line: "No invented certificate" }],
     languages: "English",
     importedText: "",
+    needsPlacement: "",
   };
 }
 
@@ -272,8 +275,139 @@ function contentStaysOnPage(snapshot: unknown): boolean {
   });
 }
 assert.equal(suggested.skills, "Analysis");
+assert.equal(suggested.headline, "Mathematician");
+assert.equal(suggested.contact, "ada@example.com");
 const merged = mergePdfSuggestion(emptyResumeProfile(), "No headings here but enough characters to keep.");
 assert.match(merged.importedText, /No headings/);
 assert.equal(merged.jobs.length, 0);
+assert.match(merged.needsPlacement, /No headings/);
+assert.equal(merged.fullName, "");
+
+const reversedExtract = `Alex Rivera
+Product Manager
+alex.rivera@example.com alex.rivera@example.com
+(555) 010-0199
+LinkedIn.com/in/example-person
+Springfield, IL
+Analyst — Northwind Labs
+2019 – 2023
+• Shipped the onboarding flow
+Editor — Example Press
+2016 – 2019
+• Kept the second fact
+Keeper — Kept Employer
+2014 – 2016
+• Opened the archive
+W O R K E X P E R I E N C E
+Communication
+Analysis
+S K I L L S
+B.A. State College
+City High School
+E D U C A T I O N
+Wrote launch notes for the team.
+P R O F E S S I O N A L   S U M M A R Y`;
+const reversed = suggestProfileFromText(reversedExtract);
+assert.equal(reversed.fullName, "Alex Rivera");
+assert.equal(reversed.headline, "Product Manager");
+assert.equal(reversed.contact.includes("alex.rivera@example.com"), true);
+assert.equal(reversed.contact.split("alex.rivera@example.com").length - 1, 1);
+assert.equal(reversed.contact.includes("(555) 010-0199"), true);
+assert.equal(reversed.contact.includes("LinkedIn.com/in/example-person"), true);
+assert.equal(reversed.contact.includes("Springfield, IL"), true);
+assert.equal(reversed.headline.includes("@"), false);
+assert.equal(reversed.headline.includes("555"), false);
+assert.equal(reversed.jobs.length, 3);
+assert.equal(reversed.jobs[0]?.organization, "Northwind Labs");
+assert.equal(reversed.jobs[0]?.bullets[0], "Shipped the onboarding flow");
+assert.equal(reversed.jobs[2]?.organization, "Kept Employer");
+assert.equal(reversed.skills, "Communication, Analysis");
+assert.equal(reversed.education.length, 2);
+assert.match(reversed.summary, /launch notes/);
+assert.equal(profileSupportsDesign(reversed as ResumeProfile, "t101"), true);
+
+const spacedForward = suggestProfileFromText(`Alex Rivera
+Product Manager
+alex.rivera@example.com
+W O R K E X P E R I E N C E
+Analyst — Northwind Labs
+2019 – 2023
+• Shipped the onboarding flow
+S K I L L S
+Writing
+`);
+assert.equal(spacedForward.jobs.length, 1);
+assert.equal(spacedForward.skills, "Writing");
+assert.equal(spacedForward.headline, "Product Manager");
+
+const equivalents = suggestProfileFromText(`Alex Rivera
+Product Manager
+alex.rivera@example.com
+PROFESSIONAL EXPERIENCE
+Analyst — Northwind Labs
+2019 – 2023
+• Shipped the onboarding flow
+CORE COMPETENCIES
+Writing
+`);
+assert.equal(equivalents.jobs[0]?.title, "Analyst");
+assert.equal(equivalents.skills, "Writing");
+
+const bulletBeforeTitle = suggestProfileFromText(`Alex Rivera
+Product Manager
+alex.rivera@example.com
+• Shipped the onboarding flow
+Analyst — Northwind Labs
+2019 – 2023
+W O R K E X P E R I E N C E
+`);
+assert.equal(bulletBeforeTitle.jobs.length, 1);
+assert.equal(bulletBeforeTitle.jobs[0]?.title, "Analyst");
+assert.equal(bulletBeforeTitle.jobs[0]?.bullets[0], "Shipped the onboarding flow");
+
+const headerFieldsOnly = emptyResumeProfile();
+headerFieldsOnly.fullName = "Alex Rivera";
+headerFieldsOnly.headline = "Product Manager";
+headerFieldsOnly.contact = "alex.rivera@example.com";
+headerFieldsOnly.importedText = reversedExtract;
+assert.equal(profileSupportsDesign(headerFieldsOnly, "t101"), false);
+assert.equal(profileSupportsDesign(headerFieldsOnly, "t103"), false);
+assert.equal(profileSupportsDesign(headerFieldsOnly, "t105"), false);
+
+const typed = emptyResumeProfile();
+typed.summary = "Already written";
+typed.jobs = [{ id: "job-kept", title: "Editor", organization: "Example Press", dates: "2016", bullets: ["Kept"] }];
+const preserved = mergePdfSuggestion(typed, reversedExtract);
+assert.equal(preserved.summary, "Already written");
+assert.equal(preserved.jobs.length, 1);
+assert.equal(preserved.jobs[0]?.title, "Editor");
+assert.equal(preserved.fullName, "Alex Rivera");
+const editedExtract = replaceImportedText(preserved, "A different raw extract");
+assert.equal(editedExtract.importedText, "A different raw extract");
+assert.equal(editedExtract.summary, "Already written");
+assert.equal(editedExtract.jobs[0]?.organization, "Example Press");
+typed.headline = "Product Manager";
+const roleKept = mergePdfSuggestion(typed, reversedExtract);
+assert.equal(roleKept.headline, "Product Manager");
+
+assert.equal(dedupeTokens("alex.rivera@example.com alex.rivera@example.com"), "alex.rivera@example.com");
+
+const chosen = selectionForGenerate(reversed as ResumeProfile, "t101", {
+  jobIds: [reversed.jobs[1].id, reversed.jobs[2].id],
+  bulletIndexesByJob: {},
+  educationIds: [],
+  projectIds: [],
+  certificationIds: [],
+});
+const chosenMap = mapGeneratedResume(readTemplate("t101"), "t101", reversed as ResumeProfile, chosen);
+assert.match(snapshotText(chosenMap.snapshot), /Example Press/);
+assert.match(snapshotText(chosenMap.snapshot), /Kept Employer/);
+assert.equal(snapshotText(chosenMap.snapshot).includes("Northwind Labs"), false);
+assert.equal(chosenMap.unplaced.some((fact) => fact.label.includes("Northwind")), true);
+assert.equal(reversed.jobs.length, 3);
+
+const defaultMap = mapGeneratedResume(readTemplate("t101"), "t101", reversed as ResumeProfile, defaultSelection(reversed as ResumeProfile, "t101"));
+assert.equal(defaultMap.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Kept Employer")), true);
+assert.equal(snapshotText(defaultMap.snapshot).includes("Kept Employer"), false);
 
 console.log("mapGeneratedResume.verify: ok");

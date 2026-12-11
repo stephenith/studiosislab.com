@@ -15,9 +15,9 @@ import {
 } from "@/lib/resumeGenerate/designs";
 import { localDictationAvailable, startLocalDictation } from "@/lib/resumeGenerate/dictation";
 import { createGeneratedDraftId, writeGeneratedEditorDrafts } from "@/lib/resumeGenerate/drafts";
-import { defaultSelection, mapGeneratedResume, type OverflowWarning, type UnplacedFact } from "@/lib/resumeGenerate/mapGeneratedResume";
+import { defaultSelection, mapGeneratedResume, profileSupportsDesign, selectionForGenerate, type OverflowWarning, type UnplacedFact } from "@/lib/resumeGenerate/mapGeneratedResume";
 import { extractPdfTextInBrowser, pdfFallbackMessage } from "@/lib/resumeGenerate/pdfText";
-import { mergePdfSuggestion } from "@/lib/resumeGenerate/pdfSuggest";
+import { mergePdfSuggestion, replaceImportedText } from "@/lib/resumeGenerate/pdfSuggest";
 import {
   blankJob,
   createEntryId,
@@ -45,6 +45,7 @@ export default function GenerateResumeClient() {
   const [dictationTarget, setDictationTarget] = useState<string | null>(null);
   const [dictationNote, setDictationNote] = useState("");
   const [pdfNote, setPdfNote] = useState("");
+  const [bodyNote, setBodyNote] = useState("");
   const [pdfReading, setPdfReading] = useState(false);
   const [editError, setEditError] = useState("");
   const [opening, setOpening] = useState(false);
@@ -80,7 +81,9 @@ export default function GenerateResumeClient() {
     await saveGenerateSession(next).catch(() => {});
   };
 
-  const profile = session?.profile || emptyResumeProfile();
+  const profile = session?.profile
+    ? { ...emptyResumeProfile(), ...session.profile, needsPlacement: session.profile.needsPlacement || "" }
+    : emptyResumeProfile();
   const templateId = session?.templateId && isGenerationTemplateId(session.templateId) ? session.templateId : null;
 
   useEffect(() => {
@@ -145,11 +148,16 @@ export default function GenerateResumeClient() {
 
   const goPreview = async () => {
     if (!session || !templateId) return;
-    const fresh = defaultSelection(profile, templateId);
+    if (!profileSupportsDesign(profile, templateId)) {
+      setBodyNote("Add a summary, job, education, skills, or another section this design can show.");
+      return;
+    }
+    setBodyNote("");
+    const chosen = selectionForGenerate(profile, templateId, session.selection);
     const source = await loadGenerationTemplate(templateId);
-    const result = mapGeneratedResume(source, templateId, profile, fresh);
+    const result = mapGeneratedResume(source, templateId, profile, chosen);
     setMapped(result);
-    await persist({ ...session, selection: fresh, step: "preview", updatedAt: Date.now() });
+    await persist({ ...session, selection: chosen, step: "preview", updatedAt: Date.now() });
   };
 
   const openEditor = async () => {
@@ -229,10 +237,9 @@ export default function GenerateResumeClient() {
         {session.step === "details" || session.step === "review" ? (
           <section className="mt-8 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">{session.step === "review" ? "Review your details" : "Add your details"}</h2>
+              <h2 className="text-lg font-semibold">Add your details</h2>
               {design ? <p className="text-xs text-zinc-500">{design.title}. {design.capacityLabel}.</p> : null}
             </div>
-            {session.step === "details" ? (
               <div className="rounded-2xl border border-zinc-200 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">Import a PDF</h3>
@@ -251,8 +258,16 @@ export default function GenerateResumeClient() {
                         void extractPdfTextInBrowser(file).then((result) => {
                           trackEvent("resume_generate_pdf", { outcome: result.outcome, surface: "resume_generate" });
                           if (result.outcome === "text") {
-                            updateProfile(mergePdfSuggestion(profile, result.text));
-                            setPdfNote("These sections are suggestions from the PDF text. Correct them before continuing. The file stayed on this device.");
+                            const merged = mergePdfSuggestion(profile, result.text);
+                            void persist({
+                              ...session,
+                              profile: merged,
+                              selection: templateId ? defaultSelection(merged, templateId) : session.selection,
+                              step: "details",
+                              updatedAt: Date.now(),
+                            });
+                            setBodyNote("");
+                            setPdfNote("Matched sections are suggestions. Correct them before generating. The file stayed on this device.");
                           } else {
                             setPdfNote(pdfFallbackMessage(result.reason));
                           }
@@ -262,10 +277,9 @@ export default function GenerateResumeClient() {
                     />
                   </label>
                 </div>
-                <p className="mt-2 text-xs text-zinc-500">PDF text is read in this browser. It is not a reliable section parser, and scanned pages are not imported.</p>
+                <p className="mt-2 text-xs text-zinc-500">PDF text is read in this browser and is not uploaded. Unmatched lines stay under Needs placement. Scanned pages are not imported.</p>
                 {pdfNote ? <p className="mt-2 text-sm text-zinc-700">{pdfNote}</p> : null}
               </div>
-            ) : null}
             {dictationNote ? <p className="text-sm text-zinc-700">{dictationNote}</p> : null}
             {!dictationReady ? <p className="text-xs text-zinc-500">Dictation is unavailable here. Typing works on its own.</p> : null}
 
@@ -297,9 +311,34 @@ export default function GenerateResumeClient() {
                 <h3 className="text-sm font-semibold">Jobs</h3>
                 <button type="button" className="text-xs font-medium text-violet-700" onClick={() => updateProfile({ ...profile, jobs: [...profile.jobs, blankJob()] })}>Add job</button>
               </div>
+              {design && profile.jobs.filter((job) => job.title.trim() || job.organization.trim() || job.dates.trim() || job.bullets.some((bullet) => bullet.trim())).length > design.capacity.jobs ? (
+                <p className="text-sm text-zinc-600">This design shows {design.capacity.jobs} jobs. Other jobs stay in this form. Check the ones to show. Extras are listed as not placed after you generate.</p>
+              ) : null}
               {profile.jobs.map((job, jobIndex) => (
                 <fieldset key={job.id} className="rounded-2xl border border-zinc-200 p-4">
                   <legend className="px-1 text-xs font-semibold text-zinc-500">Job {jobIndex + 1}</legend>
+                  {design && profile.jobs.filter((item) => item.title.trim() || item.organization.trim() || item.dates.trim() || item.bullets.some((bullet) => bullet.trim())).length > design.capacity.jobs ? (
+                    <label className="mb-3 flex min-h-11 items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={(selection ?? defaultSelection(profile, templateId || "t101")).jobIds.includes(job.id)}
+                        onChange={(event) => {
+                          if (!templateId) return;
+                          const currentIds = (selection ?? defaultSelection(profile, templateId)).jobIds;
+                          const nextIds = event.target.checked
+                            ? [...currentIds.filter((id) => id !== job.id), job.id]
+                            : currentIds.filter((id) => id !== job.id);
+                          const base = selection ?? defaultSelection(profile, templateId);
+                          void persist({
+                            ...session,
+                            selection: selectionForGenerate(profile, templateId, { ...base, jobIds: nextIds }),
+                            updatedAt: Date.now(),
+                          });
+                        }}
+                      />
+                      Show on this design
+                    </label>
+                  ) : null}
                   <label className="block text-sm">Title<input className={fieldClass} value={job.title} onChange={(event) => updateProfile({ ...profile, jobs: profile.jobs.map((item) => item.id === job.id ? { ...item, title: event.target.value } : item) })} /></label>
                   <label className="mt-3 block text-sm">Organization<input className={fieldClass} value={job.organization} onChange={(event) => updateProfile({ ...profile, jobs: profile.jobs.map((item) => item.id === job.id ? { ...item, organization: event.target.value } : item) })} /></label>
                   <label className="mt-3 block text-sm">Dates<input className={fieldClass} value={job.dates} onChange={(event) => updateProfile({ ...profile, jobs: profile.jobs.map((item) => item.id === job.id ? { ...item, dates: event.target.value } : item) })} /></label>
@@ -337,36 +376,22 @@ export default function GenerateResumeClient() {
             <label className="block text-sm font-medium">Languages
               <input className={fieldClass} value={profile.languages} onChange={(event) => updateProfile({ ...profile, languages: event.target.value })} />
             </label>
-            {profile.importedText ? (
-              <label className="block text-sm font-medium">Imported PDF text
-                <textarea className={fieldClass} rows={6} value={profile.importedText} onChange={(event) => updateProfile({ ...profile, importedText: event.target.value })} />
+            {profile.needsPlacement ? (
+              <label className="block text-sm font-medium">Needs placement
+                <span className="mt-1 block text-xs font-normal text-zinc-500">These lines were extracted but not matched to a section. Move anything you want into the fields above.</span>
+                <textarea className={fieldClass} rows={4} value={profile.needsPlacement} onChange={(event) => updateProfile({ ...profile, needsPlacement: event.target.value })} />
               </label>
             ) : null}
+            {profile.importedText ? (
+              <label className="block text-sm font-medium">Imported PDF text
+                <textarea className={fieldClass} rows={6} value={profile.importedText} onChange={(event) => updateProfile(replaceImportedText(profile, event.target.value))} />
+              </label>
+            ) : null}
+            {bodyNote ? <p className="text-sm text-amber-800" role="status">{bodyNote}</p> : null}
 
             <div className="flex flex-wrap gap-3">
-              <button type="button" className="rounded-full border border-zinc-300 px-4 py-2 text-sm" onClick={() => void persist({ ...session, step: session.step === "review" ? "details" : "design", updatedAt: Date.now() })}>Back</button>
-              {session.step === "details" ? (
-                <button
-                  type="button"
-                  className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-                  onClick={() => {
-                    if (!templateId) return;
-                    const fresh = defaultSelection(profile, templateId);
-                    const hasChoice = Boolean(
-                      selection &&
-                        (selection.jobIds.length ||
-                          selection.educationIds.length ||
-                          selection.projectIds.length ||
-                          selection.certificationIds.length)
-                    );
-                    void persist({ ...session, step: "review", selection: hasChoice && selection ? selection : fresh, updatedAt: Date.now() });
-                  }}
-                >
-                  Review
-                </button>
-              ) : (
-                <button type="button" className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white" onClick={() => void goPreview()}>Generate</button>
-              )}
+              <button type="button" className="min-h-11 rounded-full border border-zinc-300 px-4 py-2 text-sm" onClick={() => void persist({ ...session, step: "design", updatedAt: Date.now() })}>Back</button>
+              <button type="button" className="min-h-11 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white" onClick={() => void goPreview()}>Generate</button>
             </div>
           </section>
         ) : null}
@@ -395,7 +420,7 @@ export default function GenerateResumeClient() {
             </div>
             {editError ? <p className="mt-3 text-sm text-red-700">{editError}</p> : null}
             <div className="mt-4 flex flex-wrap gap-3">
-              <button type="button" className="rounded-full border border-zinc-300 px-4 py-2 text-sm" onClick={() => void persist({ ...session, step: "review", updatedAt: Date.now() })}>Back</button>
+              <button type="button" className="min-h-11 rounded-full border border-zinc-300 px-4 py-2 text-sm" onClick={() => { setMapped(null); void persist({ ...session, step: "details", updatedAt: Date.now() }); }}>Back</button>
               <button type="button" disabled={opening} className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50" onClick={() => void openEditor()}>
                 {opening ? "Opening editor…" : "Edit this resume"}
               </button>

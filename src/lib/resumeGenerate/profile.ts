@@ -23,6 +23,8 @@ export type ResumeProfile = {
   languages: string;
   /** Full PDF text kept for the visitor to review. Never sent to analytics. */
   importedText: string;
+  /** Extracted lines that were not confidently matched to a section. */
+  needsPlacement: string;
 };
 
 export type ResumeSelection = {
@@ -46,6 +48,7 @@ export function emptyResumeProfile(): ResumeProfile {
     certifications: [],
     languages: "",
     importedText: "",
+    needsPlacement: "",
   };
 }
 

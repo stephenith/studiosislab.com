@@ -140,6 +140,42 @@ export function defaultSelection(profile: ResumeProfile, templateId: GenerationT
   };
 }
 
+export function profileSupportsDesign(profile: ResumeProfile, templateId: GenerationTemplateId): boolean {
+  const design = generationDesign(templateId);
+  if (design.summary && profile.summary.trim()) return true;
+  if (design.capacity.jobs > 0 && profile.jobs.some(jobHasContent)) return true;
+  if (design.education.length > 0 && profile.education.some((item) => item.line.trim())) return true;
+  if (design.skills && profile.skills.trim()) return true;
+  if (design.capacity.projects > 0 && profile.projects.some((item) => item.title.trim() || item.description.trim())) return true;
+  if (design.capacity.certifications > 0 && profile.certifications.some((item) => item.line.trim())) return true;
+  if (design.languages && profile.languages.trim()) return true;
+  return false;
+}
+
+export function selectionForGenerate(
+  profile: ResumeProfile,
+  templateId: GenerationTemplateId,
+  current: ResumeSelection | null
+): ResumeSelection {
+  const fresh = defaultSelection(profile, templateId);
+  if (!current) return fresh;
+  const known = new Set(profile.jobs.filter(jobHasContent).map((job) => job.id));
+  const valid = current.jobIds.filter((id) => known.has(id));
+  if (valid.length === 0) return fresh;
+  const design = generationDesign(templateId);
+  const bulletIndexesByJob: Record<string, number[]> = {};
+  valid.forEach((id, index) => {
+    const job = profile.jobs.find((item) => item.id === id);
+    if (!job) return;
+    const limit = design.jobs[index]?.bullets.length ?? design.capacity.bulletsPerJob;
+    bulletIndexesByJob[id] = job.bullets
+      .map((bullet, bulletIndex) => (bullet.trim() ? bulletIndex : -1))
+      .filter((bulletIndex) => bulletIndex >= 0)
+      .slice(0, limit);
+  });
+  return { ...fresh, jobIds: valid, bulletIndexesByJob };
+}
+
 export function mapGeneratedResume(
   source: unknown,
   templateId: GenerationTemplateId,

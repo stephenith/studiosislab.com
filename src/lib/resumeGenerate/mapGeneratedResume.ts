@@ -212,7 +212,7 @@ export function mapGeneratedResume(
   place(design.summary, profile.summary, "Summary");
 
   const jobs = takeSelected(profile.jobs.filter(jobHasContent), selection.jobIds, design.capacity.jobs);
-  jobs.unplaced.forEach((job) => unplaced.push({ kind: "job", id: job.id, label: jobLine(job) || "Job" }));
+  jobs.unplaced.forEach((job) => unplaced.push({ kind: "job", id: job.id, label: `Not placed: ${jobLine(job) || "Job"}` }));
   jobs.placed.forEach((job, index) => {
     const slot = design.jobs[index];
     if (!slot) return;

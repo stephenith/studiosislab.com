@@ -314,14 +314,17 @@ export default function GenerateResumeClient() {
               {design && profile.jobs.filter((job) => job.title.trim() || job.organization.trim() || job.dates.trim() || job.bullets.some((bullet) => bullet.trim())).length > design.capacity.jobs ? (
                 <p className="text-sm text-zinc-600">This design shows {design.capacity.jobs} jobs. Other jobs stay in this form. Check the ones to show. Extras are listed as not placed after you generate.</p>
               ) : null}
-              {profile.jobs.map((job, jobIndex) => (
+              {profile.jobs.map((job, jobIndex) => {
+                const jobChoices = design ? profile.jobs.filter((item) => item.title.trim() || item.organization.trim() || item.dates.trim() || item.bullets.some((bullet) => bullet.trim())).length > design.capacity.jobs : false;
+                const jobShown = (selection ?? defaultSelection(profile, templateId || "t101")).jobIds.includes(job.id);
+                return (
                 <fieldset key={job.id} className="rounded-2xl border border-zinc-200 p-4">
                   <legend className="px-1 text-xs font-semibold text-zinc-500">Job {jobIndex + 1}</legend>
-                  {design && profile.jobs.filter((item) => item.title.trim() || item.organization.trim() || item.dates.trim() || item.bullets.some((bullet) => bullet.trim())).length > design.capacity.jobs ? (
+                  {jobChoices ? (
                     <label className="mb-3 flex min-h-11 items-center gap-2 text-sm">
                       <input
                         type="checkbox"
-                        checked={(selection ?? defaultSelection(profile, templateId || "t101")).jobIds.includes(job.id)}
+                        checked={jobShown}
                         onChange={(event) => {
                           if (!templateId) return;
                           const currentIds = (selection ?? defaultSelection(profile, templateId)).jobIds;
@@ -339,6 +342,7 @@ export default function GenerateResumeClient() {
                       Show on this design
                     </label>
                   ) : null}
+                  {jobChoices && !jobShown ? <p className="mb-3 text-xs font-medium text-amber-800">Not placed on this design</p> : null}
                   <label className="block text-sm">Title<input className={fieldClass} value={job.title} onChange={(event) => updateProfile({ ...profile, jobs: profile.jobs.map((item) => item.id === job.id ? { ...item, title: event.target.value } : item) })} /></label>
                   <label className="mt-3 block text-sm">Organization<input className={fieldClass} value={job.organization} onChange={(event) => updateProfile({ ...profile, jobs: profile.jobs.map((item) => item.id === job.id ? { ...item, organization: event.target.value } : item) })} /></label>
                   <label className="mt-3 block text-sm">Dates<input className={fieldClass} value={job.dates} onChange={(event) => updateProfile({ ...profile, jobs: profile.jobs.map((item) => item.id === job.id ? { ...item, dates: event.target.value } : item) })} /></label>
@@ -351,7 +355,8 @@ export default function GenerateResumeClient() {
                     <button type="button" className="text-xs font-medium text-violet-700" onClick={() => updateProfile({ ...profile, jobs: profile.jobs.map((item) => item.id === job.id ? { ...item, bullets: [...item.bullets, ""] } : item) })}>Add bullet</button>
                   </div>
                 </fieldset>
-              ))}
+                );
+              })}
             </div>
 
             <ListEditor

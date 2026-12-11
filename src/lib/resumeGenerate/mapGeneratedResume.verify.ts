@@ -408,6 +408,132 @@ assert.equal(reversed.jobs.length, 3);
 
 const defaultMap = mapGeneratedResume(readTemplate("t101"), "t101", reversed as ResumeProfile, defaultSelection(reversed as ResumeProfile, "t101"));
 assert.equal(defaultMap.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Kept Employer")), true);
+assert.equal(defaultMap.unplaced.some((fact) => fact.kind === "job" && fact.label.startsWith("Not placed:")), true);
 assert.equal(snapshotText(defaultMap.snapshot).includes("Kept Employer"), false);
+
+const columnExtract = `Alex Rivera
+Illustrator | 2D Artist
+Springfield, IL | (555) 010-0199 | alex.rivera@example.com
+LinkedIn : linkedin.com/in/example-person
+Traditional illustration: Observational drawing, pencil and ink, animal studies, gesture and movement, tonal shading,
+composition, visual storytelling
+Digital tools: Docs, Slides, Sheets, Studio suite
+Applied design: Figurative studies, character imagery, brand and campaign visuals, typography, layout,
+visual communication
+S K I L L S
+Springfield-based illustrator and visual designer with hands on practice in pencil and ink studies and
+commercial graphics. Creates figurative illustrations and illustration led brand and
+campaign visuals. Uses a small studio tool set.
+P R O F E S S I O N A L   S U M M A R Y
+Create digital illustrations and visual artwork for brand and product communication using a studio tool set and
+layout notes.
+Develop campaign concepts and graphic assets that combine illustration, composition and typography.
+Creative & Marketing Manager
+Northwind Studio
+W O R K   E X P E R I E N C E
+Graphic Designer / Illustrator
+Example Press
+Designed commercial graphics and illustration-led visuals for marketing communication.
+Developed visual concepts and layouts for digital design work.
+2024 - Present
+2023–2024
+E D U C A T I O N
+Bachelor of Arts, State College | 2018–2020
+Diploma, General Studies — City School | 2016–2017
+Diploma, Drafting — Central Polytechnic | 2012–2015
+Product Designer
+Kept Employer
+Bring a product-design perspective to user-focused visual problem-solving.
+2020–2022
+Ask for the studio samples.`;
+const column = suggestProfileFromText(columnExtract);
+assert.equal(column.fullName, "Alex Rivera");
+assert.equal(column.headline, "Illustrator | 2D Artist");
+assert.equal(column.headline.includes("@"), false);
+assert.equal(column.headline.includes("555"), false);
+assert.equal(/linkedin/i.test(column.headline), false);
+assert.equal(column.contact.includes("alex.rivera@example.com"), true);
+assert.equal(column.contact.split("alex.rivera@example.com").length - 1, 1);
+assert.equal(column.contact.includes("(555) 010-0199"), true);
+assert.equal(column.contact.includes("linkedin.com/in/example-person"), true);
+assert.equal(column.contact.includes("Springfield, IL"), true);
+assert.match(column.summary, /hands on practice/);
+assert.match(column.summary, /studio tool set/);
+assert.equal(/creative & marketing manager/i.test(column.summary), false);
+assert.equal(/develop campaign/i.test(column.summary), false);
+assert.match(column.skills, /Traditional illustration:/);
+assert.match(column.skills, /composition, visual storytelling/);
+assert.match(column.skills, /Digital tools:/);
+assert.match(column.skills, /Applied design:/);
+assert.match(column.skills, /visual communication/);
+assert.equal(/hands on practice/i.test(column.skills), false);
+assert.equal(column.jobs.length, 3);
+assert.equal(column.jobs[0]?.title, "Creative & Marketing Manager");
+assert.equal(column.jobs[0]?.organization, "Northwind Studio");
+assert.equal(column.jobs[0]?.dates, "2024 - Present");
+assert.equal(column.jobs[0]?.bullets.some((bullet) => /2024|2023/.test(bullet)), false);
+assert.match(column.jobs[0]?.bullets[0] || "", /layout notes/);
+assert.match(column.jobs[0]?.bullets[1] || "", /typography/);
+assert.equal(column.jobs[1]?.title, "Graphic Designer / Illustrator");
+assert.equal(column.jobs[1]?.organization, "Example Press");
+assert.equal(column.jobs[1]?.dates, "2023–2024");
+assert.equal(column.jobs[1]?.bullets.some((bullet) => /2024|2023|Example Press/.test(bullet)), false);
+assert.match(column.jobs[1]?.bullets[0] || "", /commercial graphics/);
+assert.match(column.jobs[1]?.bullets[1] || "", /visual concepts/);
+assert.equal(column.jobs[2]?.title, "Product Designer");
+assert.equal(column.jobs[2]?.organization, "Kept Employer");
+assert.equal(column.jobs[2]?.dates, "2020–2022");
+assert.match(column.jobs[2]?.bullets[0] || "", /product-design perspective/);
+assert.equal(column.jobs.some((job) => job.title === "Example Press" || job.title === "Northwind Studio" || job.title === "Kept Employer"), false);
+assert.equal(column.jobs.some((job) => /\d{4}/.test(job.title)), false);
+assert.equal(column.education.length, 3);
+assert.match(column.education[0]?.line || "", /Bachelor of Arts, State College/);
+assert.match(column.education[1]?.line || "", /City School/);
+assert.match(column.education[2]?.line || "", /Central Polytechnic/);
+assert.equal(column.education.some((item) => /Product Designer|Kept Employer|problem-solving|2020–2022/.test(item.line)), false);
+assert.match(column.needsPlacement, /Ask for the studio samples/);
+assert.equal(/Traditional illustration/i.test(column.needsPlacement), false);
+assert.equal(/hands on practice/i.test(column.needsPlacement), false);
+const columnProfile = column as ResumeProfile;
+const columnDefault = mapGeneratedResume(readTemplate("t101"), "t101", columnProfile, defaultSelection(columnProfile, "t101"));
+assert.equal(columnDefault.unplaced.some((fact) => fact.kind === "education"), false);
+for (const line of column.education) assert.match(snapshotText(columnDefault.snapshot), new RegExp(line.line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+assert.equal(columnDefault.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Product Designer")), true);
+assert.match(columnDefault.unplaced.find((fact) => fact.kind === "job")?.label || "", /^Not placed:/);
+assert.equal(snapshotText(columnDefault.snapshot).includes("Product Designer"), false);
+assert.match(snapshotText(columnDefault.snapshot), /Northwind Studio/);
+assert.match(snapshotText(columnDefault.snapshot), /Example Press/);
+const columnChosen = selectionForGenerate(columnProfile, "t101", {
+  jobIds: [column.jobs[1].id, column.jobs[2].id],
+  bulletIndexesByJob: {},
+  educationIds: [],
+  projectIds: [],
+  certificationIds: [],
+});
+const columnChosenMap = mapGeneratedResume(readTemplate("t101"), "t101", columnProfile, columnChosen);
+assert.match(snapshotText(columnChosenMap.snapshot), /Example Press/);
+assert.match(snapshotText(columnChosenMap.snapshot), /Kept Employer/);
+assert.equal(snapshotText(columnChosenMap.snapshot).includes("Northwind Studio"), false);
+assert.equal(columnChosenMap.unplaced.some((fact) => fact.label.includes("Northwind Studio")), true);
+const columnTyped = emptyResumeProfile();
+columnTyped.summary = "Already written";
+columnTyped.headline = "Product Manager";
+columnTyped.skills = "Kept skills";
+columnTyped.jobs = [{ id: "job-kept", title: "Editor", organization: "Example Press", dates: "2016", bullets: ["Kept"] }];
+columnTyped.education = [{ id: "edu-kept", line: "Kept school" }];
+const columnPreserved = mergePdfSuggestion(columnTyped, columnExtract);
+assert.equal(columnPreserved.summary, "Already written");
+assert.equal(columnPreserved.headline, "Product Manager");
+assert.equal(columnPreserved.skills, "Kept skills");
+assert.equal(columnPreserved.jobs.length, 1);
+assert.equal(columnPreserved.jobs[0]?.title, "Editor");
+assert.equal(columnPreserved.education.length, 1);
+assert.equal(columnPreserved.education[0]?.line, "Kept school");
+assert.equal(columnPreserved.fullName, "Alex Rivera");
+const columnEdited = replaceImportedText(columnPreserved, "A different raw extract");
+assert.equal(columnEdited.importedText, "A different raw extract");
+assert.equal(columnEdited.summary, "Already written");
+assert.equal(columnEdited.jobs[0]?.organization, "Example Press");
+assert.equal(columnEdited.education[0]?.line, "Kept school");
 
 console.log("mapGeneratedResume.verify: ok");

@@ -300,7 +300,7 @@ export default function ResumeTemplatesPage() {
             Resume Templates
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">
-            80+ ATS-conscious layouts. Open a template, create a blank resume or generate one from details you enter. You can edit and download as PDF or PNG without an account. Sign in with Google to save the resume to that account.
+            Select > Edit > Download
           </p>
         </header>
 

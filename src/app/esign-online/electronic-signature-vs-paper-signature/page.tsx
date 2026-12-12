@@ -17,7 +17,7 @@ const faqItems = [
   {
     question: "What is the main difference between electronic and paper signatures?",
     answer:
-      "In this product, electronic signing means you upload a PDF and place a signature image, and you can share a link for a countersignature. Paper means the page is printed, signed with a pen, and usually scanned back.",
+      "In this product, electronic signing means you upload a PDF and place a signature image and you can share a link for a countersignature. Paper means the page is printed, signed with a pen and usually scanned back.",
   },
   {
     question: "When does electronic signing usually save the most time?",
@@ -27,7 +27,7 @@ const faqItems = [
   {
     question: "Are paper signatures still used in some situations?",
     answer:
-      "Yes. Some teams still use paper-based processes based on policy preferences, legacy workflows, or signer expectations.",
+      "Yes. Some teams still use paper-based processes based on policy preferences, legacy workflows or signer expectations.",
   },
   {
     question: "Where can teams review document handling and security information?",
@@ -65,7 +65,7 @@ const faqSchema = {
 
 export default function ElectronicSignatureVsPaperSignaturePage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-4xl pt-2 text-zinc-900 sm:pt-4">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pageSchema) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
@@ -78,7 +78,7 @@ export default function ElectronicSignatureVsPaperSignaturePage() {
             This page compares a PDF signed in the StudiosisLab workspace with a printed signature.
           </p>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            A completed countersignature can add an audit certificate that lists the signer’s IP address, both email addresses, and a verification id. A pen on paper does not produce that certificate.
+            A completed countersignature can add an audit certificate that lists the signer’s IP address, both email addresses and a verification ID. A pen on paper does not produce that certificate.
           </p>
         </section>
 
@@ -89,8 +89,8 @@ export default function ElectronicSignatureVsPaperSignaturePage() {
         <section className="mt-10">
           <SectionBlock title="Practical differences">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Paper: print the page, sign with a pen, scan or photograph it, and send the image or scan.</li>
-              <li>This workspace: sign in, upload a PDF of up to 50 MB, and place a drawn, uploaded, or phone signature.</li>
+              <li>Paper: print the page, sign with a pen, scan or photograph it and send the image or scan.</li>
+              <li>This workspace: sign in, upload a PDF of up to 50 MB and place a drawn, uploaded or phone signature.</li>
               <li>Paper has no countersign link and no StudiosisLab audit certificate.</li>
               <li>A completed countersignature here can add a certificate with the signer’s IP address. A pen on paper does not.</li>
             </ul>
@@ -100,7 +100,7 @@ export default function ElectronicSignatureVsPaperSignaturePage() {
         <section className="mt-6 grid gap-6 md:grid-cols-2">
           <SectionBlock title="What you gain in the workspace">
             <p>
-              You avoid the print and scan step. The other person can countersign from a link. When they finish, you can download a PDF that may include the audit certificate, and a completion email can attach the file when it is 20 MB or less.
+              You avoid the print and scan step. The other person can countersign from a link. When they finish, you can download a PDF that may include the audit certificate and a completion email can attach the file when it is 20 MB or less.
             </p>
             <p>
               You still need Google sign-in to upload. The other file types you might print, such as a photo of a form, are not accepted as the document.
@@ -159,7 +159,7 @@ export default function ElectronicSignatureVsPaperSignaturePage() {
 
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">
-            Start with a practical online signing workflow
+            Start with a practical online doc signing workflow
           </h2>
           <p className="mt-2 text-sm text-zinc-600">
             Upload a PDF if a PDF signature is what you need. Keep paper when the other party asks for it.

@@ -259,7 +259,7 @@ export default async function TemplateSeoPage({ params }: TemplateSeoPageProps) 
                   page.slug === "accountant-ats-resume" ||
                   page.slug === "graphic-designer-ats-resume" ||
                   page.slug === "office-manager-resume"
-                  ? "What to include ?"
+                  ? "What to include"
                   : page.slug === "project-manager-resume"
                     ? "Changes to be made"
                     : "What to include"}
@@ -272,9 +272,9 @@ export default async function TemplateSeoPage({ params }: TemplateSeoPageProps) 
         </section>
 
         <section className="mt-6 rounded-2xl border border-zinc-200/80 bg-white/90 p-5 shadow-sm sm:p-7">
-          <h2 className="font-heading text-2xl font-semibold tracking-tight text-zinc-900">ATS tips</h2>
+          <h2 className="font-heading text-2xl font-semibold tracking-tight text-zinc-900">ATS-conscious layout</h2>
           <p className="mt-4 text-sm leading-relaxed text-zinc-700 sm:text-base">
-            These are writing suggestions. The current PDF download is an image of your resume and does not contain selectable text. StudiosisLab has not tested these PDFs in applicant-tracking systems. Check the employer’s file requirements before applying.
+            These writing suggestions follow the headings on this ATS-conscious layout. Read the downloaded PDF before you send it.
           </p>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700 sm:text-base">
             {page.atsTips.map((item) => (

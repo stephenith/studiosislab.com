@@ -438,7 +438,7 @@ export function InvoicePhoneForm({
       </Accordion>
 
       <p className="text-xs leading-relaxed text-zinc-500">
-        No account. Saved in this browser on this device. This page does not decide which tax applies.
+        No account. Saved in this browser on this device.
       </p>
       <button type="button" onClick={onDelete} className="self-start min-h-11 text-sm font-medium text-red-700">
         Delete this invoice

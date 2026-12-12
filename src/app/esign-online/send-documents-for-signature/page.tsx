@@ -7,7 +7,7 @@ import EsignOnlineIllustration from "@/components/marketing/illustrations/EsignO
 export const metadata: Metadata = {
   title: "Send Documents for Signature Online | StudiosisLab",
   description:
-    "Send documents for signature online with StudiosisLab. Prepare PDFs, guide recipients through signing, and manage document signing workflows from one place.",
+    "Share a link so someone else can countersign a PDF you uploaded. A completed countersignature can add an audit certificate with the signer’s IP address.",
   alternates: {
     canonical: "/esign-online/send-documents-for-signature",
   },
@@ -15,24 +15,24 @@ export const metadata: Metadata = {
 
 const faqItems = [
   {
-    question: "Can I send documents for signature without printing and scanning?",
+    question: "How does the other person receive the PDF?",
     answer:
-      "Yes. You can upload a PDF, prepare signature steps, and move recipients through the workflow without print-scan loops.",
+      "You upload the PDF while signed in, then share a countersign link. The other person uses that link. This page does not describe a separate company address book.",
   },
   {
-    question: "Is this useful for teams that collect approvals frequently?",
+    question: "What is written on the audit certificate?",
     answer:
-      "Yes. It is useful for recurring approvals, onboarding packets, service agreements, and internal signoff workflows.",
+      "When the countersignature is completed, the PDF can include a page titled StudiosisLab Audit Certificate. It can list the document id, invite id, sender email, recipient email, completion time, the signer’s IP address, and a verification id. A blank value is omitted.",
   },
   {
-    question: "How can I keep track of signing progress after sending?",
+    question: "What does the signer IP field record?",
     answer:
-      "Workflow visibility helps you monitor draft and active agreements so you can follow up with better timing.",
+      "The IP address of the person who completed the countersignature, together with the emails and a verification id.",
   },
   {
-    question: "Where can I review security details for document handling?",
+    question: "What arrives by email?",
     answer:
-      "For current trust details, review the Security page for information about account-based access and handling practices.",
+      "A completion email attaches the PDF when it is 20 MB or less and includes a download link when it is larger. You can also download the file from the workspace.",
   },
 ] as const;
 
@@ -41,7 +41,7 @@ const pageSchema = {
   "@type": "WebPage",
   name: "Send Documents for Signature Online",
   description:
-    "Send documents for signature online with StudiosisLab. Prepare PDFs, guide recipients through signing, and manage document signing workflows from one place.",
+    "Share a link so someone else can countersign a PDF you uploaded. A completed countersignature can add an audit certificate with the signer’s IP address.",
   url: "https://studiosislab.com/esign-online/send-documents-for-signature",
   isPartOf: {
     "@type": "WebSite",
@@ -75,11 +75,10 @@ export default function SendDocumentsForSignaturePage() {
             Send Documents for Signature Online
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Send signature-ready documents without printing, scanning, or chasing scattered email threads.
-            StudiosisLab helps you prepare PDFs, share signing steps with recipients, and keep progress visible.
+            This page is for the sender. You already have a PDF in the workspace, and someone else needs to countersign it. You share a link. You do not print the file for them.
           </p>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            You need a PDF of 50 MB or less. Sign in with Google to upload it and return later. Other file types are not accepted. Download the finished PDF from the workspace. A completion email attaches the PDF when it is 20 MB or less, and includes a download link when it is larger. You can delete the agreement in the workspace. No payment is required for the e-sign features available today.
+            Sign in first and upload a PDF of 50 MB or less. When the other person finishes, the completed PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id.
           </p>
         </section>
 
@@ -90,32 +89,26 @@ export default function SendDocumentsForSignaturePage() {
         <section className="mt-10 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Benefits">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Send documents from one browser workflow instead of fragmented tools.</li>
-              <li>Reduce manual follow-ups with clearer signing progress visibility.</li>
-              <li>Keep draft and in-progress agreements in one organized workspace.</li>
-              <li>Support repeatable signature collection across recurring workflows.</li>
+              <li>The other person signs through the link, not by receiving an editable copy in this account.</li>
+              <li>The certificate is added when the countersignature is completed, not when you only place your own signature.</li>
+              <li>You can download the finished PDF from the workspace that uploaded it.</li>
+              <li>You can delete the agreement there. That does not erase every email copy.</li>
             </ul>
           </SectionBlock>
 
-          <SectionBlock title="How the workflow works">
+          <SectionBlock title="How the countersign works">
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Upload the PDF that needs signatures.</li>
-              <li>Prepare signature steps and document details.</li>
-              <li>Share and track agreement progress until completion.</li>
+              <li>Upload the PDF and place your own signature if you are signing too.</li>
+              <li>Create the countersign link and send it to the other person.</li>
+              <li>When they complete it, open the PDF and read the audit certificate before you rely on it.</li>
             </ol>
           </SectionBlock>
         </section>
 
         <section className="mt-6">
-          <SectionBlock title="When this is useful">
+          <SectionBlock title="What the certificate lists">
             <p>
-              This workflow is useful when your team regularly sends agreements for client approvals,
-              onboarding documents, vendor paperwork, or internal signoffs. It is especially practical for
-              remote teams that need clear handoffs and faster document turnaround.
-            </p>
-            <p>
-              If your process currently depends on attachments and reminder emails, centralizing signature
-              steps can reduce delays and version confusion.
+              The page is titled StudiosisLab Audit Certificate. When the values exist, it shows the document id, invite id, sender email, recipient email, completion time, signer IP, and verification id. The certificate records that completed countersignature. The sender’s own IP is not the line drawn on that page.
             </p>
           </SectionBlock>
         </section>
@@ -165,7 +158,7 @@ export default function SendDocumentsForSignaturePage() {
             Start sending documents for signature
           </h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Upload your PDF, prepare signature steps, and move agreements forward with less friction.
+            Sign in, upload the PDF, and share the countersign link. Read the certificate after the other person finishes.
           </p>
           <div className="mt-5">
             <Link

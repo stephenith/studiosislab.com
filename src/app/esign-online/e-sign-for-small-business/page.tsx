@@ -7,7 +7,7 @@ import EsignOnlineIllustration from "@/components/marketing/illustrations/EsignO
 export const metadata: Metadata = {
   title: "E-Sign for Small Business | StudiosisLab",
   description:
-    "Use StudiosisLab e-sign workflows for small business document operations, from PDF preparation to signature completion and tracking.",
+    "How one person at a small business uses a Google account to sign PDFs and share countersign links. There is no separate company login.",
   alternates: {
     canonical: "/esign-online/e-sign-for-small-business",
   },
@@ -15,24 +15,24 @@ export const metadata: Metadata = {
 
 const faqItems = [
   {
-    question: "How can small teams use e-sign workflows for daily operations?",
+    question: "Can several employees share one e-sign login?",
     answer:
-      "Small teams can use one repeatable flow for contracts, approvals, and client-facing paperwork by keeping document steps in one workspace.",
+      "The workspace is tied to the Google account that uploads the PDF. StudiosisLab does not provide a separate company account or a shared inbox on this page.",
   },
   {
-    question: "Can founders and operations teams track agreement status?",
+    question: "What should a founder keep in that account?",
     answer:
-      "Yes. Status visibility is available in the tools workspace so teams can quickly see where each agreement stands.",
+      "The PDFs that account uploaded: client agreements, vendor PDFs, and internal forms you choose to sign here. Reopen one from the workspace list, or delete it there when you no longer want it in that list.",
   },
   {
-    question: "Is this useful when multiple documents are active at once?",
+    question: "Can a client countersign without their own StudiosisLab account?",
     answer:
-      "Yes. Centralized recent agreements help teams reopen active documents and continue work without losing context.",
+      "You share a countersign link. The client uses that link. Their completed signature can add an audit certificate with their IP address, both emails, and a verification id.",
   },
   {
-    question: "Where can our team review security details before rollout?",
+    question: "What should we read before using this for contracts?",
     answer:
-      "Your team can review StudiosisLab security details on the Security page for current practices and guidance.",
+      "Read the Security page and the Help page, then choose which PDFs you want to sign from this account.",
   },
 ] as const;
 
@@ -41,7 +41,7 @@ const pageSchema = {
   "@type": "WebPage",
   name: "E-Sign for Small Business",
   description:
-    "Use StudiosisLab e-sign workflows for small business document operations, from PDF preparation to signature completion and tracking.",
+    "How one person at a small business uses a Google account to sign PDFs and share countersign links. There is no separate company login.",
   url: "https://studiosislab.com/esign-online/e-sign-for-small-business",
   isPartOf: {
     "@type": "WebSite",
@@ -75,11 +75,10 @@ export default function EsignForSmallBusinessPage() {
             E-Sign for Small Business
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Small businesses need document workflows that are practical and easy to maintain. StudiosisLab
-            helps teams move from upload to signature completion with clearer day-to-day coordination.
+            A small business, on this page, means one person using their own Google account: a founder, an office manager, or whoever sends the PDF. Colleagues do not automatically see the agreements in that StudiosisLab workspace.
           </p>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            You need a PDF of 50 MB or less. Sign in with Google to upload it and return later. Other file types are not accepted. Download the finished PDF from the workspace. A completion email attaches the PDF when it is 20 MB or less, and includes a download link when it is larger. You can delete the agreement in the workspace. No payment is required for the e-sign features available today.
+            Use it for a PDF you are willing to upload, such as a service note, a vendor form, or an internal acknowledgement. The file must be 50 MB or less. No payment is required today. This does not replace a company policy about which documents may be signed online.
           </p>
         </section>
 
@@ -90,18 +89,18 @@ export default function EsignForSmallBusinessPage() {
         <section className="mt-10 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Benefits">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Keep contracts and approvals in one organized online flow.</li>
-              <li>Reduce manual follow-up work for common document handoffs.</li>
-              <li>Give operations teams better visibility into agreement progress.</li>
-              <li>Support repeatable workflows across client and internal documents.</li>
+              <li>One account’s recent agreements stay in one list, so you can reopen a client PDF later.</li>
+              <li>You sign the PDF yourself, then share a link if the client or vendor must countersign.</li>
+              <li>You download the finished PDF and keep your own copy. The workspace is not your only record.</li>
+              <li>You can delete an agreement from the list. Tell the other person separately if they should stop using an older file.</li>
             </ul>
           </SectionBlock>
 
-          <SectionBlock title="How it works">
+          <SectionBlock title="A practical sequence">
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Upload a business document that needs signatures.</li>
-              <li>Prepare signature details and workflow steps.</li>
-              <li>Track completion status and reopen agreements when needed.</li>
+              <li>Decide which PDF you are willing to sign this way, then sign in and upload it.</li>
+              <li>Place your signature. Share the countersign link only with the person who should sign.</li>
+              <li>When they finish, read the audit certificate and save the PDF outside the browser as well.</li>
             </ol>
           </SectionBlock>
         </section>
@@ -159,7 +158,7 @@ export default function EsignForSmallBusinessPage() {
             Run your small-business e-sign workflow
           </h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Start with a PDF upload and manage agreements through a focused online process.
+            Sign in with Google, then upload one PDF to the StudiosisLab workspace.
           </p>
           <div className="mt-5">
             <Link

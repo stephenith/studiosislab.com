@@ -225,7 +225,7 @@ function PublicEsignIntro() {
         E-sign
       </h1>
       <p className="mt-3 text-sm text-zinc-600 sm:text-base">
-        Upload a PDF of up to 50 MB, place signatures and download the finished PDF. Other file types are not accepted.
+        Upload a PDF of up to 50 MB, draw a signature or use a PNG or JPEG, and download the finished PDF. You can also share a link so someone else can countersign. When that countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id. Signing in opens the agreements in your StudiosisLab workspace.
       </p>
       <p className="mt-3 text-sm text-zinc-600">
         Need an invoice instead?{" "}

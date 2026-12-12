@@ -1526,7 +1526,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "Do ATS systems parse technical libraries and tools well?",
         answer:
-          "List them with standard names in the skills and project descriptions so a reviewer can identify them. StudiosisLab has not tested whether an applicant-tracking system reads them.",
+          "List them with standard names in the skills and project descriptions so a reviewer can identify them.",
       },
     ],
     relatedTemplateIds: ["t043", "t060", "t065"],
@@ -1860,96 +1860,216 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     templateId: "t101",
     slug: "marketing-manager-ats-resume",
     seoTitle: "Marketing Manager Resume Template | StudiosisLab",
-    seoDescription: "Open this marketing manager Resume Template, sign in, replace the sample text, and download a PDF.",
+    seoDescription:
+      "A one-column marketing manager Resume Template with summary, two experience roles, education, a skills line, certifications, and languages. Replace the sample campaign figures with your own.",
     h1: "Marketing Manager Resume Template",
-    intro: "Open this marketing manager Resume Template, replace the sample text with your own and download a PDF or PNG.",
+    intro:
+      "This layout is for a marketing manager who needs room for two jobs, a certifications block, and a languages line under a single contact row. The sample name, employers, and campaign figures are placeholders. Replace them. A different marketing manager layout, with a stacked name and a skills list, is linked below.",
     bestFor: [
-      "People applying for marketing manager roles",
-      "Anyone who is looking to edit the document online.",
-      "&#x20;Anyone who wants the final format to be download as PNG or PDF",
+      "Marketing managers who lead campaigns across more than one channel and need two roles on the page.",
+      "People moving from associate marketing work into a manager title.",
+      "Candidates who want certifications, such as a platform or institute credential, in their own block rather than inside skills.",
+      "Applicants who also want a short languages line after the skills.",
     ],
-    whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
-    writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
+    whatToInclude: [
+      "Your name, the title Marketing Manager or the closer title you are using, and one contact line.",
+      "A summary that names the kind of marketing you do, such as brand, demand, or product launch, without copying the sample’s years or revenue.",
+      "Two experience entries if you have them. Each sample job has four bullets. Keep a bullet only when you can explain the action and the result.",
+      "Education, then one skills line. The sample groups planning, budget, digital campaigns, lead generation, search, and team leadership. Keep the groups you actually use.",
+      "Certifications and languages only when they are yours. Delete a block rather than leave a sample credential.",
+    ],
+    atsTips: [
+      "The headings already on this page are Summary, Experience, Education, Skills, Certifications, and Languages. Renaming them to something clever makes the page harder to scan.",
+      "Write channel names in the experience bullets, such as email, paid search, events, or partnerships, when that channel is part of the work.",
+      "Put a credential’s full name in Certifications once, then the short form if you use one.",
+      "Read the downloaded PDF. It is an image of this layout, so check that the contact line and the skills line have not wrapped into an unreadable block.",
+    ],
+    writingTips: [
+      "The sample bullets mix a lead increase, a budget, a product launch, and search traffic. Use that mix only as a pattern: one decision, then one result you can support.",
+      "If you did not own a budget, say which part you did own, such as a channel, a calendar, or a report.",
+      "Do not leave the sample employer names on the page. They are not a suggested work history.",
+      "If your strongest proof is content or social rather than campaign management, the social media manager template may fit the work better.",
+    ],
     faq: [
       {
-        "question": "Does StudiosisLab test this Resume Template in an applicant tracking system?",
-        "answer": "No. Read the downloaded PDF before you submit it. Employer systems differ."
-      }
+        question: "How is this different from the other marketing manager template?",
+        answer:
+          "This one keeps certifications and languages as their own sections and puts skills on a single line. The other marketing manager template uses a stacked name and a longer skills list. Pick the one that matches the proof you have.",
+      },
+      {
+        question: "Should I keep the sample percentages?",
+        answer:
+          "No. They are fictional. If you do not have a number, describe the change without one.",
+      },
+      {
+        question: "What does ATS-conscious mean on this template?",
+        answer:
+          "The headings already on the page, and one main reading order.",
+      },
     ],
-    relatedTemplateIds: [],
+    relatedTemplateIds: ["t051", "t068", "t064"],
     isPublished: true,
   },
   {
     templateId: "t102",
     slug: "accountant-ats-resume",
-    seoTitle: "Accountant Resume Template | StudiosisLab",
-    seoDescription: "Open this accountant Resume Template, sign in, replace the sample text, and download a PDF.",
-    h1: "&#x20;Accountant Resume Template",
-    intro: "Open this accountant Resume Template, replace the sample text with your own and download as a PDF or PNG.",
+    seoTitle: "Technical Accountant Resume Template | StudiosisLab",
+    seoDescription:
+      "A numbered technical accountant Resume Template with summary, three jobs, two project write-ups, a skills line, and education. Replace the sample close-process figures with your own.",
+    h1: "Technical Accountant Resume Template",
+    intro:
+      "The title on this template is Technical Accountant, not a general accountant. The page is numbered: summary, experience, projects, skills, and education. It is meant for someone whose proof includes close, reconciliation, reporting, or a systems change. The sample firms and the hour and dollar figures are placeholders.",
     bestFor: [
-      "People applying for accountant roles",
-      "people looking for online editor&#x20;",
-      "anyone looking to download as PDF or PNG",
+      "Accountants whose recent work includes ledger reconciliation, the month-end close, or reporting accuracy.",
+      "People who have a project worth its own block, such as an automation or a close-cycle change.",
+      "Candidates with three roles to show, from junior work through a senior title.",
+      "Applicants who want skills on one line rather than a separate software list.",
     ],
-    whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
-    writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
+    whatToInclude: [
+      "Your name, the title you use, and a contact line. Change Technical Accountant if that is not the role.",
+      "A summary about the accounting work you do. The sample mentions close planning and compliance. Use your own scope.",
+      "Experience for the jobs you have. The sample has three. Delete an entry rather than invent one.",
+      "Projects only when a piece of work needs more than a bullet. The sample uses two: a reconciliation deployment and a close-cycle change.",
+      "A skills line and education. Name the standards and systems you use, such as a reporting framework or a ledger tool, instead of leaving the sample list.",
+    ],
+    atsTips: [
+      "Keep the numbered headings, or the words Summary, Experience, Projects, Skills, and Education, so a reader can find each block.",
+      "Write reconciliation, close, variance, audit, and reporting in the bullets where they describe your work, not as a detached keyword line.",
+      "If a job posting names a system you have used, put that system in Skills and show it once in Experience or Projects.",
+      "Check the downloaded PDF. The numbered labels and the skills line need to stay readable. The file is an image of the page.",
+    ],
+    writingTips: [
+      "A close-time or error-rate claim needs your own figure. The sample’s staff hours and discrepancy rates are not yours.",
+      "In Projects, say what changed in the workflow and who relied on the result. A tool name alone is not the project.",
+      "Three jobs will crowd the page if every bullet is long. Keep the bullets that a hiring manager can check.",
+      "If your proof is tax preparation, payroll, and a named ledger product rather than projects, the other accountant template has a technical-skills block for that.",
+    ],
     faq: [
       {
-        "question": "Does StudiosisLab test this Resume Template in an applicant-tracking system?",
-        "answer": "No. Read the downloaded PDF before you submit it. Employer systems differ."
-      }
+        question: "Why does the sample say Technical Accountant?",
+        answer:
+          "That is the title designed into this layout. Change it to Accountant, Senior Accountant, or the title you are using.",
+      },
+      {
+        question: "Do I need the Projects section?",
+        answer:
+          "Use it when one effort, such as a close redesign or a reconciliation tool, needs more than a job bullet. Remove it if you do not have that kind of example.",
+      },
+      {
+        question: "What does ATS-conscious mean on this template?",
+        answer:
+          "The numbered section names stay in order, so summary, experience, projects, skills, and education are easy to find.",
+      },
     ],
-    relatedTemplateIds: [],
+    relatedTemplateIds: ["t055", "t060", "t045"],
     isPublished: true,
   },
   {
     templateId: "t103",
     slug: "graphic-designer-ats-resume",
-    seoTitle: "Graphic Designer Resume Template | StudiosisLab",
-    seoDescription: "Open this graphic designer Resume Template, sign in, replace the sample text, and download a PDF.",
-    h1: "Graphic Designer Resume Template",
-    intro: "Open this graphic designer Resume Template,  replace the sample text with your own and download a PDF.",
+    seoTitle: "Editorial Graphic Designer Resume Template | StudiosisLab",
+    seoDescription:
+      "An editorial graphic designer Resume Template with summary, two studio roles, two project write-ups, a skills line, education, and languages. Replace the sample publication metrics.",
+    h1: "Editorial Graphic Designer Resume Template",
+    intro:
+      "This template is aimed at editorial design: magazines, supplements, layout systems, and print or digital publishing. It has two jobs, a Projects block, a skills line that names layout and type tools, education, and languages. The sample designer, studios, and engagement figures are fictional. A separate graphic designer template is built around campaign artwork rather than editorial spreads.",
     bestFor: [
-      "People applying for graphic designer roles",
-      "Anyone who is looking forward to edit the resume online",
-      "Anyone who wants to edit and download in PDF & PNG format&#x20;",
+      "Designers whose work is editorial layout, magazine or supplement design, or a publication system.",
+      "People with two studio roles and at least one project that needs its own short write-up.",
+      "Candidates who want languages on the page because the role or the market uses them.",
+      "Applicants who use InDesign, Photoshop, or Illustrator and can say what they produced with them.",
     ],
-    whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
-    writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
+    whatToInclude: [
+      "Your name, a title such as Graphic Designer or Editorial Designer, and a contact line. Add a portfolio link only if it is yours.",
+      "A summary about the kind of design you do. The sample talks about editorial layout and visual narrative. Use your own focus.",
+      "Two experience entries if you have them. Show the publication or the client type, the layout work, and a result you can explain.",
+      "Projects for a redesign or a launch that does not fit inside one job bullet. The sample has a quarterly redesign and a digital supplement.",
+      "Skills, education, and languages. Name the tools you use. Delete a language you do not have.",
+    ],
+    atsTips: [
+      "Leave Summary, Experience, Projects, Skills, Education, and Languages as the section names, or keep those words visible.",
+      "Write editorial layout, typography, print, and digital in the bullets that actually involved them.",
+      "Put Adobe tool names in Skills and show one of them in a job or project, so the list is not the only evidence.",
+      "Open the downloaded PDF and check the skills line and the project titles. The PDF is an image, so a wrapped line is easy to miss on screen.",
+    ],
+    writingTips: [
+      "A page-view or download figure in the sample is not a result you can claim. Describe the design decision if you do not have a number.",
+      "Say what you designed: a spread, a supplement, a type system, or a vendor handoff. “Creative content” does not tell a reader which.",
+      "Vendor and colour checks belong in a bullet only if you did that work.",
+      "If the role is brand campaigns, illustration, or a high volume of marketing art rather than editorial layout, use the other graphic designer template.",
+    ],
     faq: [
       {
-        "question": "Does StudiosisLab test this Resume Template in an applicant-tracking system?",
-        "answer": "No. Read the downloaded PDF before you submit it. Employer systems differ."
-      }
+        question: "Should I keep the editorial title?",
+        answer:
+          "Keep it when editorial design is the work you want. Change the subtitle if you are applying for a broader graphic design role and your examples still match this layout.",
+      },
+      {
+        question: "Where do I put a portfolio?",
+        answer:
+          "Add your own link on the contact line. Do not leave the sample profile address.",
+      },
+      {
+        question: "What does ATS-conscious mean on this template?",
+        answer:
+          "The sections are named and ordered: summary, experience, projects, skills, education, and languages.",
+      },
     ],
-    relatedTemplateIds: [],
+    relatedTemplateIds: ["t056", "t053", "t068"],
     isPublished: true,
   },
   {
     templateId: "t105",
     slug: "office-manager-resume",
     seoTitle: "Office Manager Resume Template | StudiosisLab",
-    seoDescription: "Open this office manager Resume Template, sign in, replace the sample text, and download a PDF.",
+    seoDescription:
+      "A numbered office manager Resume Template with summary, two roles, two operations projects, skills, education, and certifications. Written for someone running an office, not a generic assistant list.",
     h1: "Office Manager Resume Template",
-    intro: "Open this office manager Resume Template,  replace the sample text with your own and download a PDF or PNG.",
+    intro:
+      "This office manager layout is numbered from summary through certifications. It expects two roles, a Projects block for an office change such as filing or vendor terms, a skills line, education, and certifications. The sample is set in a software company. The employer names, headcount, and savings figures are placeholders. Assistant templates are linked below if your work is support rather than running the office.",
     bestFor: [
-      "People applying for office manager roles",
-      "Anyone who is looking to edit online and download&#x20;",
-      "Downloading as PDF or PNG",
+      "Office managers who coordinate people, vendors, scheduling, and the way the office runs.",
+      "Candidates with a project such as a filing change, a vendor renegotiation, or an onboarding routine.",
+      "People who hold an administrative credential and want it in its own section.",
+      "Applicants whose office supports a product, engineering, or professional team and need room for that context.",
     ],
-    whatToInclude: ["Professional summary", "Experience", "Skills", "Education"],
-    atsTips: ["Use the heading names already on the page", "Keep important details clear and easy to read in the downloaded PDF", "Read the downloaded PDF before you submit it"],
-    writingTips: ["Lead with outcomes", "Keep bullets concise", "Match the role with relevant terminology"],
+    whatToInclude: [
+      "Your name, Office Manager or the title you use, and a contact line.",
+      "A summary of the office you run: team size only if it is true, and the kind of operation, such as a studio, clinic, or software office.",
+      "Experience. The sample has a current office manager role and an assistant office manager role. Use your own titles.",
+      "Projects when one change needs a short paragraph. The sample uses a digital filing change and a vendor contract.",
+      "Skills, education, and certifications. The sample lists administration, vendors, scheduling, budget tracking, onboarding, and filing. Keep the ones you do.",
+    ],
+    atsTips: [
+      "The numbered labels sit next to Summary, Experience, Projects, Skills, Education, and Certifications. Keep those words so the page stays easy to scan.",
+      "Use office administration, vendor management, scheduling, and onboarding in the sections where you did that work.",
+      "Put a certification’s full name in the certifications block. Do not hide it inside a skills sentence.",
+      "Read the downloaded PDF before you send it. It is an image of the page, and a long skills line can wrap.",
+    ],
+    writingTips: [
+      "A percentage saved on a vendor contract or a scheduling conflict belongs on the page only if you can explain it. The sample numbers are not a template to copy.",
+      "Show the office you supported. A 60-person software team in the sample is a fictional setting.",
+      "If you book travel, run reception, or support one executive more than you run the office, the administrative assistant or executive assistant template may fit better.",
+      "Delete a certification you do not hold. An empty credential is worse than a missing block.",
+    ],
     faq: [
       {
-        "question": "Does StudiosisLab test this Resume Template in an applicant-tracking system?",
-        "answer": "No. Read the downloaded PDF before you submit it. Employer systems differ."
-      }
+        question: "What belongs in Projects on an office manager resume?",
+        answer:
+          "A change you led, such as moving files off paper, resetting a vendor agreement, or building an onboarding routine. Daily scheduling stays in Experience.",
+      },
+      {
+        question: "Should I mention the industry?",
+        answer:
+          "Yes, in the summary or the first job, because an office in a clinic and an office in a software company are different jobs. Use your industry, not the sample’s.",
+      },
+      {
+        question: "What does ATS-conscious mean on this template?",
+        answer:
+          "The section names already on the page: summary, experience, projects, skills, education, and certifications.",
+      },
     ],
-    relatedTemplateIds: [],
+    relatedTemplateIds: ["t057", "t066", "t061"],
     isPublished: true,
   },
 ];

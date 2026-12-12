@@ -30,7 +30,7 @@ export default function HomeSectionResume() {
           Resume builder
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-zinc-600 md:text-base">
-          Build and edit your resume on your phone or computer. Start from a Resume Template or a blank page. Sign in with Google to save it within your account.
+          Choose from 80+ ATS-conscious Resume Templates, or start a new resume and type your details. You can also import text from a PDF in this browser. Edit on a phone or a computer, then download a PDF or a PNG. Sign in with Google to save the resume to your account. You can keep editing without an account.
         </p>
       </div>
     </div>

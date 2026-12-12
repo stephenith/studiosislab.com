@@ -15,7 +15,7 @@ import SiteFooter from "@/components/layout/SiteFooter";
 export const metadata: Metadata = {
   title: "StudiosisLab — Create and manage your documents",
   description:
-    "Create and manage your documents. Build a resume, sign a PDF, or make an invoice in the browser. No payment is required for the features available today.",
+    "Free browser tools: 80+ ATS-conscious resume templates, PDF e-sign, invoices in six currencies, a copy-and-use prompt library, and four games.",
   alternates: {
     canonical: "/",
   },

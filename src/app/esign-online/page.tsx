@@ -7,7 +7,7 @@ import EsignOnlineIllustration from "@/components/marketing/illustrations/EsignO
 export const metadata: Metadata = {
   title: "E-Sign Documents Online | StudiosisLab",
   description:
-    "Upload, prepare, and manage e-sign document workflows online with StudiosisLab’s simple e-sign tool.",
+    "Sign a PDF in the browser, or share a link so someone else can countersign. Google sign-in is required. A completed countersignature can add an audit certificate.",
   alternates: {
     canonical: "/esign-online",
   },
@@ -20,7 +20,8 @@ const esignFaqItems = [
   },
   {
     question: "Can I track agreement status?",
-    answer: "Yes. The tools flow includes document status visibility for recent agreements.",
+    answer:
+      "Yes. The workspace list shows the agreements uploaded with that Google account, so you can reopen one.",
   },
   {
     question: "Are documents handled securely?",
@@ -59,8 +60,7 @@ export default function EsignOnlineLandingPage() {
             E-Sign Documents Online
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Upload documents, prepare signature workflows, and manage agreement progress with a clear,
-            practical e-sign process built for everyday business and document tasks.
+            This is the map of the e-sign workspace. You sign in, upload one PDF, place your own signature, and download it. If someone else must sign, you share a countersign link. The pages below explain those steps separately.
           </p>
           <div className="mt-6">
             <Link
@@ -71,7 +71,7 @@ export default function EsignOnlineLandingPage() {
             </Link>
           </div>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            You need a PDF of 50 MB or less. Sign in with Google to upload it and return later. Other file types are not accepted. Download the finished PDF from the workspace. A completion email attaches the PDF when it is 20 MB or less, and includes a download link when it is larger. You can delete the agreement in the workspace. No payment is required for the e-sign features available today.
+            Upload a PDF of 50 MB or less. No payment is required for the e-sign features available today. A completed countersignature can add an audit certificate with the signer’s IP address, both emails, and a verification id.
           </p>
         </section>
 
@@ -82,7 +82,7 @@ export default function EsignOnlineLandingPage() {
         <section className="mt-10 grid gap-6 md:grid-cols-3">
           <SectionBlock title="Sign PDF online">
             <p>
-              For direct PDF signing tasks, use the focused signing workflow page.
+              Draw a signature, upload a PNG or JPEG, or sign on your phone. Place it on the PDF and download your copy.
             </p>
             <p>
               <Link href="/esign-online/sign-pdf-online" className="font-medium text-zinc-900 underline">
@@ -93,8 +93,7 @@ export default function EsignOnlineLandingPage() {
 
           <SectionBlock title="Free electronic signature">
             <p>
-              No payment is required for the e-sign features available today. Google sign-in is required,
-              and the file you upload must be a PDF of 50 MB or less.
+              The workspace is free to use today. Google sign-in is required to upload the PDF.
             </p>
             <p>
               <Link
@@ -108,7 +107,7 @@ export default function EsignOnlineLandingPage() {
 
           <SectionBlock title="E-sign for small business">
             <p>
-              See a practical overview designed for lean teams and recurring document operations.
+              The StudiosisLab workspace for that Google sign-in holds that person’s agreements. There is no separate company login.
             </p>
             <p>
               <Link
@@ -124,8 +123,7 @@ export default function EsignOnlineLandingPage() {
         <section className="mt-6 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Send documents for signature">
             <p>
-              Need a sender-focused workflow? Learn how to prepare, share, and track signature requests
-              without print-scan delays.
+              After your PDF is in the workspace, share a link so the other person can countersign. When they finish, the PDF can include an audit certificate.
             </p>
             <p>
               <Link
@@ -139,7 +137,7 @@ export default function EsignOnlineLandingPage() {
 
           <SectionBlock title="Electronic signature vs paper signature">
             <p>
-              Compare practical tradeoffs between paper signing and digital workflows for modern teams.
+              Compare a printed signature with placing one on a PDF, then sharing a countersign link.
             </p>
             <p>
               <Link
@@ -155,19 +153,18 @@ export default function EsignOnlineLandingPage() {
         <section className="mt-10 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Benefits">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Upload documents and prepare them for signature workflows.</li>
-              <li>Add and manage signature steps for practical agreements.</li>
-              <li>Track workflow status through a simple document pipeline.</li>
-              <li>Useful for small teams, founders, and operational tasks.</li>
-              <li>Designed to keep the process straightforward and transparent.</li>
+              <li>Sign your own PDF and download it.</li>
+              <li>Share one link when another person needs to countersign.</li>
+              <li>Reopen an agreement from the StudiosisLab workspace after you sign in with the same Google account.</li>
+              <li>Delete an agreement from the workspace when you are done with it there.</li>
             </ul>
           </SectionBlock>
 
           <SectionBlock title="How It Works">
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Upload your document into the e-sign workspace.</li>
-              <li>Prepare signature areas and document details.</li>
-              <li>Send, sign, or continue managing the agreement workflow.</li>
+              <li>Sign in with Google and upload a PDF of 50 MB or less.</li>
+              <li>Place your signature, then download the PDF or share a countersign link.</li>
+              <li>If the other person completes the countersignature, the PDF can gain an audit certificate page.</li>
             </ol>
           </SectionBlock>
         </section>
@@ -175,8 +172,7 @@ export default function EsignOnlineLandingPage() {
         <section className="mt-6 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Security and Trust">
             <p>
-              StudiosisLab uses secure connections and account-based workflows for document actions.
-              We continuously improve handling practices to protect user trust in e-sign operations.
+              Pages are served over HTTPS, and the agreement stays in the StudiosisLab workspace for the Google account that uploaded it. A completed countersignature can add an audit certificate with the signer’s IP address, both emails, and a verification id.
             </p>
             <p>
               <Link href="/security" className="font-medium text-zinc-900 underline">
@@ -222,7 +218,7 @@ export default function EsignOnlineLandingPage() {
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">Start your e-sign workflow</h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Upload a document and move from preparation to signature with a focused online flow.
+            Sign in, upload a PDF, and either sign it yourself or share it for a countersignature.
           </p>
           <div className="mt-5">
             <Link

@@ -30,7 +30,7 @@ export default function HomeSectionDashboard() {
           Publisher dashboard
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-zinc-600 md:text-base">
-          Publisher is for approved partners with issued credentials.
+          Publisher is separate from the free document tools. Access is invite-only for approved publishing and ad-tech partners, including programmatic advertising. Credentials are issued after approval.
         </p>
       </div>
     </div>

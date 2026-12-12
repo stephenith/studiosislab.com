@@ -7,7 +7,7 @@ import EsignOnlineIllustration from "@/components/marketing/illustrations/EsignO
 export const metadata: Metadata = {
   title: "Free Electronic Signature | StudiosisLab",
   description:
-    "Place a signature on a PDF in the browser. Google sign-in is required. No payment is required for the e-sign features available today.",
+    "Upload a PDF, place a signature, download it, or share a link so someone else can countersign. A completed countersignature can add an audit certificate.",
   alternates: {
     canonical: "/esign-online/free-electronic-signature",
   },
@@ -20,34 +20,14 @@ const faqItems = [
       "No payment is required for the e-sign features available today. This does not promise that every future feature will be free.",
   },
   {
-    question: "Can I use a free electronic signature flow for personal paperwork?",
+    question: "Do I still need to sign in?",
     answer:
-      "Yes. The workflow can be used for practical personal and professional PDF signing needs.",
+      "Yes. Google sign-in is required to upload a PDF and return to it. The invoice tool and the prompt library are the parts of the site that do not need an account.",
   },
   {
-    question: "Will I still have access to my recent agreements?",
+    question: "What is included when I do not pay?",
     answer:
-      "Yes. Recent agreement history in the tools workspace helps you reopen and continue active document flows.",
-  },
-  {
-    question: "Where can I review trust and security details?",
-    answer:
-      "Visit the Security page for current information about connection security and account-based access controls.",
-  },
-  {
-    question: "How is a secure electronic signature workflow supported on StudiosisLab?",
-    answer:
-      "Google sign-in is required. Pages are served over HTTPS. This is not a claim that stored files are encrypted at rest.",
-  },
-  {
-    question: "Can I use this for secure online signing across recurring documents?",
-    answer:
-      "Yes. You can use the same online signing flow across recurring documents while keeping status and recent agreements visible in your workspace.",
-  },
-  {
-    question: "What should I review for document signing security details?",
-    answer:
-      "For current details, review the Security page for information on secure transport, access control, and document handling practices.",
+      "Upload a PDF of up to 50 MB, place a signature, download the PDF, and share a countersign link. A completion email attaches the PDF when it is 20 MB or less and includes a download link when it is larger.",
   },
 ] as const;
 
@@ -56,7 +36,7 @@ const pageSchema = {
   "@type": "WebPage",
   name: "Free Electronic Signature",
   description:
-    "Place a signature on a PDF in the browser. Google sign-in is required. No payment is required for the e-sign features available today.",
+    "Upload a PDF, place a signature, download it, or share a link so someone else can countersign. A completed countersignature can add an audit certificate.",
   url: "https://studiosislab.com/esign-online/free-electronic-signature",
   isPartOf: {
     "@type": "WebSite",
@@ -90,11 +70,7 @@ export default function FreeElectronicSignaturePage() {
             Free Electronic Signature
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            If you need a free electronic signature workflow for day-to-day documents, StudiosisLab keeps
-            the process clear: upload your PDF, prepare signature steps, and manage progress online.
-          </p>
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            You need a PDF of 50 MB or less. Sign in with Google to upload it and return later. Other file types are not accepted. Download the finished PDF from the workspace. A completion email attaches the PDF when it is 20 MB or less, and includes a download link when it is larger. You can delete the agreement in the workspace. No payment is required for the e-sign features available today.
+            Upload a PDF, place a signature, download it, or share a link so someone else can countersign. When that countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id.
           </p>
         </section>
 
@@ -105,40 +81,34 @@ export default function FreeElectronicSignaturePage() {
         <section className="mt-10 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Benefits">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Access core e-sign features without added setup complexity.</li>
-              <li>Handle agreements in one browser-based workspace.</li>
-              <li>Maintain visibility into drafts, pending steps, and completed states.</li>
-              <li>Support recurring document tasks without a heavy toolchain.</li>
+              <li>No payment for the upload, the signature, the download, or the countersign link.</li>
+              <li>The same limits apply whether or not you pay: PDF only, 50 MB, and your Google account.</li>
+              <li>A signature image and an audit certificate are different things. The image is what you place. The certificate is added when a countersignature is completed.</li>
+              <li>Advertising may appear so these tools can stay free.</li>
             </ul>
           </SectionBlock>
 
-          <SectionBlock title="How it works">
+          <SectionBlock title="What you still do">
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Open the tools workspace and upload your PDF file.</li>
-              <li>Set up signature-related steps and document details.</li>
-              <li>Complete the workflow and return to recent agreements as needed.</li>
+              <li>Sign in with Google. There is no paid plan to skip that step.</li>
+              <li>Upload the PDF and place the signature, or share the countersign link.</li>
+              <li>Download the PDF from the workspace. Check the file before you rely on it.</li>
             </ol>
           </SectionBlock>
         </section>
 
         <section className="mt-6">
-          <SectionBlock title="How secure electronic signature workflows are handled">
+          <SectionBlock title="What the free signature includes">
             <p>
-              StudiosisLab uses authenticated user access so document actions are tied to the account
-              running the workflow. This helps keep signing access and progress visibility scoped to the
-              active workspace.
+              You upload a PDF, place a signature, download the file, and share a countersign link without paying. When a countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id. Pages are served over HTTPS. The agreement stays in the StudiosisLab e-sign workspace. Sign in with Google to reopen it.
             </p>
             <p>
-              Signing steps follow controlled workflow stages, from upload and preparation to completion,
-              with agreement tracking visibility for active and recent documents.
+              The Security page describes how sign-in and the workspace work.
             </p>
             <p>
-              The platform is built for secure online document handling through account-based access and
-              secure transport. For current trust details, review the{" "}
               <Link href="/security" className="font-medium text-zinc-900 underline">
                 Security page
               </Link>
-              .
             </p>
           </SectionBlock>
         </section>
@@ -199,7 +169,7 @@ export default function FreeElectronicSignaturePage() {
             Start your free electronic signature workflow
           </h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Upload a document and complete signature steps in a clean online flow.
+            Sign in, upload a PDF, and place a signature. You do not pay for that step.
           </p>
           <div className="mt-5">
             <Link

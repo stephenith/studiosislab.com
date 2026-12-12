@@ -6,14 +6,15 @@ import { listPromptCategories, listPrompts, promptPath } from "@/lib/prompts/cat
 export const metadata: Metadata = {
   title: "AI Prompt Library | StudiosisLab",
   description:
-    "Copy a ready-made prompt and paste it into an AI assistant. No account. Search by topic or browse five categories.",
+    "Copy a tested prompt and paste it into an AI assistant. The library does not write the answer. No account. Five categories: jobs, images, documents, writing, and learning.",
   alternates: { canonical: "/prompts" },
   openGraph: {
     type: "website",
     siteName: "StudiosisLab",
     url: "https://studiosislab.com/prompts",
     title: "AI Prompt Library | StudiosisLab",
-    description: "Copy a ready-made prompt and paste it into an AI assistant. No account.",
+    description:
+      "Copy a tested prompt and paste it into an AI assistant. The library does not write the answer. No account. Five categories: jobs, images, documents, writing, and learning.",
   },
 };
 
@@ -42,7 +43,7 @@ export default function PromptsPage() {
     <PromptChrome>
       <h1 className="font-heading text-3xl font-medium tracking-tight">AI Prompt Library</h1>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">
-        Copy a prompt, replace the bracketed details, and paste it into an AI assistant. No account is required, and nothing you type here is saved.
+        {prompts.length} prompts across {categories.length} categories: jobs and careers, images and visual design, documents and PDFs, writing and communication, and learning and research. Copy a prompt, replace the bracketed details, and paste it into an assistant you choose. This library does not generate the answer. No account is required, and nothing you type here is saved.
       </p>
       <PromptDirectory categories={categories} prompts={prompts} />
     </PromptChrome>

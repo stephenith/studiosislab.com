@@ -14,11 +14,11 @@ export const metadata: Metadata = {
 
 export default function HelpCenterPage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-3xl pt-2 text-zinc-900 sm:pt-4">
         <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">Help Center</h1>
         <p className="mt-4 text-base leading-relaxed text-zinc-600">
-          Find what each free tool does, when Google sign-in is required, and where a file is saved.
+          Find what each free tool does, when Google sign-in is required and where a file is saved.
         </p>
 
         <div className="mt-8 space-y-6">
@@ -36,11 +36,10 @@ export default function HelpCenterPage() {
 
           <SectionBlock title="Resume Builder">
             <p>
-              Open one of 80+ ATS-conscious Resume Templates, or generate a resume from details you type
-              or import from a PDF. Scanned pages, password-protected files, and PDFs over 20 MB are not
+              Open one of 80+ ATS-conscious Resume Templates or generate a resume from details you type
+              or import from a PDF. Scanned pages, password protected files and PDFs over 20 MB are not
               imported. Edit and download a PDF or PNG without an account, including on a phone.
-              Sign in with Google to save the resume to that account. The downloaded PDF is an image of the
-              page and does not contain selectable text.
+              Sign in with Google to save the resume to that account.
             </p>
             <p>
               <Link href="/resume-builder" className="font-medium text-zinc-900 underline">
@@ -55,10 +54,10 @@ export default function HelpCenterPage() {
 
           <SectionBlock title="E-Sign Documents">
             <p>
-              Sign in with Google and upload a PDF of up to 50 MB. Draw a signature, upload a PNG or JPEG,
+              Sign in with Google and upload a PDF of up to 50 MB. Draw a signature, upload a PNG or JPEG
               or sign on your phone, then download the PDF or share a link for countersignature. A completed
-              countersignature can add an audit certificate with the signer’s IP address, the email
-              addresses, and a verification id. The certificate records that countersignature. It does not
+              countersignature can add an audit certificate with the signer’s IP address and a verification
+              id. The certificate records that countersignature. It does not
               verify the signer’s identity or decide whether a recipient will accept the file.
             </p>
             <p>
@@ -76,7 +75,7 @@ export default function HelpCenterPage() {
             <p>
               A saved resume stays in your StudiosisLab account. An e-sign agreement stays in the StudiosisLab
               workspace. You open both by signing in with Google. Invoices stay in this browser. Pages
-              use HTTPS. The privacy and security pages describe what deletion does, and they do not claim
+              use HTTPS. The privacy and security pages describe what deletion does and they do not claim
               that stored files are encrypted at rest.
             </p>
             <p>
@@ -92,10 +91,10 @@ export default function HelpCenterPage() {
 
           <SectionBlock title="Downloads & Exports">
             <p>
-              Resume: PDF or PNG, including on a phone. E-sign: PDF. Invoice: A4 PDF, with USD, INR, EUR,
-              GBP, CAD, or AUD, and a tax label you choose: Tax, GST, or CGST and SGST. The invoice page
-              does not decide which tax applies, does not file a return, and does not connect to a
-              government e-invoicing system. The invoice is saved in this browser only. Open the invoice
+              Resume: PDF or PNG including on a phone. E-sign: PDF. Invoice: A4 PDF with USD, INR, EUR,
+              GBP, CAD or AUD and a tax label you choose: Tax, GST or CGST and SGST. The invoice page
+              does not decide which tax applies, does not file a return and does not connect to a
+              government e-invoicing system. The invoice is saved in this browser only. You can use the invoice
               tool without signing in.
             </p>
           </SectionBlock>
@@ -103,7 +102,7 @@ export default function HelpCenterPage() {
           <SectionBlock title="Prompt library and games">
             <p>
               The prompt library has prompts you copy into an assistant you choose. It does not write the
-              answer. Games has four browser games and does not ask for an account.
+              answer. Games has four browser games and does not require to login.
             </p>
             <p>
               <Link href="/prompts" className="font-medium text-zinc-900 underline">
@@ -118,7 +117,7 @@ export default function HelpCenterPage() {
 
           <SectionBlock title="Guides & Tutorials">
             <p>
-              Read practical guides on resume writing, document workflows, and e-sign best practices in
+              Read practical guides on resume writing, document workflows and e-sign best practices in
               the StudiosisLab blog.
             </p>
             <p>
@@ -134,7 +133,7 @@ export default function HelpCenterPage() {
 
           <SectionBlock title="Contact Support">
             <p>
-              If you need help with account access, files, or workflow issues, contact our support
+              If you need help with account access, files or workflow issues, contact our support
               team.
             </p>
             <p>

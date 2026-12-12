@@ -15,12 +15,13 @@ export default function PrivacyPolicyPage() {
   return (
     <LegalPageShell
       title="Privacy Policy"
-      intro="This Privacy Policy explains how StudiosisLab collects, uses, and protects information when you use our resume, PDF, and e-sign features."
+      intro="This Privacy Policy explains how StudiosisLab collects, uses and protects information when you use our resume, PDF and e-sign features."
+      footerTagline="StudiosisLab — Create & Manage Docs online for FREE."
     >
       <SectionBlock title="Information We Collect">
         <p>
           We collect information needed to operate StudiosisLab, including account identifiers,
-          profile details associated with sign-in, and files or document metadata required for product
+          profile details associated with sign-in and files or document metadata required for product
           functionality.
         </p>
       </SectionBlock>
@@ -28,25 +29,25 @@ export default function PrivacyPolicyPage() {
       <SectionBlock title="Authentication and Account Data">
         <p>
           StudiosisLab currently supports Google-based authentication. When you sign in, we receive
-          profile information such as name, email, and account identifier needed to personalize access
+          profile information such as name, email and account identifier needed to personalize access
           and securely associate your data with your account.
         </p>
       </SectionBlock>
 
       <SectionBlock title="Uploaded Documents and Generated Files">
         <p>
-          Files you upload (such as resumes, PDFs, and e-sign documents) are processed to deliver
-          requested features. Document data may be stored so you can continue work, review history, or
+          Files you upload (such as resumes, PDFs and e-sign documents) are processed to deliver
+          requested features. Document data may be stored so you can continue work, review history or
           access finalized outputs within the product. A PDF imported while generating a resume is read
           in this browser and is not uploaded. Invoices you create with the invoice tool are
-          saved in this browser. They are not an account or server record, and they may be lost if
+          saved in this browser. They are not an account or server record and they may be lost if
           this site&apos;s data is cleared.
         </p>
       </SectionBlock>
 
       <SectionBlock title="Cookies and Analytics">
         <p>
-          We may use cookies and similar technologies to maintain sessions, improve reliability, and
+          We may use cookies and similar technologies to maintain sessions, improve reliability and
           understand usage patterns. We may also use analytics tools to evaluate product performance
           and improve user experience.
         </p>
@@ -56,13 +57,13 @@ export default function PrivacyPolicyPage() {
         <p>
           StudiosisLab may be supported in part by advertising so we can keep core tools free or low
           cost. If we show ads, they may be served through advertising partners or platforms (for
-          example, Google AdSense or similar services). Those partners may use cookies, pixels, or
+          example, Google AdSense or similar services). Those partners may use cookies, pixels or
           similar technologies to measure delivery and help prevent abuse. We do not sell your personal
           information to advertisers.
         </p>
         <p>
           You can manage many browser-level cookie preferences in your browser settings. For
-          analytics, we aim to use privacy-conscious configurations where available. If our ad or
+          analytics, we aim to use privacy conscious configurations where available. If our ad or
           analytics setup changes in a material way, we will update this policy to reflect it.
         </p>
       </SectionBlock>
@@ -70,7 +71,7 @@ export default function PrivacyPolicyPage() {
       <SectionBlock title="Infrastructure and Third-Party Services">
         <p>
           StudiosisLab relies on modern infrastructure providers, including Firebase services for
-          authentication, storage, and application data handling. We only use third-party integrations
+          authentication, storage and application data handling. We only use third-party integrations
           that support core platform operations and service quality.
         </p>
       </SectionBlock>

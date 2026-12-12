@@ -30,7 +30,7 @@ export default function HomeSectionEsign() {
           E‑Sign
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-zinc-600 md:text-base">
-          Upload a PDF of up to 50 MB, place your signature, and download the finished PDF. You can share a link so someone else can countersign. When that countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id. Google sign-in is required.
+          Upload a PDF of up to 50 MB, place your signature and download the finished PDF. You can share a link so someone else can countersign. When that countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses and a verification ID. Google sign-in is required.
         </p>
       </div>
     </div>

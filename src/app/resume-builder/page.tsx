@@ -28,12 +28,12 @@ const resumeFaqItems = [
   {
     question: "Is StudiosisLab free to use?",
     answer:
-      "Yes. The resume editor and the other public tools on this site are free today. That does not promise that every future feature will be free.",
+      "Yes. The resume editor and the other public tools on this site are completely FREE.",
   },
   {
     question: "Can I edit resumes after creating them?",
     answer:
-      "Yes. You can edit without an account. Sign in with Google to save the resume to that account, reopen it later, and delete it from the resume hub.",
+      "Yes. You can edit without an account. Sign in with Google to save the resume to that account, reopen it later and delete it from the resume hub.",
   },
   {
     question: "Can I use the builder on mobile?",
@@ -62,7 +62,7 @@ const resumeFaqSchema = {
 
 export default function ResumeBuilderLandingPage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-4xl pt-2 text-zinc-900 sm:pt-4">
         <script
           type="application/ld+json"
@@ -70,10 +70,10 @@ export default function ResumeBuilderLandingPage() {
         />
         <section className="text-center">
           <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-5xl">
-            Free Online Resume Editor
+            Online Resume Editor
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Choose one of 80+ ATS-conscious Resume Templates, start a blank page, or generate a resume from details you type. You can import text from a PDF in this browser. Scanned pages are not imported. Edit and download a PDF or a PNG without an account. Sign in with Google if you want the resume saved to your account. The public tools on this site are free.
+            Choose one of 80+ ATS-conscious Resume Templates, start a blank page or generate a resume from details you type. You can import text from a PDF in this browser. Scanned pages are not imported. Edit and download a PDF or a PNG without an account. Sign in with Google if you want the resume saved to your account. Tools on this site are completely for free.
           </p>
           <div className="mt-6">
             <Link
@@ -102,19 +102,19 @@ export default function ResumeBuilderLandingPage() {
         <section className="mt-10 grid gap-6 md:grid-cols-2">
           <SectionBlock title="What you can do">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Start from a Resume Template, a blank page, or Generate a new resume.</li>
-              <li>Type your details, or import text from a PDF that stays on this device.</li>
+              <li>Start from a Resume Template, a blank page or Generate a new resume.</li>
+              <li>Type your details or import text from your old resume PDF from your device.</li>
               <li>Edit on a phone or a larger screen without an account.</li>
-              <li>Download a PDF or a PNG. The PDF is an image of the page.</li>
+              <li>Download a PDF or a PNG.</li>
               <li>Sign in with Google to save the resume to that account, then delete it from the hub if you want.</li>
             </ul>
           </SectionBlock>
 
           <SectionBlock title="How it works">
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Open Resume and choose a template, a blank page, or Generate a new resume.</li>
-              <li>Replace the sample text, or review the sections suggested from an imported PDF.</li>
-              <li>Download a PDF or a PNG. Sign in only if you want the file saved to your account.</li>
+              <li>Open Resume and choose a template, a blank page or Generate a new resume.</li>
+              <li>Replace the sample text or review the sections suggested from an imported PDF.</li>
+              <li>Download as PDF or PNG. Sign in only if you want the file saved to your account.</li>
             </ol>
           </SectionBlock>
         </section>
@@ -122,7 +122,7 @@ export default function ResumeBuilderLandingPage() {
         <section className="mt-6 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Who it is for">
             <p>
-              Students writing a first resume, people applying to a first role, professionals updating a work history, freelancers describing client work, and anyone changing fields. The editor is the tool. The writing still has to be yours.
+              Students writing a first resume, people applying to a first role, professionals updating a work history, freelancers describing client work and anyone changing fields. The editor is the tool. The content still has to be yours.
             </p>
           </SectionBlock>
 
@@ -177,7 +177,7 @@ export default function ResumeBuilderLandingPage() {
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">Ready to build your resume?</h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Open a template, edit it, and download a PDF or PNG. Sign in with Google only if you want it saved to your account.
+            Open a template, Edit and Download as PDF or PNG. Sign in with Google only if you want it saved to your account.
           </p>
           <div className="mt-5">
             <Link

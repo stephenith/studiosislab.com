@@ -5,10 +5,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { jsPDF } from "jspdf";
+import { buildPDFFromPages } from "@/lib/editor/exportCanvas";
 import { GENERATION_DESIGNS, type GenerationTemplateId } from "./designs";
 import {
   desktopGeneratedDraftKey,
   fabricPageFromAutosaveSnapshot,
+  generatedFabricPages,
   isGeneratedDraftId,
   newerDraft,
   phoneGeneratedDraftKey,
@@ -115,12 +118,12 @@ for (const id of ["t101", "t103", "t105"] as const) {
   const text = snapshotText(mapped.snapshot);
   assert.match(text, /Ada Lovelace/);
   assert.match(text, /Analytical Engines/);
-  assert.doesNotMatch(text, /Kept Employer/);
-  assert.doesNotMatch(text, /fifth bullet/);
+  assert.match(text, /Kept Employer/);
+  assert.match(text, /fifth bullet/);
   assert.match(text, /Second school/);
   for (const name of sampleNames) assert.doesNotMatch(text, new RegExp(name));
-  assert.ok(mapped.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Kept Employer")));
-  assert.ok(mapped.unplaced.some((fact) => fact.kind === "bullet" && fact.label.includes("fifth bullet")));
+  assert.equal(mapped.unplaced.some((fact) => fact.kind === "job"), false);
+  assert.equal(mapped.unplaced.some((fact) => fact.kind === "bullet"), false);
   assert.equal(mapped.unplaced.some((fact) => fact.kind === "education"), false);
   assert.equal(facts.jobs.length, 3);
   assert.equal(educationOverlaps(mapped.snapshot), false, `${id} education overlaps other content`);
@@ -400,16 +403,16 @@ const chosen = selectionForGenerate(reversed as ResumeProfile, "t101", {
   certificationIds: [],
 });
 const chosenMap = mapGeneratedResume(readTemplate("t101"), "t101", reversed as ResumeProfile, chosen);
+assert.deepEqual(chosen.jobIds, reversed.jobs.map((job) => job.id));
 assert.match(snapshotText(chosenMap.snapshot), /Example Press/);
 assert.match(snapshotText(chosenMap.snapshot), /Kept Employer/);
-assert.equal(snapshotText(chosenMap.snapshot).includes("Northwind Labs"), false);
-assert.equal(chosenMap.unplaced.some((fact) => fact.label.includes("Northwind")), true);
+assert.match(snapshotText(chosenMap.snapshot), /Northwind Labs/);
+assert.equal(chosenMap.unplaced.some((fact) => fact.kind === "job"), false);
 assert.equal(reversed.jobs.length, 3);
 
 const defaultMap = mapGeneratedResume(readTemplate("t101"), "t101", reversed as ResumeProfile, defaultSelection(reversed as ResumeProfile, "t101"));
-assert.equal(defaultMap.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Kept Employer")), true);
-assert.equal(defaultMap.unplaced.some((fact) => fact.kind === "job" && fact.label.startsWith("Not placed:")), true);
-assert.equal(snapshotText(defaultMap.snapshot).includes("Kept Employer"), false);
+assert.equal(defaultMap.unplaced.some((fact) => fact.kind === "job"), false);
+assert.match(snapshotText(defaultMap.snapshot), /Kept Employer/);
 
 const columnExtract = `Alex Rivera
 Illustrator | 2D Artist
@@ -498,9 +501,9 @@ const columnProfile = column as ResumeProfile;
 const columnDefault = mapGeneratedResume(readTemplate("t101"), "t101", columnProfile, defaultSelection(columnProfile, "t101"));
 assert.equal(columnDefault.unplaced.some((fact) => fact.kind === "education"), false);
 for (const line of column.education) assert.match(snapshotText(columnDefault.snapshot), new RegExp(line.line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-assert.equal(columnDefault.unplaced.some((fact) => fact.kind === "job" && fact.label.includes("Product Designer")), true);
-assert.match(columnDefault.unplaced.find((fact) => fact.kind === "job")?.label || "", /^Not placed:/);
-assert.equal(snapshotText(columnDefault.snapshot).includes("Product Designer"), false);
+assert.equal(columnDefault.unplaced.some((fact) => fact.kind === "job"), false);
+assert.match(snapshotText(columnDefault.snapshot), /Product Designer/);
+assert.match(snapshotText(columnDefault.snapshot), /Kept Employer/);
 assert.match(snapshotText(columnDefault.snapshot), /Northwind Studio/);
 assert.match(snapshotText(columnDefault.snapshot), /Example Press/);
 const columnChosen = selectionForGenerate(columnProfile, "t101", {
@@ -513,8 +516,8 @@ const columnChosen = selectionForGenerate(columnProfile, "t101", {
 const columnChosenMap = mapGeneratedResume(readTemplate("t101"), "t101", columnProfile, columnChosen);
 assert.match(snapshotText(columnChosenMap.snapshot), /Example Press/);
 assert.match(snapshotText(columnChosenMap.snapshot), /Kept Employer/);
-assert.equal(snapshotText(columnChosenMap.snapshot).includes("Northwind Studio"), false);
-assert.equal(columnChosenMap.unplaced.some((fact) => fact.label.includes("Northwind Studio")), true);
+assert.match(snapshotText(columnChosenMap.snapshot), /Northwind Studio/);
+assert.equal(columnChosenMap.unplaced.some((fact) => fact.kind === "job"), false);
 const columnTyped = emptyResumeProfile();
 columnTyped.summary = "Already written";
 columnTyped.headline = "Product Manager";
@@ -587,11 +590,220 @@ assert.match(graphicText, /hands on practice/);
 assert.match(graphicText, /Traditional illustration/);
 assert.match(graphicText, /Northwind Studio/);
 assert.match(graphicText, /Example Press/);
-assert.equal(graphicText.includes("Product Designer"), false);
-assert.equal(graphicText.includes("Kept Employer"), false);
+assert.match(graphicText, /Product Designer/);
+assert.match(graphicText, /Kept Employer/);
 for (const line of reimported.education) assert.match(graphicText, new RegExp(line.line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.equal(graphicMap.unplaced.filter((fact) => fact.kind === "education").length, 0);
-assert.equal(graphicMap.unplaced.some((fact) => fact.kind === "job" && fact.label.startsWith("Not placed:") && fact.label.includes("Product Designer")), true);
+assert.equal(graphicMap.unplaced.some((fact) => fact.kind === "job"), false);
 assert.equal(reimported.jobs.length, 3);
 
-console.log("mapGeneratedResume.verify: ok");
+type LayoutBox = { page: number; top: number; bottom: number; left: number; right: number; text: string; section: string };
+
+function layoutBoxes(snapshot: unknown): LayoutBox[] {
+  const pages = generatedFabricPages(snapshot) as Array<{ objects?: Array<Record<string, unknown>> }>;
+  const boxes: LayoutBox[] = [];
+  pages.forEach((page, pageIndex) => {
+    for (const obj of page.objects || []) {
+      if (obj.visible === false || typeof obj.text !== "string" || !obj.text.trim()) continue;
+      const data = obj.data as { section?: string } | undefined;
+      const top = Number(obj.top) || 0;
+      const left = Number(obj.left) || 0;
+      boxes.push({
+        page: pageIndex,
+        top,
+        bottom: top + (Number(obj.height) || 0),
+        left,
+        right: left + (Number(obj.width) || 0),
+        text: obj.text.trim(),
+        section: String(data?.section || ""),
+      });
+    }
+  });
+  return boxes;
+}
+
+function assertPackedExperience(snapshot: unknown, label: string) {
+  assert.equal(contentStaysOnPage(snapshot), true, `${label} clips past the page`);
+  const boxes = layoutBoxes(snapshot);
+  const experience = boxes.filter((box) => box.section === "experience");
+  for (let index = 0; index < experience.length; index += 1) {
+    for (let other = index + 1; other < experience.length; other += 1) {
+      const a = experience[index];
+      const b = experience[other];
+      if (a.page !== b.page) continue;
+      const separated = a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5 || a.right <= b.left + 0.5 || b.right <= a.left + 0.5;
+      assert.equal(separated, true, `${label} overlaps “${a.text.slice(0, 24)}” and “${b.text.slice(0, 24)}”`);
+    }
+  }
+  for (const box of experience) {
+    for (const other of boxes) {
+      if (other.page !== box.page || other.section === "experience") continue;
+      const separated = box.bottom <= other.top + 0.5 || other.bottom <= box.top + 0.5 || box.right <= other.left + 0.5 || other.right <= box.left + 0.5;
+      assert.equal(separated, true, `${label} experience overlaps “${other.text.slice(0, 24)}”`);
+    }
+  }
+  const byPage = new Map<number, LayoutBox[]>();
+  for (const box of boxes.filter((item) => item.section === "experience" && !/EXPERIENCE/i.test(item.text))) {
+    const list = byPage.get(box.page) || [];
+    list.push(box);
+    byPage.set(box.page, list);
+  }
+  for (const list of byPage.values()) {
+    list.sort((a, b) => a.top - b.top);
+    for (let index = 1; index < list.length; index += 1) {
+      const gap = list[index].top - list[index - 1].bottom;
+      assert.ok(gap >= 1.5 && gap <= 12, `${label} experience gap ${gap} is outside the compact range`);
+    }
+  }
+}
+
+const staleSelection = {
+  jobIds: [column.jobs[0].id],
+  bulletIndexesByJob: { [column.jobs[0].id]: [0] },
+  educationIds: [],
+  projectIds: [],
+  certificationIds: [],
+};
+for (const id of ["t101", "t103", "t105"] as const) {
+  const source = readTemplate(id) as { objects?: Array<{ top?: number; text?: string; type?: string; data?: { section?: string } }> };
+  const originalEducation = (source.objects || []).find((obj) => obj.data?.section === "education" && obj.type !== "Rect" && !/EDUCATION/i.test(String(obj.text || "")));
+  const mapped = mapGeneratedResume(source, id, columnProfile, staleSelection);
+  const text = snapshotText(mapped.snapshot);
+  const order = [
+    "Creative & Marketing Manager",
+    "Northwind Studio",
+    "2024 - Present",
+    "layout notes",
+    "typography",
+    "Graphic Designer / Illustrator",
+    "Example Press",
+    "2023–2024",
+    "commercial graphics",
+    "visual concepts",
+    "Product Designer",
+    "Kept Employer",
+    "2020–2022",
+    "product-design perspective",
+  ];
+  let cursor = -1;
+  for (const fact of order) {
+    const at = text.indexOf(fact, cursor + 1);
+    assert.ok(at > cursor, `${id} is missing “${fact}” in reading order`);
+    cursor = at;
+  }
+  assert.equal(mapped.unplaced.some((fact) => fact.kind === "job" || fact.kind === "bullet"), false);
+  assertPackedExperience(mapped.snapshot, id);
+  const movedEducation = layoutBoxes(mapped.snapshot).find((box) => box.section === "education" && !/EDUCATION/i.test(box.text));
+  assert.ok(movedEducation && originalEducation && movedEducation.top < Number(originalEducation.top), `${id} did not move later sections up`);
+  const editorPages = generatedFabricPages(mapped.snapshot);
+  const editorText = editorPages
+    .flatMap((page) => ((page as { objects?: Array<{ text?: string; visible?: boolean }> }).objects || []).map((obj) => (obj.visible === false ? "" : obj.text || "")))
+    .join("\n");
+  assert.match(editorText, /Product Designer/);
+  assert.match(editorText, /Kept Employer/);
+  assert.match(editorText, /2020–2022/);
+  assert.match(editorText, /product-design perspective/);
+}
+
+const crowded = emptyResumeProfile();
+crowded.fullName = "Alex Rivera";
+crowded.headline = "Illustrator";
+crowded.summary = "A short summary.";
+crowded.jobs = Array.from({ length: 8 }, (_, index) => ({
+  id: `crowd-${index}`,
+  title: `Role ${index + 1}`,
+  organization: `Employer ${index + 1}`,
+  dates: `201${index} – 202${index}`,
+  bullets: Array.from({ length: 6 }, (_, bullet) => `Bullet ${index + 1}.${bullet + 1} describes the work in full.`),
+}));
+for (const id of ["t101", "t103", "t105"] as const) {
+  const mapped = mapGeneratedResume(readTemplate(id), id, crowded, defaultSelection(crowded, id));
+  const pages = generatedFabricPages(mapped.snapshot);
+  assert.ok(pages.length > 1, `${id} keeps eight jobs on one page`);
+  const text = snapshotText(mapped.snapshot);
+  for (const job of crowded.jobs) {
+    assert.match(text, new RegExp(`Role ${job.title.slice(5)}`));
+    assert.match(text, new RegExp(job.organization));
+    assert.match(text, new RegExp(job.dates.replace(/[–]/g, "–")));
+    for (const bullet of job.bullets) assert.match(text, new RegExp(bullet.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
+  assertPackedExperience(mapped.snapshot, `${id} continuation`);
+  const pageTexts = pages.map((page) =>
+    ((page as { objects?: Array<{ text?: string; visible?: boolean }> }).objects || [])
+      .filter((obj) => obj.visible !== false && obj.text)
+      .map((obj) => obj.text)
+      .join("\n")
+  );
+  assert.match(pageTexts[1] || "", /EXPERIENCE/);
+  assert.match(pageTexts[1] || "", /Role [3-8]/);
+}
+
+const graphicSnapshot = mapGeneratedResume(readTemplate("t103"), "t103", columnProfile, staleSelection).snapshot;
+const readingOrder = layoutBoxes(graphicSnapshot).sort((a, b) => a.page - b.page || a.top - b.top || a.left - b.left);
+const textPdf = new jsPDF({ unit: "pt", format: [794, 1123] });
+let textY = 28;
+let textPage = 0;
+for (const box of readingOrder) {
+  if (box.page !== textPage || textY > 1090) {
+    textPdf.addPage([794, 1123]);
+    textPage = box.page;
+    textY = 28;
+  }
+  textPdf.text(box.text.replace(/\s+/g, " "), 36, textY, { maxWidth: 720 });
+  textY += 16;
+}
+const textBytes = new Uint8Array(textPdf.output("arraybuffer"));
+
+async function extractedPdfText(data: Uint8Array): Promise<string> {
+  const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as {
+    getDocument: (src: { data: Uint8Array; disableWorker: boolean; isEvalSupported: boolean }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: Array<{ str?: string; transform?: number[] }> }> }> }> };
+  };
+  const doc = await pdfjs.getDocument({ data, disableWorker: true, isEvalSupported: false }).promise;
+  const lines: string[] = [];
+  for (let index = 1; index <= doc.numPages; index += 1) {
+    const content = await (await doc.getPage(index)).getTextContent();
+    const items = content.items.flatMap((item) => {
+      const y = item.transform?.[5];
+      if (!item.str || typeof y !== "number") return [];
+      return [{ str: item.str, y, x: item.transform?.[4] || 0 }];
+    });
+    items.sort((a, b) => b.y - a.y || a.x - b.x);
+    let currentY = Number.POSITIVE_INFINITY;
+    let buffer = "";
+    for (const item of items) {
+      if (currentY - item.y > 2) {
+        if (buffer.trim()) lines.push(buffer.trim());
+        buffer = item.str;
+        currentY = item.y;
+      } else buffer += item.str;
+    }
+    if (buffer.trim()) lines.push(buffer.trim());
+  }
+  return lines.join("\n");
+}
+
+const imageBlob = buildPDFFromPages([
+  {
+    dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    width: 794,
+    height: 1123,
+  },
+]);
+
+extractedPdfText(textBytes)
+  .then(async (extracted) => {
+    let extractedCursor = -1;
+    for (const fact of ["Creative & Marketing Manager", "Northwind Studio", "2024 - Present", "Graphic Designer / Illustrator", "Example Press", "2023–2024", "Product Designer", "Kept Employer", "2020–2022", "product-design perspective"]) {
+      const at = extracted.indexOf(fact, extractedCursor + 1);
+      assert.ok(at > extractedCursor, `extracted PDF text is missing “${fact}” in reading order`);
+      extractedCursor = at;
+    }
+    const imageExtracted = await extractedPdfText(new Uint8Array(await imageBlob.arrayBuffer()));
+    assert.equal(imageExtracted.includes("Product Designer"), false);
+    assert.equal(imageExtracted.includes("Northwind Studio"), false);
+    console.log("mapGeneratedResume.verify: ok");
+  })
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exit(1);
+  });

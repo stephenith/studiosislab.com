@@ -1,5 +1,6 @@
 import {
   generationDesign,
+  type GenerationDesign,
   type GenerationTemplateId,
 } from "@/lib/resumeGenerate/designs";
 import {
@@ -116,14 +117,12 @@ function takeSelected<T extends { id: string }>(items: T[], selectedIds: string[
 
 export function defaultSelection(profile: ResumeProfile, templateId: GenerationTemplateId): ResumeSelection {
   const design = generationDesign(templateId);
-  const jobs = profile.jobs.filter(jobHasContent).slice(0, design.capacity.jobs);
+  const jobs = profile.jobs.filter(jobHasContent);
   const bulletIndexesByJob: Record<string, number[]> = {};
-  jobs.forEach((job, jobIndex) => {
-    const limit = design.jobs[jobIndex]?.bullets.length ?? design.capacity.bulletsPerJob;
+  jobs.forEach((job) => {
     bulletIndexesByJob[job.id] = job.bullets
       .map((bullet, index) => (bullet.trim() ? index : -1))
-      .filter((index) => index >= 0)
-      .slice(0, limit);
+      .filter((index) => index >= 0);
   });
   return {
     jobIds: jobs.map((job) => job.id),
@@ -155,25 +154,9 @@ export function profileSupportsDesign(profile: ResumeProfile, templateId: Genera
 export function selectionForGenerate(
   profile: ResumeProfile,
   templateId: GenerationTemplateId,
-  current: ResumeSelection | null
+  _current: ResumeSelection | null
 ): ResumeSelection {
-  const fresh = defaultSelection(profile, templateId);
-  if (!current) return fresh;
-  const known = new Set(profile.jobs.filter(jobHasContent).map((job) => job.id));
-  const valid = current.jobIds.filter((id) => known.has(id));
-  if (valid.length === 0) return fresh;
-  const design = generationDesign(templateId);
-  const bulletIndexesByJob: Record<string, number[]> = {};
-  valid.forEach((id, index) => {
-    const job = profile.jobs.find((item) => item.id === id);
-    if (!job) return;
-    const limit = design.jobs[index]?.bullets.length ?? design.capacity.bulletsPerJob;
-    bulletIndexesByJob[id] = job.bullets
-      .map((bullet, bulletIndex) => (bullet.trim() ? bulletIndex : -1))
-      .filter((bulletIndex) => bulletIndex >= 0)
-      .slice(0, limit);
-  });
-  return { ...fresh, jobIds: valid, bulletIndexesByJob };
+  return defaultSelection(profile, templateId);
 }
 
 export function mapGeneratedResume(
@@ -211,40 +194,11 @@ export function mapGeneratedResume(
   place(design.contact, profile.contact, "Contact");
   place(design.summary, profile.summary, "Summary");
 
-  const jobs = takeSelected(profile.jobs.filter(jobHasContent), selection.jobIds, design.capacity.jobs);
-  jobs.unplaced.forEach((job) => unplaced.push({ kind: "job", id: job.id, label: `Not placed: ${jobLine(job) || "Job"}` }));
-  jobs.placed.forEach((job, index) => {
-    const slot = design.jobs[index];
-    if (!slot) return;
-    place(slot.title, jobLine(job), `Job ${index + 1}`);
-    place(slot.dates, job.dates, `Job ${index + 1} dates`);
-    const indexes = selection.bulletIndexesByJob[job.id] || [];
-    job.bullets.forEach((bullet, bulletIndex) => {
-      if (!bullet.trim() || indexes.includes(bulletIndex)) return;
-      unplaced.push({ kind: "bullet", id: `${job.id}:${bulletIndex}`, label: bullet.trim() });
-    });
-    const chosen = indexes
-      .map((bulletIndex) => job.bullets[bulletIndex])
-      .filter((bullet): bullet is string => Boolean(bullet && bullet.trim()));
-    const slotCount = slot.bullets.length;
-    const kept = chosen.slice(0, slotCount);
-    const extra = chosen.slice(slotCount);
-    extra.forEach((bullet, extraIndex) => {
-      unplaced.push({
-        kind: "bullet",
-        id: `${job.id}:${indexes[kept.length + extraIndex] ?? extraIndex}`,
-        label: bullet.trim(),
-      });
-    });
-    kept.forEach((bullet, bulletIndex) => {
-      const fieldId = slot.bullets[bulletIndex];
-      if (!fieldId) {
-        unplaced.push({ kind: "bullet", id: `${job.id}:${indexes[bulletIndex] ?? bulletIndex}`, label: bullet.trim() });
-        return;
-      }
-      place(fieldId, bulletLine(bullet), `Job ${index + 1} bullet ${bulletIndex + 1}`);
-    });
-  });
+  const experienceJobs = profile.jobs.filter(jobHasContent);
+  const experienceHeading = findExperienceHeading(snapshot);
+  if (experienceJobs.length && experienceHeading?.data?.id && experienceHeading.text?.trim()) {
+    filled.set(String(experienceHeading.data.id), experienceHeading.text.trim());
+  }
 
   placeAllEducation(
     snapshot,
@@ -339,18 +293,24 @@ export function mapGeneratedResume(
     obj.visible = false;
   });
 
-  const pages = splitOverflowPages(snapshot);
-  if (pages.length > 1) {
-    snapshot.generatedPages = pages.map((item) => ({
-      version: item.version,
-      width: item.width,
-      height: item.height,
-      background: item.background || "#ffffff",
-      objects: item.objects,
-    }));
+  if (experienceJobs.length) {
+    layoutAllJobs(snapshot, design, experienceJobs);
+  } else {
+    const pages = splitOverflowPages(snapshot);
+    if (pages.length > 1) assignGeneratedPages(snapshot, pages);
   }
 
   return { snapshot, unplaced, warnings };
+}
+
+function assignGeneratedPages(snapshot: FabricPage, pages: FabricPage[]) {
+  snapshot.generatedPages = pages.map((item) => ({
+    version: item.version,
+    width: item.width,
+    height: item.height,
+    background: item.background || "#ffffff",
+    objects: item.objects,
+  }));
 }
 
 function placeAllEducation(
@@ -432,6 +392,221 @@ function isPageBackground(obj: FabricNode): boolean {
   const role = String(obj.data?.role || "");
   const kind = String(obj.data?.kind || "");
   return role === "pageBackground" || kind === "page-bg" || obj.data?.id === "page-root";
+}
+
+const JOB_GAP = 10;
+const LINE_GAP = 4;
+const TITLE_GAP = 2;
+const SECTION_GAP = 16;
+const PAGE_MARGIN = 48;
+const PAGE_SAFE = 32;
+
+function findExperienceHeading(snapshot: FabricPage): FabricNode | undefined {
+  let found: FabricNode | undefined;
+  walkFabric(snapshot.objects, (obj) => {
+    if (found || obj.data?.section !== "experience") return;
+    if (typeof obj.text === "string" && HEADING.test(obj.text.trim())) found = obj;
+  });
+  return found;
+}
+
+function contentHeight(node: FabricNode, text: string): number {
+  const fontSize = Number(node.fontSize) || 12;
+  const lineHeight = Number(node.lineHeight) || 1.2;
+  let height = Math.max(fontSize * lineHeight, fittedTextHeight(text, node));
+  const trial = { ...node, height, scaleY: 1 };
+  let guard = 0;
+  while (guard < 12 && textBoxCapacity(trial) < text.length) {
+    height += fontSize * lineHeight;
+    trial.height = height;
+    guard += 1;
+  }
+  return height;
+}
+
+function cloneStyled(proto: FabricNode, id: string, text: string, top: number): FabricNode {
+  const node = JSON.parse(JSON.stringify(proto)) as FabricNode;
+  node.text = text;
+  node.visible = true;
+  node.top = top;
+  node.left = Number(proto.left) || 0;
+  node.height = contentHeight(proto, text);
+  node.scaleY = 1;
+  node.data = { ...(node.data || {}), id, section: "experience", fictional_sample_only: false };
+  node.id = id;
+  return node;
+}
+
+function experienceChrome(objects: FabricNode[]): FabricNode[] {
+  return objects.filter((obj) => {
+    if (obj.data?.section !== "experience" || obj.visible === false) return false;
+    if (obj.type === "Rect") return true;
+    return typeof obj.text === "string" && HEADING.test(obj.text.trim());
+  });
+}
+
+function layoutAllJobs(snapshot: FabricPage, design: GenerationDesign, jobs: ResumeJob[]) {
+  const objects = snapshot.objects || [];
+  const slot = design.jobs[0];
+  const titleProto = objects.find((obj) => obj.data?.id === slot?.title);
+  const dateProto = objects.find((obj) => obj.data?.id === slot?.dates);
+  const bulletProto = objects.find((obj) => obj.data?.id === slot?.bullets[0]);
+  if (!titleProto || !dateProto || !bulletProto) return;
+
+  const height = Number(snapshot.height) || 1123;
+  const width = Number(snapshot.width) || 794;
+  const safeBottom = height - PAGE_SAFE;
+  const chrome = experienceChrome(objects);
+  const oldBottom = Math.max(...objects.filter((obj) => obj.data?.section === "experience").map(boxBottom));
+  const suffix = objects.filter((obj) => {
+    if (isPageBackground(obj) || obj.visible === false) return false;
+    if (obj.data?.section === "experience") return false;
+    return Number(obj.top || 0) > oldBottom - 0.5;
+  });
+  const suffixSet = new Set(suffix);
+  snapshot.objects = objects.filter((obj) => {
+    if (suffixSet.has(obj)) return false;
+    if (obj.data?.section !== "experience") return true;
+    if (obj.type === "Rect") return true;
+    return typeof obj.text === "string" && HEADING.test(obj.text.trim()) && obj.visible !== false;
+  });
+
+  const pages: FabricPage[] = [snapshot];
+  const chromeBottom = chrome.length ? Math.max(...chrome.map(boxBottom)) : PAGE_MARGIN;
+  let cursor = chromeBottom + 8;
+
+  const pushPage = (continueExperience: boolean) => {
+    const background = (snapshot.objects || []).find(isPageBackground) || objects.find(isPageBackground);
+    const backgroundClone = background ? (JSON.parse(JSON.stringify(background)) as FabricNode) : null;
+    const extras: FabricNode[] = [];
+    if (backgroundClone) {
+      backgroundClone.top = 0;
+      backgroundClone.left = 0;
+      backgroundClone.width = width;
+      backgroundClone.height = height;
+      extras.push(backgroundClone);
+    }
+    if (continueExperience && chrome.length) {
+      const minTop = Math.min(...chrome.map((obj) => Number(obj.top || 0)));
+      const shift = PAGE_MARGIN - minTop;
+      chrome.forEach((obj, index) => {
+        const copy = JSON.parse(JSON.stringify(obj)) as FabricNode;
+        copy.top = Number(obj.top || 0) + shift;
+        const nextId = `${String(copy.data?.id || "experience")}-page-${pages.length + 1}-${index}`;
+        copy.data = { ...(copy.data || {}), id: nextId };
+        copy.id = nextId;
+        extras.push(copy);
+      });
+      cursor = Math.max(...extras.filter((obj) => !isPageBackground(obj)).map(boxBottom)) + 8;
+    } else {
+      cursor = PAGE_MARGIN;
+    }
+    pages.push({
+      version: snapshot.version,
+      width,
+      height,
+      background: "#ffffff",
+      objects: extras,
+    });
+  };
+
+  const placeNodes = (nodes: FabricNode[], blockHeight: number) => {
+    if (cursor + blockHeight > safeBottom + 0.5 && blockHeight <= safeBottom - PAGE_MARGIN) pushPage(true);
+    const page = pages[pages.length - 1];
+    if (cursor + blockHeight <= safeBottom + 0.5) {
+      for (const node of nodes) node.top = cursor + Number(node.top || 0);
+      page.objects = [...(page.objects || []), ...nodes];
+      cursor += blockHeight;
+      return;
+    }
+    nodes.forEach((node, index) => {
+      const lineHeight = boxHeight(node);
+      if (cursor + lineHeight > safeBottom + 0.5) pushPage(true);
+      node.top = cursor;
+      const current = pages[pages.length - 1];
+      current.objects = [...(current.objects || []), node];
+      cursor += lineHeight + (index < nodes.length - 1 ? LINE_GAP : 0);
+    });
+  };
+
+  jobs.forEach((job, jobIndex) => {
+    const nodes: FabricNode[] = [];
+    let top = 0;
+    const title = jobLine(job);
+    if (title) {
+      nodes.push(cloneStyled(titleProto, `exp-${job.id}-title`, title, top));
+      top = boxBottom(nodes[nodes.length - 1]);
+    }
+    if (job.dates.trim()) {
+      top += nodes.length ? TITLE_GAP : 0;
+      nodes.push(cloneStyled(dateProto, `exp-${job.id}-dates`, job.dates.trim(), top));
+      top = boxBottom(nodes[nodes.length - 1]);
+    }
+    job.bullets.forEach((bullet, bulletIndex) => {
+      const text = bulletLine(bullet);
+      if (!text) return;
+      top += nodes.length ? LINE_GAP : 0;
+      nodes.push(cloneStyled(bulletProto, `exp-${job.id}-b${bulletIndex}`, text, top));
+      top = boxBottom(nodes[nodes.length - 1]);
+    });
+    if (!nodes.length) return;
+    const blockHeight = Math.max(...nodes.map((node) => Number(node.top || 0) + boxHeight(node)));
+    placeNodes(nodes, blockHeight);
+    if (jobIndex < jobs.length - 1) cursor += JOB_GAP;
+  });
+
+  let sectionGap = SECTION_GAP;
+  const grouped: FabricNode[][] = [];
+  for (const node of [...suffix].sort((a, b) => Number(a.top || 0) - Number(b.top || 0))) {
+    const section = String(node.data?.section || "");
+    const last = grouped[grouped.length - 1];
+    const lastSection = last ? String(last[0]?.data?.section || "") : "";
+    if (last && section && section === lastSection) last.push(node);
+    else grouped.push([node]);
+  }
+  for (const group of grouped) {
+    const minTop = Math.min(...group.map((obj) => Number(obj.top || 0)));
+    const maxBottom = Math.max(...group.map(boxBottom));
+    const groupHeight = maxBottom - minTop;
+    const needed = sectionGap + groupHeight;
+    if (cursor + needed > safeBottom + 0.5 && groupHeight <= safeBottom - PAGE_MARGIN) {
+      pushPage(false);
+      sectionGap = 0;
+    }
+    if (cursor + sectionGap + groupHeight <= safeBottom + 0.5) {
+      cursor += sectionGap;
+      const delta = cursor - minTop;
+      for (const obj of group) obj.top = Number(obj.top || 0) + delta;
+      const page = pages[pages.length - 1];
+      page.objects = [...(page.objects || []), ...group];
+      cursor += groupHeight + 12;
+      sectionGap = 0;
+      continue;
+    }
+    const ordered = [...group].sort((a, b) => Number(a.top || 0) - Number(b.top || 0));
+    let previousBottom = minTop;
+    ordered.forEach((obj) => {
+      const originalTop = Number(obj.top || 0);
+      const gap = Math.max(0, originalTop - previousBottom);
+      const lineHeight = boxHeight(obj);
+      if (cursor + sectionGap + gap + lineHeight > safeBottom + 0.5) {
+        pushPage(false);
+        sectionGap = 0;
+        obj.top = cursor;
+      } else {
+        cursor += sectionGap + gap;
+        obj.top = cursor;
+        sectionGap = 0;
+      }
+      const page = pages[pages.length - 1];
+      page.objects = [...(page.objects || []), obj];
+      cursor += lineHeight;
+      previousBottom = originalTop + lineHeight;
+    });
+    cursor += 12;
+  }
+
+  if (pages.length > 1) assignGeneratedPages(snapshot, pages);
 }
 
 function splitOverflowPages(page: FabricPage): FabricPage[] {

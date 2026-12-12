@@ -74,7 +74,7 @@ export default function HomePage() {
         </section>
 
         <div className="mx-auto w-full max-w-5xl px-1 pb-4 sm:px-2 sm:pb-6">
-          <SiteFooter />
+          <SiteFooter tagline="StudiosisLab — Create & Manage Docs online for FREE." />
         </div>
       </div>
     </main>

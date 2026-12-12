@@ -32,7 +32,11 @@ const FOOTER_GROUPS = [
   },
 ] as const;
 
-export default function SiteFooter() {
+export default function SiteFooter({
+  tagline = "StudiosisLab — Free tools for resumes, signatures, invoices, prompts, and games.",
+}: {
+  tagline?: string;
+} = {}) {
   return (
     <footer className="mt-14 border-t border-zinc-200/80 bg-transparent pt-8 text-sm">
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 md:grid-cols-3">
@@ -52,7 +56,7 @@ export default function SiteFooter() {
         ))}
       </div>
       <p className="mt-8 pb-2 text-xs text-zinc-400">
-        StudiosisLab — Free tools for resumes, signatures, invoices, prompts, and games.
+        {tagline}
       </p>
     </footer>
   );

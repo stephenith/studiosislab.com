@@ -9,7 +9,7 @@ export default function HeroSection() {
           <span className="text-violet-600">Create</span>, Edit & Manage
         </span>
         <span className="block">
-          your <span className="text-violet-600">documents</span> for FREE.
+          your <span className="text-violet-600">Docs</span> for FREE.
         </span>
       </h1>
     </div>

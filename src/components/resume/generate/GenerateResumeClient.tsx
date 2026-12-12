@@ -251,28 +251,36 @@ export default function GenerateResumeClient() {
                       className="sr-only"
                       disabled={pdfReading}
                       onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        event.target.value = "";
+                        const input = event.currentTarget;
+                        const file = input.files?.[0];
                         if (!file) return;
+                        const reading = extractPdfTextInBrowser(file);
                         setPdfReading(true);
-                        void extractPdfTextInBrowser(file).then((result) => {
-                          trackEvent("resume_generate_pdf", { outcome: result.outcome, surface: "resume_generate" });
-                          if (result.outcome === "text") {
-                            const merged = mergePdfSuggestion(profile, result.text);
-                            void persist({
-                              ...session,
-                              profile: merged,
-                              selection: templateId ? defaultSelection(merged, templateId) : session.selection,
-                              step: "details",
-                              updatedAt: Date.now(),
-                            });
-                            setBodyNote("");
-                            setPdfNote("Matched sections are suggestions. Correct them before generating. The file stayed on this device.");
-                          } else {
-                            setPdfNote(pdfFallbackMessage(result.reason));
-                          }
-                          setPdfReading(false);
-                        });
+                        void reading
+                          .then((result) => {
+                            trackEvent("resume_generate_pdf", { outcome: result.outcome, surface: "resume_generate" });
+                            if (result.outcome === "text") {
+                              const merged = mergePdfSuggestion(profile, result.text);
+                              void persist({
+                                ...session,
+                                profile: merged,
+                                selection: templateId ? defaultSelection(merged, templateId) : session.selection,
+                                step: "details",
+                                updatedAt: Date.now(),
+                              });
+                              setBodyNote("");
+                              setPdfNote("Matched sections are suggestions. Correct them before generating. The file stayed on this device.");
+                            } else {
+                              setPdfNote(pdfFallbackMessage(result.reason));
+                            }
+                          })
+                          .catch(() => {
+                            setPdfNote(pdfFallbackMessage("parse"));
+                          })
+                          .finally(() => {
+                            input.value = "";
+                            setPdfReading(false);
+                          });
                       }}
                     />
                   </label>

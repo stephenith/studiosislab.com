@@ -33,18 +33,25 @@ export function pdfFallbackMessage(reason: PdfExtractResult["reason"]): string {
   return "This PDF could not be read. Type or paste the details instead. The file stays on this device.";
 }
 
+const READ_TIMEOUT_MS = 45000;
+
 /** Read a digital PDF in the browser. The file is not uploaded. */
 export async function extractPdfTextInBrowser(file: File): Promise<PdfExtractResult> {
   if (file.size > MAX_PDF_BYTES) {
     return { outcome: "error", text: "", reason: "too-large" };
   }
+  // Start the read before any other await so a later input reset cannot drop the file.
+  const bytesPromise = file.arrayBuffer();
   try {
+    const data = new Uint8Array(await bytesPromise);
     // pdfjs-dist's legacy build has no bundled types. The E-sign tools hub imports it the same way.
     // @ts-expect-error legacy entry has no type declarations
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf");
     const pdfjsLib = pdfjs as unknown as {
-      GlobalWorkerOptions: { workerSrc: string };
-      getDocument: (src: { data: Uint8Array }) => {
+      GlobalWorkerOptions: { workerSrc: string; workerPort: Worker | null };
+      PDFWorker: { create: (params?: { port?: Worker }) => { destroy: () => void } };
+      getDocument: (src: { data: Uint8Array; worker: { destroy: () => void } }) => {
+        destroy: () => Promise<void>;
         promise: Promise<{
           numPages: number;
           getPage: (n: number) => Promise<{
@@ -54,39 +61,60 @@ export async function extractPdfTextInBrowser(file: File): Promise<PdfExtractRes
       };
     };
     pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
-    const data = new Uint8Array(await file.arrayBuffer());
-    const pdf = await pdfjsLib.getDocument({ data }).promise;
-    const pages: string[] = [];
-    const pageCount = Math.min(pdf.numPages, 8);
-    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
-      const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
-      const lines: string[] = [];
-      let current: string[] = [];
-      let currentY: number | null = null;
-      const flush = () => {
-        const line = current.join(" ").replace(/\s+/g, " ").trim();
-        if (line) lines.push(line);
-        current = [];
-      };
-      for (const item of content.items) {
-        const text = String(item.str || "");
-        if (!text) continue;
-        const y = Number(item.transform?.[5]);
-        if (current.length && Number.isFinite(y) && currentY !== null && Math.abs(y - currentY) > 2) flush();
-        if (Number.isFinite(y)) currentY = y;
-        current.push(text);
-        if (item.hasEOL) {
-          flush();
-          currentY = null;
+    // Same worker getDocument creates internally. Holding it lets a timeout call
+    // destroy(), which terminates the thread. task.destroy() waits for a Terminate
+    // reply first, so a stuck worker would never reach terminate().
+    const port = pdfjsLib.GlobalWorkerOptions.workerPort;
+    const worker = pdfjsLib.PDFWorker.create(port ? { port } : {});
+    const task = pdfjsLib.getDocument({ data, worker });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reading = (async () => {
+      const pdf = await task.promise;
+      const pages: string[] = [];
+      const pageCount = Math.min(pdf.numPages, 8);
+      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const lines: string[] = [];
+        let current: string[] = [];
+        let currentY: number | null = null;
+        const flush = () => {
+          const line = current.join(" ").replace(/\s+/g, " ").trim();
+          if (line) lines.push(line);
+          current = [];
+        };
+        for (const item of content.items) {
+          const itemText = String(item.str || "");
+          if (!itemText) continue;
+          const y = Number(item.transform?.[5]);
+          if (current.length && Number.isFinite(y) && currentY !== null && Math.abs(y - currentY) > 2) flush();
+          if (Number.isFinite(y)) currentY = y;
+          current.push(itemText);
+          if (item.hasEOL) {
+            flush();
+            currentY = null;
+          }
         }
+        flush();
+        if (lines.length) pages.push(lines.join("\n"));
       }
-      flush();
-      if (lines.length) pages.push(lines.join("\n"));
+      return pages.join("\n").trim();
+    })();
+    void reading.catch(() => undefined);
+    try {
+      const text = await Promise.race([
+        reading,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("PDF read timed out")), READ_TIMEOUT_MS);
+        }),
+      ]);
+      const outcome = classifyExtractedPdfText(text);
+      return { outcome, text: outcome === "text" ? text : "", reason: outcome };
+    } finally {
+      clearTimeout(timer);
+      worker.destroy();
+      void task.destroy().catch(() => undefined);
     }
-    const text = pages.join("\n").trim();
-    const outcome = classifyExtractedPdfText(text);
-    return { outcome, text: outcome === "text" ? text : "", reason: outcome };
   } catch (error) {
     const reason = pdfExtractFailure(error);
     return { outcome: "error", text: "", reason };

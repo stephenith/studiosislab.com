@@ -300,7 +300,7 @@ export default function ResumeTemplatesPage() {
             Resume Templates
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">
-            Select > Edit > Download
+            {"Select > Edit > Download"}
           </p>
         </header>
 

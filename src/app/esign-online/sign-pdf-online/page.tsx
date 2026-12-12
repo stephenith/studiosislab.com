@@ -65,7 +65,7 @@ const faqSchema = {
 
 export default function SignPdfOnlinePage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-4xl pt-2 text-zinc-900 sm:pt-4">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pageSchema) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
@@ -75,10 +75,10 @@ export default function SignPdfOnlinePage() {
             Sign PDF Online
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            This page is about signing a PDF yourself. Draw the signature, upload a PNG or JPEG of one you already use, or sign on your phone and bring that image back to the PDF. Place it, lock it, and download. Sharing the file for someone else’s countersignature is a separate step.
+            This page is about signing a PDF yourself. Draw the signature, upload a PNG or JPEG of one you already use or sign on your phone and bring that image back to the PDF. Place it, lock it and download. Sharing the file for someone else’s countersignature is a separate step.
           </p>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Google sign-in is required before the upload. The document is a PDF of 50 MB or less. Draw a signature, upload a PNG or JPEG, or sign on your phone, then place that image on the page.
+            Google sign-in is required before the upload. The document is a PDF of 50 MB or less. Draw a signature and upload a PNG or JPEG or sign on your phone, then place that image on the page.
           </p>
         </section>
 
@@ -99,7 +99,7 @@ export default function SignPdfOnlinePage() {
           <SectionBlock title="How it works">
             <ol className="list-decimal space-y-2 pl-5">
               <li>Sign in and upload the PDF.</li>
-              <li>Choose draw, upload, or sign on your phone, then place the signature and lock it.</li>
+              <li>Choose draw, upload or sign on your phone, then place the signature and lock it.</li>
               <li>Download the PDF. Use the countersign page only if another person must sign.</li>
             </ol>
           </SectionBlock>
@@ -162,7 +162,7 @@ export default function SignPdfOnlinePage() {
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">Start signing your PDF</h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Sign in, upload the PDF, place your signature, and download it.
+            Sign in, upload the PDF, place your signature and download it.
           </p>
           <div className="mt-5">
             <Link

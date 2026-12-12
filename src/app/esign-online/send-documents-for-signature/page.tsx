@@ -22,12 +22,12 @@ const faqItems = [
   {
     question: "What is written on the audit certificate?",
     answer:
-      "When the countersignature is completed, the PDF can include a page titled StudiosisLab Audit Certificate. It can list the document id, invite id, sender email, recipient email, completion time, the signer’s IP address, and a verification id. A blank value is omitted.",
+      "When the countersignature is completed, the PDF can include a page titled StudiosisLab Audit Certificate. It can list the document ID, invite ID, sender email, recipient email, completion time, the signer’s IP address and a verification ID. A blank value is omitted.",
   },
   {
     question: "What does the signer IP field record?",
     answer:
-      "The IP address of the person who completed the countersignature, together with the emails and a verification id.",
+      "The IP address of the person who completed the countersignature, together with the emails and a verification ID.",
   },
   {
     question: "What arrives by email?",
@@ -65,7 +65,7 @@ const faqSchema = {
 
 export default function SendDocumentsForSignaturePage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-4xl pt-2 text-zinc-900 sm:pt-4">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pageSchema) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
@@ -75,10 +75,10 @@ export default function SendDocumentsForSignaturePage() {
             Send Documents for Signature Online
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            This page is for the sender. You already have a PDF in the workspace, and someone else needs to countersign it. You share a link. You do not print the file for them.
+            This page is for the sender. You already have a PDF in the workspace and someone else needs to countersign it. You share a link. You do not print the file for them.
           </p>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Sign in first and upload a PDF of 50 MB or less. When the other person finishes, the completed PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id.
+            Sign in first and upload a PDF of 50 MB or less. When the other person finishes, the completed PDF can include an audit certificate with the signer’s IP address, both email addresses and a verification ID.
           </p>
         </section>
 
@@ -97,7 +97,7 @@ export default function SendDocumentsForSignaturePage() {
           </SectionBlock>
 
           <SectionBlock title="How the countersign works">
-            <ol className="list-decimal space-y-2 pl-5">
+            <ol start={4} className="list-decimal space-y-2 pl-5">
               <li>Upload the PDF and place your own signature if you are signing too.</li>
               <li>Create the countersign link and send it to the other person.</li>
               <li>When they complete it, open the PDF and read the audit certificate before you rely on it.</li>
@@ -108,7 +108,7 @@ export default function SendDocumentsForSignaturePage() {
         <section className="mt-6">
           <SectionBlock title="What the certificate lists">
             <p>
-              The page is titled StudiosisLab Audit Certificate. When the values exist, it shows the document id, invite id, sender email, recipient email, completion time, signer IP, and verification id. The certificate records that completed countersignature. The sender’s own IP is not the line drawn on that page.
+              The page is titled StudiosisLab Audit Certificate. When the values exist, it shows the document ID, invite ID, sender email, recipient email, completion time, signer IP and verification ID. The certificate records that completed countersignature. The sender’s own IP is not the line drawn on that page.
             </p>
           </SectionBlock>
         </section>
@@ -155,10 +155,10 @@ export default function SendDocumentsForSignaturePage() {
 
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">
-            Start sending documents for signature
+            Sending a documents for counter signature
           </h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Sign in, upload the PDF, and share the countersign link. Read the certificate after the other person finishes.
+            Sign in, upload the PDF and share the countersign link. Read the certificate after the other person finishes.
           </p>
           <div className="mt-5">
             <Link

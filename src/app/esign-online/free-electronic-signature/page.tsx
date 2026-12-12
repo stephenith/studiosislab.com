@@ -17,7 +17,7 @@ const faqItems = [
   {
     question: "Is the electronic signature workflow available at no cost?",
     answer:
-      "No payment is required for the e-sign features available today. This does not promise that every future feature will be free.",
+      "No payment is required for the e-sign features available.",
   },
   {
     question: "Do I still need to sign in?",
@@ -27,7 +27,7 @@ const faqItems = [
   {
     question: "What is included when I do not pay?",
     answer:
-      "Upload a PDF of up to 50 MB, place a signature, download the PDF, and share a countersign link. A completion email attaches the PDF when it is 20 MB or less and includes a download link when it is larger.",
+      "All the tools on the StudiosisLab website and all of its features are completely and you don't have to pay anything and to answer the question everything is included when you do not pay.",
   },
 ] as const;
 
@@ -60,7 +60,7 @@ const faqSchema = {
 
 export default function FreeElectronicSignaturePage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-4xl pt-2 text-zinc-900 sm:pt-4">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pageSchema) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
@@ -70,7 +70,7 @@ export default function FreeElectronicSignaturePage() {
             Free Electronic Signature
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Upload a PDF, place a signature, download it, or share a link so someone else can countersign. When that countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id.
+            Upload a PDF, place a signature, download it or share a link so someone else can countersign. When that countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses and a verification ID.
           </p>
         </section>
 
@@ -81,8 +81,8 @@ export default function FreeElectronicSignaturePage() {
         <section className="mt-10 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Benefits">
             <ul className="list-disc space-y-2 pl-5">
-              <li>No payment for the upload, the signature, the download, or the countersign link.</li>
-              <li>The same limits apply whether or not you pay: PDF only, 50 MB, and your Google account.</li>
+              <li>No payment for the upload, the signature, the download or the countersign link.</li>
+              <li>The same limits apply whether or not you pay: PDF only, 50 MB and your Google account.</li>
               <li>A signature image and an audit certificate are different things. The image is what you place. The certificate is added when a countersignature is completed.</li>
               <li>Advertising may appear so these tools can stay free.</li>
             </ul>
@@ -91,7 +91,7 @@ export default function FreeElectronicSignaturePage() {
           <SectionBlock title="What you still do">
             <ol className="list-decimal space-y-2 pl-5">
               <li>Sign in with Google. There is no paid plan to skip that step.</li>
-              <li>Upload the PDF and place the signature, or share the countersign link.</li>
+              <li>Upload the PDF and place the signature or share the countersign link.</li>
               <li>Download the PDF from the workspace. Check the file before you rely on it.</li>
             </ol>
           </SectionBlock>
@@ -100,7 +100,7 @@ export default function FreeElectronicSignaturePage() {
         <section className="mt-6">
           <SectionBlock title="What the free signature includes">
             <p>
-              You upload a PDF, place a signature, download the file, and share a countersign link without paying. When a countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses, and a verification id. Pages are served over HTTPS. The agreement stays in the StudiosisLab e-sign workspace. Sign in with Google to reopen it.
+              You upload a PDF, place a signature, download the file and share a countersign link without paying. When a countersignature is completed, the PDF can include an audit certificate with the signer’s IP address, both email addresses and a verification ID. Pages are served over HTTPS. The agreement stays in the StudiosisLab e-sign workspace. Sign in with Google to reopen it.
             </p>
             <p>
               The Security page describes how sign-in and the workspace work.
@@ -166,10 +166,10 @@ export default function FreeElectronicSignaturePage() {
 
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">
-            Start your free electronic signature workflow
+            Get your agreement signed
           </h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Sign in, upload a PDF, and place a signature. You do not pay for that step.
+            Sign in, upload a PDF and place a signature. You do not pay for that step.
           </p>
           <div className="mt-5">
             <Link

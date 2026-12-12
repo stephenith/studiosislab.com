@@ -22,12 +22,12 @@ const faqItems = [
   {
     question: "What should a founder keep in that account?",
     answer:
-      "The PDFs that account uploaded: client agreements, vendor PDFs, and internal forms you choose to sign here. Reopen one from the workspace list, or delete it there when you no longer want it in that list.",
+      "The PDFs that account uploaded: client agreements, vendor PDFs and internal forms you choose to sign here. Reopen one from the workspace list or delete it there when you no longer want it in that list.",
   },
   {
     question: "Can a client countersign without their own StudiosisLab account?",
     answer:
-      "You share a countersign link. The client uses that link. Their completed signature can add an audit certificate with their IP address, both emails, and a verification id.",
+      "You share a countersign link. The client uses that link. Their completed signature can add an audit certificate with their IP address, both emails and a verification ID.",
   },
   {
     question: "What should we read before using this for contracts?",
@@ -65,7 +65,7 @@ const faqSchema = {
 
 export default function EsignForSmallBusinessPage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-4xl pt-2 text-zinc-900 sm:pt-4">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pageSchema) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
@@ -75,10 +75,10 @@ export default function EsignForSmallBusinessPage() {
             E-Sign for Small Business
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            A small business, on this page, means one person using their own Google account: a founder, an office manager, or whoever sends the PDF. Colleagues do not automatically see the agreements in that StudiosisLab workspace.
+            A small business, on this page, means one person using their own Google account: a founder, an office manager or whoever sends the PDF. Colleagues do not automatically see the agreements in that StudiosisLab workspace.
           </p>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Use it for a PDF you are willing to upload, such as a service note, a vendor form, or an internal acknowledgement. The file must be 50 MB or less. No payment is required today. This does not replace a company policy about which documents may be signed online.
+            Use it for a PDF you are willing to upload, such as a service note, a vendor form or an internal acknowledgement. The file must be 50 MB or less. No payment is required. This does not replace a company policy about which documents may be signed online.
           </p>
         </section>
 
@@ -97,7 +97,7 @@ export default function EsignForSmallBusinessPage() {
           </SectionBlock>
 
           <SectionBlock title="A practical sequence">
-            <ol className="list-decimal space-y-2 pl-5">
+            <ol start={4} className="list-decimal space-y-2 pl-5">
               <li>Decide which PDF you are willing to sign this way, then sign in and upload it.</li>
               <li>Place your signature. Share the countersign link only with the person who should sign.</li>
               <li>When they finish, read the audit certificate and save the PDF outside the browser as well.</li>

@@ -9,9 +9,10 @@ type LegalPageShellProps = {
   title: string;
   intro?: string;
   children: ReactNode;
+  footerTagline?: string;
 };
 
-export default function LegalPageShell({ title, intro, children }: LegalPageShellProps) {
+export default function LegalPageShell({ title, intro, children, footerTagline }: LegalPageShellProps) {
   return (
     <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-white px-5 pt-5">
       <NoiseBackground />
@@ -35,7 +36,7 @@ export default function LegalPageShell({ title, intro, children }: LegalPageShel
             {intro ? <p className="mt-4 text-base leading-relaxed text-zinc-600">{intro}</p> : null}
             <div className="mt-8 space-y-8">{children}</div>
           </article>
-          <SiteFooter />
+          <SiteFooter {...(footerTagline ? { tagline: footerTagline } : {})} />
         </div>
       </div>
     </main>

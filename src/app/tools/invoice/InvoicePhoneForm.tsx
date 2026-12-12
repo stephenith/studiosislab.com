@@ -410,9 +410,12 @@ export function InvoicePhoneForm({
             <span className="mb-1 block text-xs font-medium text-zinc-700">Payment instructions</span>
             <textarea id="phone-payment-instructions" rows={4} maxLength={4000} className={field()} value={invoice.paymentInstructions} onChange={(event) => onUpdate({ paymentInstructions: event.target.value })} />
           </label>
-          <p className="text-sm text-zinc-600">
-            Optional signature and seal images. PNG or JPEG. These are pictures on the invoice, not a cryptographic or legal signature.
-          </p>
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Signature & seal</h3>
+            <p className="mt-1 text-sm text-zinc-600">
+              Optional images. PNG or JPEG. A PNG keeps a transparent background, which is the better choice for a signature.
+            </p>
+          </div>
           <MarkCard
             kind="signature"
             label="Signature"

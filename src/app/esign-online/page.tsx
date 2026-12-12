@@ -26,7 +26,7 @@ const esignFaqItems = [
   {
     question: "Are documents handled securely?",
     answer:
-      "The workspace requires Google sign-in, and pages are served over HTTPS. This is not a claim that stored files are encrypted at rest.",
+      "The workspace requires Google sign-in and pages are served over HTTPS.",
   },
   {
     question: "Can I continue an agreement later?",
@@ -49,7 +49,7 @@ const esignFaqSchema = {
 
 export default function EsignOnlineLandingPage() {
   return (
-    <MarketingPageShell>
+    <MarketingPageShell footerTagline="StudiosisLab — Create & Manage Docs online for FREE.">
       <article className="mx-auto w-full max-w-4xl pt-2 text-zinc-900 sm:pt-4">
         <script
           type="application/ld+json"
@@ -60,7 +60,7 @@ export default function EsignOnlineLandingPage() {
             E-Sign Documents Online
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            This is the map of the e-sign workspace. You sign in, upload one PDF, place your own signature, and download it. If someone else must sign, you share a countersign link. The pages below explain those steps separately.
+            This is the map of the e-sign workspace. You sign in, upload one PDF, place your own signature and download it. If someone else must sign, you share a countersign link. The pages below explain those steps separately.
           </p>
           <div className="mt-6">
             <Link
@@ -71,7 +71,7 @@ export default function EsignOnlineLandingPage() {
             </Link>
           </div>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Upload a PDF of 50 MB or less. No payment is required for the e-sign features available today. A completed countersignature can add an audit certificate with the signer’s IP address, both emails, and a verification id.
+            Upload a PDF of 50 MB or less. No payment is required for the e-sign features available today. A completed counter signature comes with an audit certificate with the signer’s IP address, both emails and a verification ID.
           </p>
         </section>
 
@@ -82,7 +82,7 @@ export default function EsignOnlineLandingPage() {
         <section className="mt-10 grid gap-6 md:grid-cols-3">
           <SectionBlock title="Sign PDF online">
             <p>
-              Draw a signature, upload a PNG or JPEG, or sign on your phone. Place it on the PDF and download your copy.
+              Draw a signature, upload a PNG or JPEG or sign on your phone. Place it on the PDF and download your copy.
             </p>
             <p>
               <Link href="/esign-online/sign-pdf-online" className="font-medium text-zinc-900 underline">
@@ -172,7 +172,7 @@ export default function EsignOnlineLandingPage() {
         <section className="mt-6 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Security and Trust">
             <p>
-              Pages are served over HTTPS, and the agreement stays in the StudiosisLab workspace for the Google account that uploaded it. A completed countersignature can add an audit certificate with the signer’s IP address, both emails, and a verification id.
+              Pages are served over HTTPS and the agreement stays in the StudiosisLab workspace for the Google account that uploaded it. A completed countersignature can add an audit certificate with the signer’s IP address, both emails and a verification id.
             </p>
             <p>
               <Link href="/security" className="font-medium text-zinc-900 underline">
@@ -216,9 +216,9 @@ export default function EsignOnlineLandingPage() {
         </section>
 
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
-          <h2 className="font-heading text-2xl font-semibold tracking-tight">Start your e-sign workflow</h2>
+          <h2 className="font-heading text-2xl font-semibold tracking-tight">Get your agreement signed now</h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Sign in, upload a PDF, and either sign it yourself or share it for a countersignature.
+            Sign in, upload a PDF and either sign it yourself or share it for a countersignature.
           </p>
           <div className="mt-5">
             <Link

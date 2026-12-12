@@ -16,6 +16,7 @@ export default function SecurityPage() {
     <LegalPageShell
       title="Security"
       intro="This page describes the security facts that are visible in the product today. It does not claim that stored files are encrypted at rest."
+      footerTagline="StudiosisLab — Create & Manage Docs online for FREE."
     >
       <SectionBlock title="Encrypted Connections">
         <p>
@@ -28,7 +29,7 @@ export default function SecurityPage() {
         <p>
           You can edit and download a resume without an account. Sign in with Google to save that
           resume to the account and open it on another device. The e-sign workspace requires Google
-          sign-in. The agreement stays in that StudiosisLab workspace. The invoice tool, the prompt library, and
+          sign-in. The agreement stays in that StudiosisLab workspace. The invoice tool, the prompt library and
           the games do not use an account.
         </p>
       </SectionBlock>
@@ -47,7 +48,7 @@ export default function SecurityPage() {
           You can delete a resume from the resume hub and an agreement from the e-sign workspace. You can
           delete an invoice in the invoice tool or its history. Those actions remove the item from that
           place. StudiosisLab does not publish an automatic deletion period. This page does not claim that
-          every email copy or backup is erased, or that stored files are encrypted at rest.
+          every email copy or backup is erased or that stored files are encrypted at rest.
         </p>
       </SectionBlock>
 

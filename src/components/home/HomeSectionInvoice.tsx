@@ -30,7 +30,7 @@ export default function HomeSectionInvoice() {
           Invoice
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-zinc-600 md:text-base">
-          Invoice is tool where any user can come and generate invoices for the enterprise or for their freelancing project and customise it according to their brand with auto summing and supporting multiple currency options.
+          Make a free invoice in this browser for freelance or business work. Add your details and the client’s, line items that total themselves, and a tax rate you choose: Tax, GST, or CGST and SGST, as a percentage of the subtotal. Currencies are USD, INR, EUR, GBP, CAD, and AUD. Set a colour, add a logo, notes, and payment instructions, and place signature and company-seal images. Download an A4 PDF. The invoice stays in this browser.
         </p>
       </div>
     </div>

@@ -5,7 +5,7 @@ import SectionBlock from "@/components/legal/SectionBlock";
 export const metadata: Metadata = {
   title: "Free Online Resume Builder | StudiosisLab",
   description:
-    "Build a resume in the browser from a Resume Template or a blank page. Sign in with Google to save it. Download a PDF or a PNG. No payment is required today.",
+    "Free resume editor with 80+ ATS-conscious templates. Type your details or import PDF text, edit without an account, and download a PDF or PNG.",
   alternates: {
     canonical: "/resume-builder",
   },
@@ -27,12 +27,13 @@ export const metadata: Metadata = {
 const resumeFaqItems = [
   {
     question: "Is StudiosisLab free to use?",
-    answer: "Yes, All the tools published on this website are completely for free.",
+    answer:
+      "Yes. The resume editor and the other public tools on this site are free today. That does not promise that every future feature will be free.",
   },
   {
     question: "Can I edit resumes after creating them?",
     answer:
-      "Yes, after you sign in with Google. The saved resume stays with that account and you can delete it from the resume hub.",
+      "Yes. You can edit without an account. Sign in with Google to save the resume to that account, reopen it later, and delete it from the resume hub.",
   },
   {
     question: "Can I use the builder on mobile?",
@@ -40,9 +41,9 @@ const resumeFaqItems = [
       "Yes. On a phone, choosing a Resume Template opens the phone editor. PDF and PNG downloads are available there.",
   },
   {
-    question: "Are templates suitable for ATS workflows?",
+    question: "Are the layouts ATS-conscious?",
     answer:
-      "The current PDF download is an image of your resume and does not contain selectable text. StudiosisLab has not tested these PDFs in applicant-tracking systems. Check the employer’s file requirements before applying.",
+      "The layouts are ATS-conscious: ordinary headings and a reading order a person can follow. Download the PDF or PNG and read the page before you send it.",
   },
 ] as const;
 
@@ -72,7 +73,7 @@ export default function ResumeBuilderLandingPage() {
             Free Online Resume Editor
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Choose and Edit any resume from a resume template or a blank page. Sign in with Google to edit and download it. Download a PDF or a PNG. All the tools available on this website are completely for FREE!
+            Choose one of 80+ ATS-conscious Resume Templates, start a blank page, or generate a resume from details you type. You can import text from a PDF in this browser. Scanned pages are not imported. Edit and download a PDF or a PNG without an account. Sign in with Google if you want the resume saved to your account. The public tools on this site are free.
           </p>
           <div className="mt-6">
             <Link
@@ -99,29 +100,29 @@ export default function ResumeBuilderLandingPage() {
         </section>
 
         <section className="mt-10 grid gap-6 md:grid-cols-2">
-          <SectionBlock title="Why People Use StudiosisLab Resume Builder ?">
+          <SectionBlock title="What you can do">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Start from a Resume Template or a blank page.</li>
-              <li>Sign in with Google. The resume is saved with that account.</li>
-              <li>Download in PDF and PNG format.</li>
-              <li>Delete a saved resume from the resume hub.</li>
-              <li>Completely for FREE!!</li>
+              <li>Start from a Resume Template, a blank page, or Generate a new resume.</li>
+              <li>Type your details, or import text from a PDF that stays on this device.</li>
+              <li>Edit on a phone or a larger screen without an account.</li>
+              <li>Download a PDF or a PNG. The PDF is an image of the page.</li>
+              <li>Sign in with Google to save the resume to that account, then delete it from the hub if you want.</li>
             </ul>
           </SectionBlock>
 
-          <SectionBlock title="How It Works ?">
+          <SectionBlock title="How it works">
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Choose a Resume Template or start from a blank page.</li>
-              <li>Just click open any template you like and replace the sample text with your own.</li>
-              <li>Download in PDF and PNG format.</li>
+              <li>Open Resume and choose a template, a blank page, or Generate a new resume.</li>
+              <li>Replace the sample text, or review the sections suggested from an imported PDF.</li>
+              <li>Download a PDF or a PNG. Sign in only if you want the file saved to your account.</li>
             </ol>
           </SectionBlock>
         </section>
 
         <section className="mt-6 grid gap-6 md:grid-cols-2">
-          <SectionBlock title="Who It Is For ?">
+          <SectionBlock title="Who it is for">
             <p>
-              StudiosisLab supports students preparing first resumes, freshers applying to entry roles, professionals updating career documents, freelancers pitching clients, user who wants to build resume using an online editor and career switchers repositioning experience.
+              Students writing a first resume, people applying to a first role, professionals updating a work history, freelancers describing client work, and anyone changing fields. The editor is the tool. The writing still has to be yours.
             </p>
           </SectionBlock>
 
@@ -176,7 +177,7 @@ export default function ResumeBuilderLandingPage() {
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">Ready to build your resume?</h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Sign in with Google, edit the Resume Template and download as PDF or PNG.
+            Open a template, edit it, and download a PDF or PNG. Sign in with Google only if you want it saved to your account.
           </p>
           <div className="mt-5">
             <Link

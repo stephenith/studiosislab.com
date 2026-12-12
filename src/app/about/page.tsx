@@ -6,7 +6,7 @@ import SectionBlock from "@/components/legal/SectionBlock";
 export const metadata: Metadata = {
   title: "About StudiosisLab",
   description:
-    "StudiosisLab is a browser workspace for documents. Build a resume, sign a PDF, or make an invoice. No payment is required for the features available today.",
+    "StudiosisLab is a free browser workspace for resumes, PDF signatures, invoices, copy-and-use prompts, and four small games.",
   alternates: {
     canonical: "/about",
   },
@@ -18,7 +18,7 @@ export default function AboutPage() {
   return (
     <LegalPageShell
       title="About StudiosisLab"
-      intro="StudiosisLab is a place to create and manage documents in the browser. The live tools are a resume editor, an e-sign workspace, and an invoice tool."
+      intro="StudiosisLab is a place to create and manage documents in the browser. The public tools are free: a resume editor, an e-sign workspace, an invoice generator, a prompt library, and four browser games."
     >
       <SectionBlock title="Who operates StudiosisLab?">
         <p>
@@ -30,10 +30,11 @@ export default function AboutPage() {
 
       <SectionBlock title="What is StudiosisLab?">
         <p>
-          You can build a resume, sign a PDF, and make an invoice. Resume editing and e-sign use a
-          Google account. The invoice stays in this browser and does not need an account. No payment is
-          required for these features today. Advertising may appear so the current tools can stay free.
-          That is not a promise about future features.
+          You can build a resume, sign a PDF, make an invoice, copy a prompt, or play a browser game.
+          You can edit a resume without an account, and sign in with Google to save it. E-sign requires
+          Google sign-in. The invoice, the prompt library, and the games do not. No payment is required
+          for these features today. Advertising may appear so the current tools can stay free. That is
+          not a promise about future features.
         </p>
       </SectionBlock>
 
@@ -46,7 +47,8 @@ export default function AboutPage() {
             <Link href="/resume-builder" className={linkClass}>
               Resume Builder
             </Link>{" "}
-            — start from templates and messaging geared toward clear, professional resumes.
+            — 80+ ATS-conscious layouts. Start from a template or a new resume, type your details or
+            import text from a PDF, then download a PDF or a PNG.
           </li>
           <li>
             <Link href="/resume" className={linkClass}>
@@ -64,19 +66,40 @@ export default function AboutPage() {
             <Link href="/tools/invoice" className={linkClass}>
               Invoice
             </Link>{" "}
-            — create an A4 PDF in this browser. No account.
+            — currencies, tax labels you choose, line items, branding, notes, payment instructions,
+            and signature or seal images. No account. The invoice stays in this browser.
           </li>
           <li>
             <Link href="/tools" className={linkClass}>
               E-sign workspace
             </Link>{" "}
-            — sign in with Google to upload a PDF and download the finished file.
+            — sign in with Google, upload a PDF, sign it, and share a link for countersignature.
           </li>
           <li>
             <Link href="/blog" className={linkClass}>
               Blog
             </Link>{" "}
             — practical guides on resumes, documents, and productivity.
+          </li>
+          <li>
+            <Link href="/prompts" className={linkClass}>
+              AI Prompt Library
+            </Link>{" "}
+            — copy a prompt and paste it into an assistant you choose. The library does not write the
+            answer.
+          </li>
+          <li>
+            <Link href="/games" className={linkClass}>
+              Games
+            </Link>{" "}
+            — four browser games. No account.
+          </li>
+          <li>
+            <Link href="/dashboard/login" className={linkClass}>
+              Publisher
+            </Link>{" "}
+            — invite-only for approved publishing and ad-tech partners, including programmatic
+            advertising.
           </li>
         </ul>
       </SectionBlock>
@@ -93,7 +116,8 @@ export default function AboutPage() {
 
       <SectionBlock title="How We Are Building">
         <p>
-          The live tools are the resume editor, the e-sign workspace, and the invoice tool. A later
+          The live public tools are the resume editor, the e-sign workspace, the invoice tool, the
+          prompt library, and the four games. Publisher access is separate and invite-only. A later
           tool is not part of the product until it is on the site and can be used. There is no date
           for anything that is not listed above.
         </p>

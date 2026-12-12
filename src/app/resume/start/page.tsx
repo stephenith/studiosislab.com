@@ -29,7 +29,7 @@ export default function ResumeStartPage() {
       </header>
       <div className="mx-auto mt-16 w-full max-w-xl">
         <h1 className="font-heading text-3xl font-medium tracking-tight">Resume</h1>
-        <p className="mt-3 text-sm text-zinc-600">Choose how you want to begin. You can edit and download without an account.</p>
+        <p className="mt-3 text-sm text-zinc-600">Choose a template or generate a new resume. You can type your details or import PDF text, then edit and download a PDF or PNG without an account.</p>
         <div className="mt-8 flex flex-col gap-4">
           <Link
             href="/resume"

@@ -63,7 +63,7 @@ export default function GamesPage() {
               Games
             </h1>
             <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600 sm:mx-0 md:text-base">
-              Small browser games built for calm breaks—Just pick one and play.
+              Four browser games. No account and no download. Pick one and play.
             </p>
           </div>
 

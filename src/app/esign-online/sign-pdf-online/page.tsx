@@ -7,7 +7,7 @@ import EsignOnlineIllustration from "@/components/marketing/illustrations/EsignO
 export const metadata: Metadata = {
   title: "Sign PDF Online | StudiosisLab",
   description:
-    "Sign PDF files online with a simple workflow for upload, signature prep, and document completion in StudiosisLab.",
+    "Sign your own PDF in the browser: draw, upload a PNG or JPEG, or sign on your phone, then download the file.",
   alternates: {
     canonical: "/esign-online/sign-pdf-online",
   },
@@ -17,7 +17,7 @@ const faqItems = [
   {
     question: "Can I sign a PDF from my browser without installing software?",
     answer:
-      "Yes. You can upload a PDF and complete signature steps directly in the browser workflow.",
+      "Yes. After you sign in, you upload the PDF and place the signature in the browser. There is no separate desktop app.",
   },
   {
     question: "Do I need to create an account before signing a PDF?",
@@ -27,7 +27,7 @@ const faqItems = [
   {
     question: "Can I return to a draft PDF after closing the page?",
     answer:
-      "Yes. Draft agreements can be reopened from your tools workspace when they are still active.",
+      "Yes. Agreements uploaded with that Google account can be reopened from the e-sign workspace.",
   },
   {
     question: "Where can I review document handling practices?",
@@ -41,7 +41,7 @@ const pageSchema = {
   "@type": "WebPage",
   name: "Sign PDF Online",
   description:
-    "Sign PDF files online with a simple workflow for upload, signature prep, and document completion in StudiosisLab.",
+    "Sign your own PDF in the browser: draw, upload a PNG or JPEG, or sign on your phone, then download the file.",
   url: "https://studiosislab.com/esign-online/sign-pdf-online",
   isPartOf: {
     "@type": "WebSite",
@@ -75,11 +75,10 @@ export default function SignPdfOnlinePage() {
             Sign PDF Online
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            Need to sign a PDF quickly? StudiosisLab gives you a focused browser workflow to upload a file,
-            place signatures, and keep document progress organized in one place.
+            This page is about signing a PDF yourself. Draw the signature, upload a PNG or JPEG of one you already use, or sign on your phone and bring that image back to the PDF. Place it, lock it, and download. Sharing the file for someone else’s countersignature is a separate step.
           </p>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600">
-            You need a PDF of 50 MB or less. Sign in with Google to upload it and return later. Other file types are not accepted. Download the finished PDF from the workspace. A completion email attaches the PDF when it is 20 MB or less, and includes a download link when it is larger. You can delete the agreement in the workspace. No payment is required for the e-sign features available today.
+            Google sign-in is required before the upload. The document is a PDF of 50 MB or less. Draw a signature, upload a PNG or JPEG, or sign on your phone, then place that image on the page.
           </p>
         </section>
 
@@ -90,18 +89,18 @@ export default function SignPdfOnlinePage() {
         <section className="mt-10 grid gap-6 md:grid-cols-2">
           <SectionBlock title="Benefits">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Sign PDF files without switching between multiple apps.</li>
-              <li>Keep active agreements visible in a single workflow view.</li>
-              <li>Reduce delays caused by manual back-and-forth handoffs.</li>
-              <li>Continue drafts later when a document needs updates.</li>
+              <li>Draw the signature with a pointer or a finger.</li>
+              <li>Upload a PNG or JPEG if you already have a signature image.</li>
+              <li>Sign on your phone, then place that image on the PDF.</li>
+              <li>Download the PDF from the same account that uploaded it.</li>
             </ul>
           </SectionBlock>
 
           <SectionBlock title="How it works">
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Upload your PDF to start a signing flow.</li>
-              <li>Prepare fields and signature steps for the document.</li>
-              <li>Complete signing and track progress from the tools workspace.</li>
+              <li>Sign in and upload the PDF.</li>
+              <li>Choose draw, upload, or sign on your phone, then place the signature and lock it.</li>
+              <li>Download the PDF. Use the countersign page only if another person must sign.</li>
             </ol>
           </SectionBlock>
         </section>
@@ -163,7 +162,7 @@ export default function SignPdfOnlinePage() {
         <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white/90 p-6 text-center shadow-sm">
           <h2 className="font-heading text-2xl font-semibold tracking-tight">Start signing your PDF</h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Upload your file and move from draft to signed document with a practical online flow.
+            Sign in, upload the PDF, place your signature, and download it.
           </p>
           <div className="mt-5">
             <Link

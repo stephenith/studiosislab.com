@@ -9,6 +9,7 @@ export const blogArticles: BlogArticle[] = [
     excerpt:
       "A practical guide to writing a freelancer invoice, with an example, a payment note, and a short checklist before you send it.",
     publishedAt: "2026-10-22",
+    updatedAt: "2026-12-12",
     category: "Productivity",
     tags: ["freelancer invoice", "invoice checklist", "payment instructions"],
     readTime: "4 min read",
@@ -91,7 +92,8 @@ export const blogArticles: BlogArticle[] = [
         heading: "Create the invoice in your browser",
         paragraphs: [
           "StudiosisLab has a free invoice page where you can fill in these details and download an A4 PDF. No account is required. The invoice is saved in this browser on the current device. It is not stored in an online account. Clearing this site's browser data may remove it, so download the PDF before you clear site data or switch browsers.",
-          "The page does not decide which tax applies to you. Invoice and tax requirements vary by country, state and the kind of work you do. Check the rules for your location or ask a qualified adviser, before you treat an invoice as a tax record.",
+          "The page offers USD, INR, EUR, GBP, CAD, and AUD. You choose a tax label of Tax, GST, or CGST and SGST, and you enter one rate as a percentage of the subtotal. CGST and SGST split that rate. You can set a colour, add a logo, notes, and payment instructions, and place PNG or JPEG signature and seal images. Those images are pictures on the invoice, not a cryptographic signature.",
+          "The page does not decide which tax applies to you and it does not connect to a government e-invoicing system. Invoice and tax requirements vary by country, state and the kind of work you do. Check the rules for your location, or ask a qualified adviser, before you treat an invoice as a tax record.",
         ],
         links: [
           {
@@ -286,7 +288,7 @@ export const blogArticles: BlogArticle[] = [
     excerpt:
       "A practical framework to pick the right resume template for fresher, mid-level, and specialized roles.",
     publishedAt: "2026-06-14",
-    updatedAt: "2026-12-04",
+    updatedAt: "2026-12-12",
     category: "Resume",
     tags: ["resume template", "ATS resume format", "job applications", "resume design"],
     readTime: "2 min read",
@@ -295,7 +297,7 @@ export const blogArticles: BlogArticle[] = [
         heading: "Start with role clarity before design choice",
         paragraphs: [
           "The best resume template depends first on the role you are targeting, not the most decorative layout.",
-          "A clean role-matched Resume Template is easier for a person to scan. The current PDF download is an image of your resume and does not contain selectable text. StudiosisLab has not tested these PDFs in applicant-tracking systems. Check the employer’s file requirements before applying.",
+          "A clean role-matched Resume Template is easier for a person to scan. Choose an ATS-conscious layout with clear headings, then read the downloaded PDF before you apply.",
         ],
         links: [{ label: "Build your resume", href: "/resume" }],
       },
@@ -312,10 +314,9 @@ export const blogArticles: BlogArticle[] = [
         ],
       },
       {
-        heading: "Keep ATS readability as a non-negotiable baseline",
+        heading: "Prefer an ATS-conscious layout",
         paragraphs: [
-          "Use templates with clear headings, simple structure, and readable formatting. Complex visual layouts can hurt parser reliability in some hiring systems.",
-          "A good approach is to keep design modern but not overloaded with columns, icons, or decorative blocks.",
+          "Use a template with clear headings and a reading order a person can follow. StudiosisLab calls that ATS-conscious. Read the downloaded PDF before you submit it, and check the employer’s file requirements.",
         ],
         links: [{ label: "ATS resume guide", href: "/blog/how-to-build-a-resume-that-passes-ats-in-2026" }],
       },
@@ -1003,11 +1004,11 @@ export const blogArticles: BlogArticle[] = [
     slug: "how-to-build-a-resume-that-passes-ats-in-2026",
     title: "How to Structure a Resume for Applicant-Tracking Systems",
     description:
-      "Use clear headings and real keywords from the job. StudiosisLab does not test resumes in applicant-tracking systems.",
+      "Use clear headings and real keywords from the job on an ATS-conscious layout.",
     excerpt:
-      "A practical way to structure a resume so a person can read it. This is not a test result from an applicant-tracking system.",
+      "A practical way to structure a resume so a person can read the headings, dates, and evidence.",
     publishedAt: "2026-05-12",
-    updatedAt: "2026-12-04",
+    updatedAt: "2026-12-12",
     category: "Resume",
     tags: ["ATS resume", "resume format", "job applications", "resume builder"],
     readTime: "2 min read",
@@ -1015,19 +1016,19 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Why ATS compatibility still matters",
         paragraphs: [
-          "Most employers still route applications through an applicant tracking system before a recruiter reads your file. If the parser cannot identify your title, skills, dates, or section labels, your application can lose relevance points before a human review starts.",
-          "The goal is not to game ATS software. The goal is to provide clean, structured information so systems and recruiters both understand your profile quickly.",
+          "Many employers route applications through an applicant-tracking system before a person reads the file. Clear titles, dates, and section labels make that reading easier.",
+          "Write the resume so a person can find the role, the dates, and the evidence. On StudiosisLab, start from an ATS-conscious layout. The downloaded PDF is an image of the page and does not contain selectable text.",
         ],
       },
       {
         heading: "Use a clean section structure",
         paragraphs: [
           "Prioritize standard headings such as Summary, Experience, Education, Skills, and Projects. Avoid unusual section names that can confuse automated parsing.",
-          "Keep chronology consistent and use one date format throughout the document. This makes the resume easier for a person to scan. The current StudiosisLab PDF download is an image and does not contain selectable text.",
+          "Keep chronology consistent and use one date format throughout the document. This makes the resume easier for a person to scan.",
         ],
         bullets: [
-          "One-column layout for maximum parser reliability",
-          "Simple fonts and spacing over decorative formatting",
+          "A layout with one main reading order and ordinary section names",
+          "Type and spacing a person can read in the downloaded PDF",
           "Clear job titles with company, date range, and outcomes",
         ],
       },

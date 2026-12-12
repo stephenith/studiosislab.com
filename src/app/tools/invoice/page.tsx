@@ -3,7 +3,7 @@ import InvoiceEditor from "./InvoiceEditor";
 
 export const metadata: Metadata = {
   title: "Free Invoice Generator | StudiosisLab",
-  description: "Create an invoice in this browser and download an A4 PDF. No account and no payment. The invoice is saved in this browser only.",
+  description: "Free invoice generator for USD, INR, EUR, GBP, CAD, and AUD. Add line items, a tax label you choose, branding, notes, payment instructions, and signature or seal images. Saved in this browser only.",
   alternates: { canonical: "/tools/invoice" },
   openGraph: {
     type: "website",

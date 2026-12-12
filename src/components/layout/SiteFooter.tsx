@@ -8,6 +8,8 @@ const FOOTER_GROUPS = [
       { label: "Invoice", href: "/tools/invoice" },
       { label: "E-sign online", href: "/esign-online" },
       { label: "E-sign workspace", href: "/tools" },
+      { label: "AI Prompt Library", href: "/prompts" },
+      { label: "Games", href: "/games" },
     ],
   },
   {
@@ -50,7 +52,7 @@ export default function SiteFooter() {
         ))}
       </div>
       <p className="mt-8 pb-2 text-xs text-zinc-400">
-        StudiosisLab — Create and manage your documents.
+        StudiosisLab — Free tools for resumes, signatures, invoices, prompts, and games.
       </p>
     </footer>
   );

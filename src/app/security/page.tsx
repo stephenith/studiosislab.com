@@ -26,16 +26,19 @@ export default function SecurityPage() {
 
       <SectionBlock title="Authentication and Access Control">
         <p>
-          Resume editing and the e-sign workspace require Google sign-in. A saved resume and an e-sign
-          agreement are tied to that account. The invoice tool does not use an account.
+          You can edit and download a resume without an account. Sign in with Google to save that
+          resume to the account and open it on another device. The e-sign workspace requires Google
+          sign-in. The agreement stays in that StudiosisLab workspace. The invoice tool, the prompt library, and
+          the games do not use an account.
         </p>
       </SectionBlock>
 
       <SectionBlock title="Document Handling Practices">
         <p>
-          A resume is saved so you can reopen it. An e-sign PDF is stored so you can continue the
+          A resume saved while you are signed in can be reopened from that account. A resume edited
+          without an account can stay on that device. An e-sign PDF is stored so you can continue the
           agreement and download the finished file. An invoice is saved in the browser where you created
-          it.
+          it. A PDF imported while generating a resume is read in that browser and is not uploaded.
         </p>
       </SectionBlock>
 

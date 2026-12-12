@@ -421,21 +421,24 @@ export function suggestProfileFromText(text: string): Suggestion {
 
 export function mergePdfSuggestion(current: ResumeProfile, extracted: string): ResumeProfile {
   const suggestion = suggestProfileFromText(extracted);
+  // A later file import replaces the previous import. Typed details are kept only before the first import.
+  const replaceImport = Boolean((current.importedText || "").trim());
   const hasJobs = current.jobs.some((job) => job.title.trim() || job.organization.trim() || job.dates.trim() || job.bullets.some((bullet) => bullet.trim()));
+  const keep = (filled: boolean) => filled && !replaceImport;
   return {
     ...current,
     importedText: extracted,
-    fullName: current.fullName.trim() ? current.fullName : suggestion.fullName,
-    headline: current.headline.trim() ? current.headline : suggestion.headline,
-    contact: current.contact.trim() ? current.contact : suggestion.contact,
-    summary: current.summary.trim() ? current.summary : suggestion.summary,
-    skills: current.skills.trim() ? current.skills : suggestion.skills,
-    languages: current.languages.trim() ? current.languages : suggestion.languages,
-    needsPlacement: (current.needsPlacement || "").trim() ? current.needsPlacement : suggestion.needsPlacement,
-    jobs: hasJobs ? current.jobs : suggestion.jobs,
-    education: current.education.some((item) => item.line.trim()) ? current.education : suggestion.education,
-    projects: current.projects.some((item) => item.title.trim() || item.description.trim()) ? current.projects : suggestion.projects,
-    certifications: current.certifications.some((item) => item.line.trim()) ? current.certifications : suggestion.certifications,
+    fullName: keep(Boolean(current.fullName.trim())) ? current.fullName : suggestion.fullName,
+    headline: keep(Boolean(current.headline.trim())) ? current.headline : suggestion.headline,
+    contact: keep(Boolean(current.contact.trim())) ? current.contact : suggestion.contact,
+    summary: keep(Boolean(current.summary.trim())) ? current.summary : suggestion.summary,
+    skills: keep(Boolean(current.skills.trim())) ? current.skills : suggestion.skills,
+    languages: keep(Boolean(current.languages.trim())) ? current.languages : suggestion.languages,
+    needsPlacement: keep(Boolean((current.needsPlacement || "").trim())) ? current.needsPlacement : suggestion.needsPlacement,
+    jobs: keep(hasJobs) ? current.jobs : suggestion.jobs,
+    education: keep(current.education.some((item) => item.line.trim())) ? current.education : suggestion.education,
+    projects: keep(current.projects.some((item) => item.title.trim() || item.description.trim())) ? current.projects : suggestion.projects,
+    certifications: keep(current.certifications.some((item) => item.line.trim())) ? current.certifications : suggestion.certifications,
   };
 }
 

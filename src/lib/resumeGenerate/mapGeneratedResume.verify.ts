@@ -421,16 +421,16 @@ Digital tools: Docs, Slides, Sheets, Studio suite
 Applied design: Figurative studies, character imagery, brand and campaign visuals, typography, layout,
 visual communication
 S K I L L S
-Springfield-based illustrator and visual designer with hands on practice in pencil and ink studies and
-commercial graphics. Creates figurative illustrations and illustration led brand and
+Springfield-based illustrator and visual designer with hands on practice in pencil and ink studies, studio artwork and
+commercial graphics. Creates animal studies and figurative illustrations, alongside illustration led brand and
 campaign visuals. Uses a small studio tool set.
-P R O F E S S I O N A L   S U M M A R Y
+P R O F E S S I O N A L S U M M A R Y
 Create digital illustrations and visual artwork for brand and product communication using a studio tool set and
 layout notes.
 Develop campaign concepts and graphic assets that combine illustration, composition and typography.
 Creative & Marketing Manager
 Northwind Studio
-W O R K   E X P E R I E N C E
+W O R K E X P E R I E N C E
 Graphic Designer / Illustrator
 Example Press
 Designed commercial graphics and illustration-led visuals for marketing communication.
@@ -535,5 +535,63 @@ assert.equal(columnEdited.importedText, "A different raw extract");
 assert.equal(columnEdited.summary, "Already written");
 assert.equal(columnEdited.jobs[0]?.organization, "Example Press");
 assert.equal(columnEdited.education[0]?.line, "Kept school");
+
+const previousImport = emptyResumeProfile();
+previousImport.importedText = "previous extract";
+previousImport.fullName = "Alex Rivera";
+previousImport.headline = "Illustrator | 2D Artist";
+previousImport.contact = "Springfield, IL · (555) 010-0199 · alex.rivera@example.com · linkedin.com/in/example-person";
+previousImport.summary = "Create digital illustrations and visual artwork for brand and product communication. Creative & Marketing Manager Northwind Studio";
+previousImport.skills = "Springfield-based illustrator and visual designer with hands on practice in pencil and ink studies.";
+previousImport.needsPlacement = "Traditional illustration: Observational drawing\nDigital tools: Docs\nApplied design: Figurative studies";
+previousImport.jobs = [
+  { id: "job-old-1", title: "Graphic Designer / Illustrator", organization: "", dates: "", bullets: [""] },
+  { id: "job-old-2", title: "Example Press", organization: "", dates: "", bullets: [""] },
+  { id: "job-old-3", title: "Designed commercial graphics and illustration-led visuals for marketing communication.", organization: "", dates: "", bullets: [""] },
+  { id: "job-old-4", title: "Developed visual concepts and layouts for digital design work.", organization: "", dates: "2024 - Present", bullets: ["2023–2024"] },
+];
+previousImport.education = [
+  { id: "edu-old-1", line: "Bachelor of Arts, State College | 2018–2020" },
+  { id: "edu-old-2", line: "Diploma, General Studies — City School | 2016–2017" },
+  { id: "edu-old-3", line: "Diploma, Drafting — Central Polytechnic | 2012–2015" },
+  { id: "edu-old-4", line: "Product Designer" },
+  { id: "edu-old-5", line: "Kept Employer" },
+  { id: "edu-old-6", line: "Bring a product-design perspective to user-focused visual problem-solving." },
+  { id: "edu-old-7", line: "2020–2022" },
+];
+const reimported = mergePdfSuggestion(previousImport, columnExtract);
+assert.match(reimported.summary, /hands on practice/);
+assert.equal(/creative & marketing manager/i.test(reimported.summary), false);
+assert.match(reimported.skills, /Traditional illustration:/);
+assert.match(reimported.skills, /Digital tools:/);
+assert.match(reimported.skills, /Applied design:/);
+assert.equal(/hands on practice/i.test(reimported.skills), false);
+assert.equal(/Traditional illustration/i.test(reimported.needsPlacement), false);
+assert.equal(reimported.jobs.length, 3);
+assert.equal(reimported.jobs[0]?.title, "Creative & Marketing Manager");
+assert.equal(reimported.jobs[0]?.organization, "Northwind Studio");
+assert.equal(reimported.jobs[0]?.dates, "2024 - Present");
+assert.equal(reimported.jobs[1]?.title, "Graphic Designer / Illustrator");
+assert.equal(reimported.jobs[1]?.organization, "Example Press");
+assert.equal(reimported.jobs[1]?.dates, "2023–2024");
+assert.equal(reimported.jobs[1]?.bullets.some((bullet) => /2023/.test(bullet)), false);
+assert.equal(reimported.jobs[2]?.title, "Product Designer");
+assert.equal(reimported.jobs[2]?.organization, "Kept Employer");
+assert.equal(reimported.jobs[2]?.dates, "2020–2022");
+assert.equal(reimported.education.length, 3);
+assert.equal(reimported.education.some((item) => /Product Designer|Kept Employer|2020–2022/.test(item.line)), false);
+const graphicProfile = reimported;
+const graphicMap = mapGeneratedResume(readTemplate("t103"), "t103", graphicProfile, defaultSelection(graphicProfile, "t103"));
+const graphicText = snapshotText(graphicMap.snapshot);
+assert.match(graphicText, /hands on practice/);
+assert.match(graphicText, /Traditional illustration/);
+assert.match(graphicText, /Northwind Studio/);
+assert.match(graphicText, /Example Press/);
+assert.equal(graphicText.includes("Product Designer"), false);
+assert.equal(graphicText.includes("Kept Employer"), false);
+for (const line of reimported.education) assert.match(graphicText, new RegExp(line.line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+assert.equal(graphicMap.unplaced.filter((fact) => fact.kind === "education").length, 0);
+assert.equal(graphicMap.unplaced.some((fact) => fact.kind === "job" && fact.label.startsWith("Not placed:") && fact.label.includes("Product Designer")), true);
+assert.equal(reimported.jobs.length, 3);
 
 console.log("mapGeneratedResume.verify: ok");

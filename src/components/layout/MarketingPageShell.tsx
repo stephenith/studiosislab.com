@@ -7,9 +7,10 @@ import SiteFooter from "@/components/layout/SiteFooter";
 
 type MarketingPageShellProps = {
   children: ReactNode;
+  footerTagline?: string;
 };
 
-export default function MarketingPageShell({ children }: MarketingPageShellProps) {
+export default function MarketingPageShell({ children, footerTagline }: MarketingPageShellProps) {
   return (
     <main className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-white px-5 pt-5">
       <NoiseBackground />
@@ -29,7 +30,7 @@ export default function MarketingPageShell({ children }: MarketingPageShellProps
 
         <div className="mx-auto w-full max-w-5xl pb-16">
           {children}
-          <SiteFooter />
+          <SiteFooter {...(footerTagline ? { tagline: footerTagline } : {})} />
         </div>
       </div>
     </main>

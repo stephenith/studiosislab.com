@@ -35,15 +35,88 @@ export function pdfFallbackMessage(reason: PdfExtractResult["reason"]): string {
 
 const READ_TIMEOUT_MS = 45000;
 
+export type PdfImportStage =
+  | "file-read"
+  | "pdfjs-load"
+  | "worker-setup"
+  | "document-load"
+  | "text-extraction"
+  | "timeout"
+  | "cleanup";
+
+export type PdfImportDebug = {
+  stage: PdfImportStage;
+  code: string;
+};
+
+const PDF_DEBUG_NAME_CODES: Record<string, string> = {
+  PasswordException: "password",
+  InvalidPDFException: "invalid-pdf",
+  UnknownErrorException: "unknown-pdf-error",
+  FormatError: "format-error",
+  AbortException: "aborted",
+  NotReadableError: "file-not-readable",
+  NotFoundError: "file-not-found",
+  AbortError: "aborted",
+  TypeError: "type-error",
+  SecurityError: "security-error",
+  DataCloneError: "data-clone",
+  NetworkError: "network-error",
+  SyntaxError: "syntax-error",
+};
+
+const PDF_DEBUG_MESSAGE_CODES: Record<string, string> = {
+  "PDF read timed out": "timeout",
+  "Worker was destroyed": "worker-destroyed",
+  "Worker was destroyed.": "worker-destroyed",
+  "Loading aborted": "loading-aborted",
+  "Worker was destroyed during onPassword callback": "worker-destroyed",
+  'No "GlobalWorkerOptions.workerSrc" specified.': "worker-src-missing",
+};
+
+/** Stable diagnostic code. Raw messages and stacks are not returned. */
+export function pdfImportDebugCode(error: unknown): string {
+  const name = String((error as { name?: unknown } | null)?.name || "");
+  const message = String((error as { message?: unknown } | null)?.message || "");
+  if (message.startsWith("Setting up fake worker failed")) return "fake-worker";
+  const exact = PDF_DEBUG_MESSAGE_CODES[message];
+  if (exact) return exact;
+  return PDF_DEBUG_NAME_CODES[name] || "unclassified";
+}
+
 /** Read a digital PDF in the browser. The file is not uploaded. */
-export async function extractPdfTextInBrowser(file: File): Promise<PdfExtractResult> {
+export async function extractPdfTextInBrowser(file: File, options?: { debug?: boolean }): Promise<PdfExtractResult & { debug?: PdfImportDebug }> {
   if (file.size > MAX_PDF_BYTES) {
-    return { outcome: "error", text: "", reason: "too-large" };
+    const tooLarge = { outcome: "error" as const, text: "", reason: "too-large" as const };
+    return options?.debug === true ? { ...tooLarge, debug: { stage: "file-read" as const, code: "too-large" } } : tooLarge;
   }
+  const debug = options?.debug === true;
   // Start the read before any other await so a later input reset cannot drop the file.
   const bytesPromise = file.arrayBuffer();
+  let stage: PdfImportStage = "file-read";
+  let primary: unknown;
+  let failedStage: PdfImportStage = "file-read";
+  let timedOut = false;
+  let result: PdfExtractResult | undefined;
+  let worker: { destroy: () => void } | undefined;
+  let task: {
+    destroy: () => Promise<void>;
+    promise: Promise<{
+      numPages: number;
+      getPage: (n: number) => Promise<{
+        getTextContent: () => Promise<{ items: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }> }>;
+      }>;
+    }>;
+  } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const withDebug = (value: PdfExtractResult): PdfExtractResult & { debug?: PdfImportDebug } => {
+    if (!debug || !primary) return value;
+    return { ...value, debug: { stage: failedStage, code: pdfImportDebugCode(primary) } };
+  };
   try {
+    stage = "file-read";
     const data = new Uint8Array(await bytesPromise);
+    stage = "pdfjs-load";
     // pdfjs-dist's legacy build has no bundled types. The E-sign tools hub imports it the same way.
     // @ts-expect-error legacy entry has no type declarations
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf");
@@ -64,12 +137,14 @@ export async function extractPdfTextInBrowser(file: File): Promise<PdfExtractRes
     // Same worker getDocument creates internally. Holding it lets a timeout call
     // destroy(), which terminates the thread. task.destroy() waits for a Terminate
     // reply first, so a stuck worker would never reach terminate().
+    stage = "worker-setup";
     const port = pdfjsLib.GlobalWorkerOptions.workerPort;
-    const worker = pdfjsLib.PDFWorker.create(port ? { port } : {});
-    const task = pdfjsLib.getDocument({ data, worker });
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    worker = pdfjsLib.PDFWorker.create(port ? { port } : {});
+    task = pdfjsLib.getDocument({ data, worker });
     const reading = (async () => {
-      const pdf = await task.promise;
+      stage = "document-load";
+      const pdf = await task!.promise;
+      stage = "text-extraction";
       const pages: string[] = [];
       const pageCount = Math.min(pdf.numPages, 8);
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
@@ -101,22 +176,39 @@ export async function extractPdfTextInBrowser(file: File): Promise<PdfExtractRes
       return pages.join("\n").trim();
     })();
     void reading.catch(() => undefined);
-    try {
-      const text = await Promise.race([
-        reading,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error("PDF read timed out")), READ_TIMEOUT_MS);
-        }),
-      ]);
-      const outcome = classifyExtractedPdfText(text);
-      return { outcome, text: outcome === "text" ? text : "", reason: outcome };
-    } finally {
-      clearTimeout(timer);
-      worker.destroy();
-      void task.destroy().catch(() => undefined);
-    }
+    const text = await Promise.race([
+      reading,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("PDF read timed out"));
+        }, READ_TIMEOUT_MS);
+      }),
+    ]);
+    const outcome = classifyExtractedPdfText(text);
+    result = { outcome, text: outcome === "text" ? text : "", reason: outcome };
   } catch (error) {
-    const reason = pdfExtractFailure(error);
-    return { outcome: "error", text: "", reason };
+    primary = error;
+    failedStage = timedOut ? "timeout" : stage;
+  } finally {
+    clearTimeout(timer);
+    try {
+      worker?.destroy();
+    } catch (cleanupError) {
+      if (!primary) {
+        primary = cleanupError;
+        failedStage = "cleanup";
+        result = undefined;
+      }
+    }
+    void task?.destroy().catch(() => undefined);
   }
+  if (primary) {
+    return withDebug({ outcome: "error", text: "", reason: pdfExtractFailure(primary) });
+  }
+  if (!result) return { outcome: "error", text: "", reason: "parse" };
+  if (debug && result.outcome !== "text") {
+    return { ...result, debug: { stage: "text-extraction", code: result.reason } };
+  }
+  return result;
 }

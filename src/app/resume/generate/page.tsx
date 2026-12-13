@@ -7,6 +7,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function GenerateResumePage() {
-  return <GenerateResumeClient />;
+export default async function GenerateResumePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pdfDebug?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const flag = params.pdfDebug;
+  const pdfDebug = flag === "1" || (Array.isArray(flag) && flag.includes("1"));
+  return <GenerateResumeClient pdfDebug={pdfDebug} />;
 }

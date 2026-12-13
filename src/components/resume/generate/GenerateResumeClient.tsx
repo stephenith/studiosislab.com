@@ -37,7 +37,7 @@ import ResumeGeneratePreview from "@/components/resume/generate/ResumeGeneratePr
 const fieldClass =
   "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20";
 
-export default function GenerateResumeClient() {
+export default function GenerateResumeClient({ pdfDebug = false }: { pdfDebug?: boolean }) {
   const router = useRouter();
   const { user } = useAuth();
   const [session, setSession] = useState<StoredGenerateSession | null>(null);
@@ -45,6 +45,7 @@ export default function GenerateResumeClient() {
   const [dictationTarget, setDictationTarget] = useState<string | null>(null);
   const [dictationNote, setDictationNote] = useState("");
   const [pdfNote, setPdfNote] = useState("");
+  const [pdfDebugNote, setPdfDebugNote] = useState("");
   const [bodyNote, setBodyNote] = useState("");
   const [pdfReading, setPdfReading] = useState(false);
   const [editError, setEditError] = useState("");
@@ -254,11 +255,13 @@ export default function GenerateResumeClient() {
                         const input = event.currentTarget;
                         const file = input.files?.[0];
                         if (!file) return;
-                        const reading = extractPdfTextInBrowser(file);
+                        const reading = extractPdfTextInBrowser(file, { debug: pdfDebug });
+                        setPdfDebugNote("");
                         setPdfReading(true);
                         void reading
                           .then((result) => {
                             trackEvent("resume_generate_pdf", { outcome: result.outcome, surface: "resume_generate" });
+                            if (pdfDebug && result.debug) setPdfDebugNote(`${result.debug.stage} / ${result.debug.code}`);
                             if (result.outcome === "text") {
                               const merged = mergePdfSuggestion(profile, result.text);
                               void persist({
@@ -276,6 +279,7 @@ export default function GenerateResumeClient() {
                           })
                           .catch(() => {
                             setPdfNote(pdfFallbackMessage("parse"));
+                            if (pdfDebug) setPdfDebugNote("cleanup / unclassified");
                           })
                           .finally(() => {
                             input.value = "";
@@ -287,6 +291,7 @@ export default function GenerateResumeClient() {
                 </div>
                 <p className="mt-2 text-xs text-zinc-500">PDF text is read in this browser and is not uploaded. Unmatched lines stay under Needs placement. Scanned pages are not imported.</p>
                 {pdfNote ? <p className="mt-2 text-sm text-zinc-700">{pdfNote}</p> : null}
+                {pdfDebug && pdfDebugNote ? <p className="mt-1 font-mono text-xs text-zinc-500">{pdfDebugNote}</p> : null}
               </div>
             {dictationNote ? <p className="text-sm text-zinc-700">{dictationNote}</p> : null}
             {!dictationReady ? <p className="text-xs text-zinc-500">Dictation is unavailable here. Typing works on its own.</p> : null}

@@ -108,8 +108,20 @@ export default async function TemplateSeoPage({ params }: TemplateSeoPageProps) 
       }
     : null;
 
+  const pageFooterTagline =
+    page.slug === "entry-level-software-engineer-resume" ||
+    page.slug === "registered-nurse-resume" ||
+    page.slug === "project-manager-resume" ||
+    page.slug === "customer-service-representative-resume"
+      ? "StudiosisLab — Create & Manage Docs online for FREE."
+      : undefined;
+  const atsLayoutParagraph =
+    page.slug === "data-analyst-resume" || page.slug === "customer-service-representative-resume"
+      ? "These writing suggestions follow the headings on this ATS conscious layout. Read the downloaded PDF before you send it."
+      : "These writing suggestions follow the headings on this ATS-conscious layout. Read the downloaded PDF before you send it.";
+
   return (
-    <MarketingPageShell>
+    <MarketingPageShell {...(pageFooterTagline ? { footerTagline: pageFooterTagline } : {})}>
       <article className="mx-auto w-full max-w-4xl text-zinc-900">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pageJsonLd) }} />
         {faqJsonLd ? (
@@ -274,7 +286,7 @@ export default async function TemplateSeoPage({ params }: TemplateSeoPageProps) 
         <section className="mt-6 rounded-2xl border border-zinc-200/80 bg-white/90 p-5 shadow-sm sm:p-7">
           <h2 className="font-heading text-2xl font-semibold tracking-tight text-zinc-900">ATS-conscious layout</h2>
           <p className="mt-4 text-sm leading-relaxed text-zinc-700 sm:text-base">
-            These writing suggestions follow the headings on this ATS-conscious layout. Read the downloaded PDF before you send it.
+            {atsLayoutParagraph}
           </p>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700 sm:text-base">
             {page.atsTips.map((item) => (

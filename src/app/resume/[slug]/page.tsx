@@ -125,7 +125,8 @@ export default async function TemplateSeoPage({ params }: TemplateSeoPageProps) 
     page.slug === "customer-service-representative-resume" ||
     page.slug === "business-analyst-resume" ||
     page.slug === "teacher-resume" ||
-    page.slug === "warehouse-worker-resume"
+    page.slug === "warehouse-worker-resume" ||
+    page.slug === "graphic-designer-ats-resume"
       ? "These writing suggestions follow the headings on this ATS conscious layout. Read the downloaded PDF before you send it."
       : "These writing suggestions follow the headings on this ATS-conscious layout. Read the downloaded PDF before you send it.";
 

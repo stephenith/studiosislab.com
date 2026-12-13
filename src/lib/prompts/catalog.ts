@@ -66,6 +66,11 @@ const SCOPED_PRIVACY_PATHS = new Set([
   "documents/edit-a-draft",
   "writing/professional-email",
   "writing/rewrite-for-tone",
+  "writing/shorten-a-message",
+  "writing/reply-to-a-message",
+  "learning/explain-a-concept",
+  "learning/study-plan",
+  "learning/practice-questions",
 ]);
 
 function entry(prompt: Omit<PromptEntry, "privacy" | "verification">): PromptEntry {
@@ -455,7 +460,7 @@ Context:
 
 Constraints:
 - Stay within the word limit.
-- Keep the request, the deadline if one is stated, and any names that are already in the message.
+- Keep the request, the deadline if one is stated and any names that are already in the message.
 - Do not add new reasons or soften a clear no into a maybe.
 
 Tone: Plain and respectful.
@@ -480,7 +485,7 @@ Context:
 Constraints:
 - Answer the questions in the message that my decision covers.
 - Do not agree to anything I did not put in [MY DECISION].
-- Do not invent dates, prices, or next steps.
+- Do not invent dates, prices or next steps.
 
 Tone: Calm and specific.
 
@@ -504,12 +509,12 @@ Context:
 Constraints:
 - Use everyday language before technical terms.
 - If a point is debated or you are unsure, say "check this" instead of stating it as fact.
-- Do not invent citations, page numbers, or quotations.
+- Do not invent citations, page numbers or quotations.
 - One example is enough.
 
 Tone: Patient and concrete.
 
-Output: A short explanation, one example, and a list of anything I should verify.`,
+Output: A short explanation, one example and a list of anything I should verify.`,
   }),
   entry({
     id: "learning-plan",
@@ -530,7 +535,7 @@ Context:
 
 Constraints:
 - Do not assign more hours than I listed.
-- Use only the materials I named. Do not invent textbooks, courses, or links.
+- Use only the materials I named. Do not invent textbooks, courses or links.
 - Leave a rest day if the hours allow it.
 - Mark any week that cannot cover the subject in the time I gave.
 
@@ -561,7 +566,7 @@ Constraints:
 
 Tone: Clear, like a tutor.
 
-Output: Numbered questions, a short answer for each, and the check note.`,
+Output: Numbered questions, a short answer for each and the check note.`,
   }),
   entry({
     id: "learning-compare",

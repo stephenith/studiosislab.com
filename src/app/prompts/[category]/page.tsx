@@ -55,7 +55,11 @@ export default async function PromptCategoryPage({ params }: CategoryPageProps) 
         </Link>
       </p>
       <h1 className="mt-3 font-heading text-3xl font-medium tracking-tight">{category.title}</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">{category.description}</p>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">
+        {category.id === "learning"
+          ? "Explanations, study plans and practice questions, with claims left for you to check."
+          : category.description}
+      </p>
       <div className="mt-8 space-y-8">
         {subcategories.map((subcategory) => (
           <section key={subcategory} aria-labelledby={`sub-${subcategory.replace(/\s+/g, "-").toLowerCase()}`}>

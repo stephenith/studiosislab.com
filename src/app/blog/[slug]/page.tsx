@@ -62,6 +62,37 @@ export default async function BlogArticlePage({ params }: BlogArticlePageProps) 
           "Learn how to send documents for signature online without printing, scanning or chasing manual approvals.",
       };
     }
+    if (
+      (article.slug === "is-esigning-legally-valid-in-the-us" ||
+        article.slug === "send-documents-for-signature-online-step-by-step") &&
+      item.slug === "improving-document-turnaround-time-with-digital-signing"
+    ) {
+      return {
+        ...item,
+        excerpt:
+          "Check common causes of document signing delays, prepare the PDF before sending it and follow up with the right signer.",
+      };
+    }
+    if (
+      article.slug === "electronic-signature-vs-paper-signature-for-us-teams" &&
+      item.slug === "how-online-esign-workflows-save-time-for-small-teams"
+    ) {
+      return {
+        ...item,
+        excerpt:
+          "Why structured e-sign document workflows outperform scattered email based signing processes.",
+      };
+    }
+    if (
+      article.slug === "electronic-signature-vs-paper-signature-for-us-teams" &&
+      item.slug === "how-to-add-a-signature-to-a-pdf-online"
+    ) {
+      return {
+        ...item,
+        excerpt:
+          "A beginner friendly checklist for adding a signature to a PDF online without printing or scanning.",
+      };
+    }
     return item;
   });
   const relatedResumeTemplates = (article.relatedResumeTemplateIds ?? [])

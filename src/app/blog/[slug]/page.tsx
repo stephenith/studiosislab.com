@@ -93,6 +93,16 @@ export default async function BlogArticlePage({ params }: BlogArticlePageProps) 
           "A beginner friendly checklist for adding a signature to a PDF online without printing or scanning.",
       };
     }
+    if (
+      article.slug === "how-to-build-a-resume-that-passes-ats-in-2026" &&
+      item.slug === "best-resume-sections-for-career-switchers"
+    ) {
+      return {
+        ...item,
+        excerpt:
+          "A section-by-section approach to make career pivots credible and recruiter friendly.",
+      };
+    }
     return item;
   });
   const relatedResumeTemplates = (article.relatedResumeTemplateIds ?? [])

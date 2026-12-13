@@ -59,7 +59,11 @@ export default async function PromptDetailPage({ params }: PromptPageProps) {
         </Link>
       </p>
       <h1 className="mt-3 font-heading text-3xl font-medium tracking-tight">{prompt.title}</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">{prompt.purpose}</p>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">
+        {prompt.categoryId === "writing" && prompt.slug === "professional-email"
+          ? "Draft an email from the recipient, the point and the ask you provide."
+          : prompt.purpose}
+      </p>
       <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-800">
         {new Set([
           "jobs/resume-clarity",
@@ -69,6 +73,10 @@ export default async function PromptDetailPage({ params }: PromptPageProps) {
           "images/edit-one-change",
           "images/social-graphic",
           "documents/summarize-source",
+          "documents/notes-into-sections",
+          "documents/outline-from-source",
+          "writing/professional-email",
+          "writing/rewrite-for-tone",
         ]).has(`${prompt.categoryId}/${prompt.slug}`)
           ? "Replace the bracketed details with your information, then copy and paste the prompt into ChatGPT or AI assistant."
           : "Replace the bracketed details with your information, then copy and paste the prompt into ChatGPT or another AI assistant."}

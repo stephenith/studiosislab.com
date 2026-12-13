@@ -7,7 +7,7 @@ export const blogArticles: BlogArticle[] = [
     description:
       "See what a clear freelancer invoice includes, how to describe the work and check the totals and what to confirm before you send it.",
     excerpt:
-      "A practical guide to writing a freelancer invoice, with an example, a payment note, and a short checklist before you send it.",
+      "A practical guide to writing a freelancer invoice, with an example, a payment note and a short checklist before you send it.",
     publishedAt: "2026-10-22",
     updatedAt: "2026-12-12",
     category: "Productivity",
@@ -92,7 +92,7 @@ export const blogArticles: BlogArticle[] = [
         heading: "Create the invoice in your browser",
         paragraphs: [
           "StudiosisLab has a free invoice page where you can fill in these details and download an A4 PDF. No account is required. The invoice is saved in this browser on the current device. It is not stored in an online account. Clearing this site's browser data may remove it, so download the PDF before you clear site data or switch browsers.",
-          "The page offers USD, INR, EUR, GBP, CAD, and AUD. You choose a tax label of Tax, GST, or CGST and SGST, and you enter one rate as a percentage of the subtotal. CGST and SGST split that rate. You can set a colour, add a logo, notes, and payment instructions, and place PNG or JPEG signature and seal images. Those images are pictures on the invoice, not a cryptographic signature.",
+          "The page offers USD, INR, EUR, GBP, CAD and AUD. You choose a tax label of Tax, GST or CGST & SGST and you enter one rate as a percentage of the subtotal. CGST and SGST split that rate. You can set a colour, add a logo, notes and payment instructions and place PNG or JPEG signature and seal images. Those images are pictures on the invoice, not a cryptographic signature.",
           "The page does not decide which tax applies to you and it does not connect to a government e-invoicing system. Invoice and tax requirements vary by country, state and the kind of work you do. Check the rules for your location, or ask a qualified adviser, before you treat an invoice as a tax record.",
         ],
         links: [
@@ -286,7 +286,7 @@ export const blogArticles: BlogArticle[] = [
     description:
       "Choose a resume template based on your target role, experience level, and design style without overcomplicating your job search.",
     excerpt:
-      "A practical framework to pick the right resume template for fresher, mid-level, and specialized roles.",
+      "A practical framework to pick the right resume template for fresher, mid-level and specialized roles.",
     publishedAt: "2026-06-14",
     updatedAt: "2026-12-12",
     category: "Resume",
@@ -366,7 +366,7 @@ export const blogArticles: BlogArticle[] = [
     description:
       "A practical guide for sending documents for signature online, preparing PDFs, guiding recipients, and reducing manual follow-ups.",
     excerpt:
-      "Learn how to send documents for signature online without printing, scanning, or chasing manual approvals.",
+      "Learn how to send documents for signature online without printing, scanning or chasing manual approvals.",
     publishedAt: "2026-06-08",
     category: "E-Sign",
     tags: ["send documents for signature", "online signing workflow", "document approvals", "digital signing"],
@@ -672,7 +672,7 @@ export const blogArticles: BlogArticle[] = [
     description:
       "Learn a practical US-focused workflow for signing PDF documents online without printing, scanning, or email version confusion.",
     excerpt:
-      "A step-by-step guide to secure browser-based PDF signing for professionals, freelancers, and small teams.",
+      "A step-by-step guide to secure browser-based PDF signing for professionals, freelancers and small teams.",
     publishedAt: "2026-06-01",
     category: "E-Sign",
     tags: ["sign pdf online", "online document signing", "paperless workflow", "remote approvals"],
@@ -1006,7 +1006,7 @@ export const blogArticles: BlogArticle[] = [
     description:
       "Use clear headings and real keywords from the job on an ATS-conscious layout.",
     excerpt:
-      "A practical way to structure a resume so a person can read the headings, dates, and evidence.",
+      "A practical way to structure a resume so a person can read the headings, dates and evidence.",
     publishedAt: "2026-05-12",
     updatedAt: "2026-12-12",
     category: "Resume",

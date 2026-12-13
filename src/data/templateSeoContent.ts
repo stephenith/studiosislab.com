@@ -1918,23 +1918,23 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "A numbered technical accountant Resume Template with summary, three jobs, two project write-ups, a skills line, and education. Replace the sample close-process figures with your own.",
     h1: "Technical Accountant Resume Template",
     intro:
-      "The title on this template is Technical Accountant, not a general accountant. The page is numbered: summary, experience, projects, skills, and education. It is meant for someone whose proof includes close, reconciliation, reporting, or a systems change. The sample firms and the hour and dollar figures are placeholders.",
+      "The title on this template is Technical Accountant, not a general accountant. The page is numbered: summary, experience, projects, skills and education. It is meant for someone whose proof includes close, reconciliation, reporting or a systems change. The sample firms and the hour and dollar figures are placeholders.",
     bestFor: [
-      "Accountants whose recent work includes ledger reconciliation, the month-end close, or reporting accuracy.",
-      "People who have a project worth its own block, such as an automation or a close-cycle change.",
+      "Accountants whose recent work includes ledger reconciliation, the month-end close or reporting accuracy.",
+      "People who have a project worth its own block, such as an automation or a close cycle change.",
       "Candidates with three roles to show, from junior work through a senior title.",
       "Applicants who want skills on one line rather than a separate software list.",
     ],
     whatToInclude: [
-      "Your name, the title you use, and a contact line. Change Technical Accountant if that is not the role.",
+      "Your name, the title you use and a contact line. Change Technical Accountant if that is not the role.",
       "A summary about the accounting work you do. The sample mentions close planning and compliance. Use your own scope.",
       "Experience for the jobs you have. The sample has three. Delete an entry rather than invent one.",
-      "Projects only when a piece of work needs more than a bullet. The sample uses two: a reconciliation deployment and a close-cycle change.",
+      "Projects only when a piece of work needs more than a bullet. The sample uses two: a reconciliation deployment and a close cycle change.",
       "A skills line and education. Name the standards and systems you use, such as a reporting framework or a ledger tool, instead of leaving the sample list.",
     ],
     atsTips: [
-      "Keep the numbered headings, or the words Summary, Experience, Projects, Skills, and Education, so a reader can find each block.",
-      "Write reconciliation, close, variance, audit, and reporting in the bullets where they describe your work, not as a detached keyword line.",
+      "Keep the numbered headings, or the words Summary, Experience, Projects, Skills and Education, so a reader can find each block.",
+      "Write reconciliation, close, variance, audit and reporting in the bullets where they describe your work, not as a detached keyword line.",
       "If a job posting names a system you have used, put that system in Skills and show it once in Experience or Projects.",
       "Check the downloaded PDF. The numbered labels and the skills line need to stay readable. The file is an image of the page.",
     ],
@@ -1942,13 +1942,13 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "A close-time or error-rate claim needs your own figure. The sample’s staff hours and discrepancy rates are not yours.",
       "In Projects, say what changed in the workflow and who relied on the result. A tool name alone is not the project.",
       "Three jobs will crowd the page if every bullet is long. Keep the bullets that a hiring manager can check.",
-      "If your proof is tax preparation, payroll, and a named ledger product rather than projects, the other accountant template has a technical-skills block for that.",
+      "If your proof is tax preparation, payroll and a named ledger product rather than projects, the other accountant template has a technical skills block for that.",
     ],
     faq: [
       {
         question: "Why does the sample say Technical Accountant?",
         answer:
-          "That is the title designed into this layout. Change it to Accountant, Senior Accountant, or the title you are using.",
+          "That is the title designed into this layout. Change it to Accountant, Senior Accountant or the title you are using.",
       },
       {
         question: "Do I need the Projects section?",
@@ -1958,7 +1958,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "What does ATS-conscious mean on this template?",
         answer:
-          "The numbered section names stay in order, so summary, experience, projects, skills, and education are easy to find.",
+          "The numbered section names stay in order, so summary, experience, projects, skills and education are easy to find.",
       },
     ],
     relatedTemplateIds: ["t055", "t060", "t045"],
@@ -1972,31 +1972,31 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "An editorial graphic designer Resume Template with summary, two studio roles, two project write-ups, a skills line, education, and languages. Replace the sample publication metrics.",
     h1: "Editorial Graphic Designer Resume Template",
     intro:
-      "This template is aimed at editorial design: magazines, supplements, layout systems, and print or digital publishing. It has two jobs, a Projects block, a skills line that names layout and type tools, education, and languages. The sample designer, studios, and engagement figures are fictional. A separate graphic designer template is built around campaign artwork rather than editorial spreads.",
+      "This template is aimed at editorial design: magazines, supplements, layout systems and print or digital publishing. It has two jobs, a Projects block, a skills line that names layout and type tools, education and languages. The sample designer, studios and engagement figures are fictional. A separate graphic designer template is built around campaign artwork rather than editorial spreads.",
     bestFor: [
-      "Designers whose work is editorial layout, magazine or supplement design, or a publication system.",
+      "Designers whose work is editorial layout, magazine or supplement design or a publication system.",
       "People with two studio roles and at least one project that needs its own short write-up.",
       "Candidates who want languages on the page because the role or the market uses them.",
-      "Applicants who use InDesign, Photoshop, or Illustrator and can say what they produced with them.",
+      "Applicants who use InDesign, Photoshop or Illustrator and can say what they produced with them.",
     ],
     whatToInclude: [
-      "Your name, a title such as Graphic Designer or Editorial Designer, and a contact line. Add a portfolio link only if it is yours.",
+      "Your name, a title such as Graphic Designer or Editorial Designer and a contact line. Add a portfolio link only if it is yours.",
       "A summary about the kind of design you do. The sample talks about editorial layout and visual narrative. Use your own focus.",
-      "Two experience entries if you have them. Show the publication or the client type, the layout work, and a result you can explain.",
+      "Two experience entries if you have them. Show the publication or the client type, the layout work and a result you can explain.",
       "Projects for a redesign or a launch that does not fit inside one job bullet. The sample has a quarterly redesign and a digital supplement.",
-      "Skills, education, and languages. Name the tools you use. Delete a language you do not have.",
+      "Skills, education and languages. Name the tools you use. Delete a language you do not have.",
     ],
     atsTips: [
-      "Leave Summary, Experience, Projects, Skills, Education, and Languages as the section names, or keep those words visible.",
-      "Write editorial layout, typography, print, and digital in the bullets that actually involved them.",
+      "Leave Summary, Experience, Projects, Skills, Education and Languages as the section names or keep those words visible.",
+      "Write editorial layout, typography, print and digital in the bullets that actually involved them.",
       "Put Adobe tool names in Skills and show one of them in a job or project, so the list is not the only evidence.",
       "Open the downloaded PDF and check the skills line and the project titles. The PDF is an image, so a wrapped line is easy to miss on screen.",
     ],
     writingTips: [
       "A page-view or download figure in the sample is not a result you can claim. Describe the design decision if you do not have a number.",
-      "Say what you designed: a spread, a supplement, a type system, or a vendor handoff. “Creative content” does not tell a reader which.",
+      "Say what you designed: a spread, a supplement, a type system or a vendor handoff. “Creative content” does not tell a reader which.",
       "Vendor and colour checks belong in a bullet only if you did that work.",
-      "If the role is brand campaigns, illustration, or a high volume of marketing art rather than editorial layout, use the other graphic designer template.",
+      "If the role is brand campaigns, illustration or a high volume of marketing art rather than editorial layout, use the other graphic designer template.",
     ],
     faq: [
       {
@@ -2012,7 +2012,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "What does ATS-conscious mean on this template?",
         answer:
-          "The sections are named and ordered: summary, experience, projects, skills, education, and languages.",
+          "The sections are named and ordered: summary, experience, projects, skills, education and languages.",
       },
     ],
     relatedTemplateIds: ["t056", "t053", "t068"],
@@ -2026,37 +2026,37 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "A numbered office manager Resume Template with summary, two roles, two operations projects, skills, education, and certifications. Written for someone running an office, not a generic assistant list.",
     h1: "Office Manager Resume Template",
     intro:
-      "This office manager layout is numbered from summary through certifications. It expects two roles, a Projects block for an office change such as filing or vendor terms, a skills line, education, and certifications. The sample is set in a software company. The employer names, headcount, and savings figures are placeholders. Assistant templates are linked below if your work is support rather than running the office.",
+      "This office manager layout is numbered from summary through certifications. It expects two roles, a Projects block for an office change such as filing or vendor terms, a skills line, education and certifications. The sample is set in a software company. The employer names, headcount and savings figures are placeholders. Assistant templates are linked below if your work is supported rather than running the office.",
     bestFor: [
-      "Office managers who coordinate people, vendors, scheduling, and the way the office runs.",
-      "Candidates with a project such as a filing change, a vendor renegotiation, or an onboarding routine.",
+      "Office managers who coordinate people, vendors, scheduling and the way the office runs.",
+      "Candidates with a project such as a filing change, a vendor renegotiation or an onboarding routine.",
       "People who hold an administrative credential and want it in its own section.",
-      "Applicants whose office supports a product, engineering, or professional team and need room for that context.",
+      "Applicants whose office supports a product, engineering or professional team and need room for that context.",
     ],
     whatToInclude: [
-      "Your name, Office Manager or the title you use, and a contact line.",
-      "A summary of the office you run: team size only if it is true, and the kind of operation, such as a studio, clinic, or software office.",
+      "Your name, Office Manager or the title you use and a contact line.",
+      "A summary of the office you run: team size only if it is true and the kind of operation, such as a studio, clinic or software office.",
       "Experience. The sample has a current office manager role and an assistant office manager role. Use your own titles.",
       "Projects when one change needs a short paragraph. The sample uses a digital filing change and a vendor contract.",
-      "Skills, education, and certifications. The sample lists administration, vendors, scheduling, budget tracking, onboarding, and filing. Keep the ones you do.",
+      "Skills, education and certifications. The sample lists administration, vendors, scheduling, budget tracking, onboarding and filing. Keep the ones you do.",
     ],
     atsTips: [
-      "The numbered labels sit next to Summary, Experience, Projects, Skills, Education, and Certifications. Keep those words so the page stays easy to scan.",
-      "Use office administration, vendor management, scheduling, and onboarding in the sections where you did that work.",
-      "Put a certification’s full name in the certifications block. Do not hide it inside a skills sentence.",
-      "Read the downloaded PDF before you send it. It is an image of the page, and a long skills line can wrap.",
+      "The numbered labels sit next to Summary, Experience, Projects, Skills, Education and Certifications. Keep those words so the page stays easy to scan.",
+      "Use office administration, vendor management, scheduling and onboarding in the sections where you did that work.",
+      "Put a certification’s full name in the certifications block. Do not hide it inside a skill sentence.",
+      "Read the downloaded PDF before you send it. It is an image of the page and a long skills line can wrap.",
     ],
     writingTips: [
       "A percentage saved on a vendor contract or a scheduling conflict belongs on the page only if you can explain it. The sample numbers are not a template to copy.",
       "Show the office you supported. A 60-person software team in the sample is a fictional setting.",
-      "If you book travel, run reception, or support one executive more than you run the office, the administrative assistant or executive assistant template may fit better.",
+      "If you book travel, run reception or support one executive more than you run the office, the administrative assistant or executive assistant template may fit better.",
       "Delete a certification you do not hold. An empty credential is worse than a missing block.",
     ],
     faq: [
       {
         question: "What belongs in Projects on an office manager resume?",
         answer:
-          "A change you led, such as moving files off paper, resetting a vendor agreement, or building an onboarding routine. Daily scheduling stays in Experience.",
+          "A change you led, such as moving files off paper, resetting a vendor agreement or building an onboarding routine. Daily scheduling stays in Experience.",
       },
       {
         question: "Should I mention the industry?",
@@ -2066,7 +2066,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "What does ATS-conscious mean on this template?",
         answer:
-          "The section names already on the page: summary, experience, projects, skills, education, and certifications.",
+          "The section names already on the page: summary, experience, projects, skills, education and certifications.",
       },
     ],
     relatedTemplateIds: ["t057", "t066", "t061"],

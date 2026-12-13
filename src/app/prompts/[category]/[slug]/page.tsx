@@ -61,7 +61,12 @@ export default async function PromptDetailPage({ params }: PromptPageProps) {
       <h1 className="mt-3 font-heading text-3xl font-medium tracking-tight">{prompt.title}</h1>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">{prompt.purpose}</p>
       <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-800">
-        Replace the bracketed details with your information, then copy and paste the prompt into ChatGPT or another AI assistant.
+        {prompt.categoryId === "jobs" &&
+        (prompt.slug === "resume-clarity" ||
+          prompt.slug === "tailor-resume-to-job" ||
+          prompt.slug === "cover-letter-from-facts")
+          ? "Replace the bracketed details with your information, then copy and paste the prompt into ChatGPT or AI assistant."
+          : "Replace the bracketed details with your information, then copy and paste the prompt into ChatGPT or another AI assistant."}
       </p>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">{outputGuidance(prompt)}</p>
 

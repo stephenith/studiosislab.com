@@ -39,14 +39,26 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   },
 ];
 
-const careerRules = `Constraints:
-- Use only facts, employers, dates, qualifications, metrics, and achievements that appear in what I paste.
+const networkingCareerRules = `Constraints:
+- Use only facts, employers, dates, qualifications, metrics and achievements that appear in what I paste.
 - Do not invent employers, qualifications, dates, metrics, or achievements.
 - If a needed detail is missing, write [NEEDS YOUR FACT] instead of guessing.
-- Do not claim this will pass an applicant tracking system, get an interview, or get a job.`;
+- Do not claim this will pass an applicant tracking system, get an interview or get a job.`;
+
+const careerRules = networkingCareerRules.replace(
+  "metrics, or achievements",
+  "metrics or achievements",
+);
+
+const JOBS_PRIVACY =
+  "Remove sensitive personal, account, health or employer information before you paste anything into an external AI assistant.";
 
 function entry(prompt: Omit<PromptEntry, "privacy" | "verification">): PromptEntry {
-  return { ...prompt, privacy: PROMPT_PRIVACY, verification: PROMPT_VERIFICATION };
+  return {
+    ...prompt,
+    privacy: prompt.categoryId === "jobs" ? JOBS_PRIVACY : PROMPT_PRIVACY,
+    verification: PROMPT_VERIFICATION,
+  };
 }
 
 export const PROMPTS: readonly PromptEntry[] = [
@@ -114,12 +126,12 @@ Output:
 Context:
 - Role: [JOB TITLE] at [COMPANY]
 - Job description: [JOB DESCRIPTION]
-- Points I want included, and only these points: [POINTS TO INCLUDE]
+- Points I want included and only these points: [POINTS TO INCLUDE]
 
 ${careerRules}
-- Do not add a story, skill, or result that is not in my points.
+- Do not add a story, skill or result that is not in my points.
 
-Tone: Warm, specific, and professional. About 250 words.
+Tone: Warm, specific and professional. About 250 words.
 
 Output:
 - One letter I can edit.
@@ -141,11 +153,11 @@ Context:
 - How I know them or why I am writing: [SHARED CONTEXT]
 - The single ask: [ASK]
 
-${careerRules}
+${networkingCareerRules}
 - Keep the message under 120 words.
 - Do not imply we have a relationship I did not describe.
 
-Tone: Polite, specific, and easy to answer.
+Tone: Polite, specific and easy to answer.
 
 Output:
 - A subject line, if this is an email.

@@ -135,7 +135,7 @@ export default function InvoiceHistoryClient() {
       <div>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">History</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">
-          These invoices are stored in this browser. Open one, duplicate it, delete it, or export a backup.
+          These invoices are stored in this browser. Open one, duplicate it, delete it or export a backup.
           Another browser cannot open them. Clearing this site&apos;s data removes them.
         </p>
       </div>

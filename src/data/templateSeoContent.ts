@@ -1864,29 +1864,29 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "A one-column marketing manager Resume Template with summary, two experience roles, education, a skills line, certifications, and languages. Replace the sample campaign figures with your own.",
     h1: "Marketing Manager Resume Template",
     intro:
-      "This layout is for a marketing manager who needs room for two jobs, a certifications block, and a languages line under a single contact row. The sample name, employers, and campaign figures are placeholders. Replace them. A different marketing manager layout, with a stacked name and a skills list, is linked below.",
+      "This layout is for a marketing manager who needs room for two jobs, a certifications block and a languages line under a single contact row. The sample name, employers, and campaign figures are placeholders. Replace them. A different marketing manager layout, with a stacked name and a skills list, is linked below.",
     bestFor: [
       "Marketing managers who lead campaigns across more than one channel and need two roles on the page.",
       "People moving from associate marketing work into a manager title.",
       "Candidates who want certifications, such as a platform or institute credential, in their own block rather than inside skills.",
-      "Applicants who also want a short languages line after the skills.",
+      "Applicants who also want a short language line after the skills.",
     ],
     whatToInclude: [
       "Your name, the title Marketing Manager or the closer title you are using, and one contact line.",
-      "A summary that names the kind of marketing you do, such as brand, demand, or product launch, without copying the sample’s years or revenue.",
+      "A summary that names the kind of marketing you do, such as brand, demand or product launch, without copying the sample’s years or revenue.",
       "Two experience entries if you have them. Each sample job has four bullets. Keep a bullet only when you can explain the action and the result.",
-      "Education, then one skills line. The sample groups planning, budget, digital campaigns, lead generation, search, and team leadership. Keep the groups you actually use.",
+      "Education, then one skills line. The sample groups planning, budget, digital campaigns, lead generation, search and team leadership. Keep the groups you actually use.",
       "Certifications and languages only when they are yours. Delete a block rather than leave a sample credential.",
     ],
     atsTips: [
-      "The headings already on this page are Summary, Experience, Education, Skills, Certifications, and Languages. Renaming them to something clever makes the page harder to scan.",
-      "Write channel names in the experience bullets, such as email, paid search, events, or partnerships, when that channel is part of the work.",
+      "The headings already on this page are Summary, Experience, Education, Skills, Certifications and Languages. Renaming them to something clever makes the page harder to scan.",
+      "Write channel names in the experience bullets, such as email, paid search, events or partnerships, when that channel is part of the work.",
       "Put a credential’s full name in Certifications once, then the short form if you use one.",
       "Read the downloaded PDF. It is an image of this layout, so check that the contact line and the skills line have not wrapped into an unreadable block.",
     ],
     writingTips: [
       "The sample bullets mix a lead increase, a budget, a product launch, and search traffic. Use that mix only as a pattern: one decision, then one result you can support.",
-      "If you did not own a budget, say which part you did own, such as a channel, a calendar, or a report.",
+      "If you did not own a budget, say which part you did own, such as a channel, a calendar or a report.",
       "Do not leave the sample employer names on the page. They are not a suggested work history.",
       "If your strongest proof is content or social rather than campaign management, the social media manager template may fit the work better.",
     ],
@@ -1902,9 +1902,9 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
           "No. They are fictional. If you do not have a number, describe the change without one.",
       },
       {
-        question: "What does ATS-conscious mean on this template?",
+        question: "What does ATS consciously mean on this template?",
         answer:
-          "The headings already on the page, and one main reading order.",
+          "The headings already on the page and one main reading order.",
       },
     ],
     relatedTemplateIds: ["t051", "t068", "t064"],

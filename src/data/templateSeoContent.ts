@@ -82,7 +82,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Create a registered nurse resume that highlights clinical experience, patient care outcomes, licenses, and certifications in a clear format.",
     h1: "Registered Nurse Resume Template",
     intro:
-      "Nursing resumes need to show both clinical capability and dependable patient care. This template is structured to surface licenses, certifications and unit-specific experience so employers can quickly see fit for RN positions.",
+      "Nursing resumes need to show both clinical capability and dependable patient care. This template is structured to surface licenses, certifications and unit specific experience so employers can quickly see fit for RN positions.",
     bestFor: [
       "Registered nurses applying to hospital, clinic & outpatient roles.",
       "RNs moving between specialties such as med-surg, ICU or emergency care.",
@@ -267,8 +267,8 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     writingTips: [
       "Use specific examples of how you solved customer problems.",
       "Show consistency by mentioning repeatable service metrics.",
-      "Highlight teamwork with supervisors and cross-functional partners.",
-      "Keep language clear, practical and outcome-focused.",
+      "Highlight teamwork with supervisors and cross functional partners.",
+      "Keep language clear, practical and outcome focused.",
     ],
     faq: [
       {
@@ -279,7 +279,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       {
         question: "Can I apply without direct call center experience?",
         answer:
-          "Yes. Transferable experience from retail, hospitality or front-desk roles can be strong when framed around customer outcomes.",
+          "Yes. Transferable experience from retail, hospitality or front desk roles can be strong when framed around customer outcomes.",
       },
       {
         question: "Should I include communication skills in the summary?",

@@ -53,20 +53,32 @@ const careerRules = networkingCareerRules.replace(
 const JOBS_PRIVACY =
   "Remove sensitive personal, account, health or employer information before you paste anything into an external AI assistant.";
 
+const OUTLINE_PRIVACY =
+  "Remove sensitive personal, account, health or employer information before you paste anything into an AI assistant.";
+
 const SCOPED_PRIVACY_PATHS = new Set([
   "images/original-illustration",
   "images/edit-one-change",
   "images/social-graphic",
   "images/thumbnail-layout",
   "documents/summarize-source",
+  "documents/notes-into-sections",
+  "documents/edit-a-draft",
+  "writing/professional-email",
+  "writing/rewrite-for-tone",
 ]);
 
 function entry(prompt: Omit<PromptEntry, "privacy" | "verification">): PromptEntry {
   const path = `${prompt.categoryId}/${prompt.slug}`;
+  const privacy =
+    path === "documents/outline-from-source"
+      ? OUTLINE_PRIVACY
+      : prompt.categoryId === "jobs" || SCOPED_PRIVACY_PATHS.has(path)
+        ? JOBS_PRIVACY
+        : PROMPT_PRIVACY;
   return {
     ...prompt,
-    privacy:
-      prompt.categoryId === "jobs" || SCOPED_PRIVACY_PATHS.has(path) ? JOBS_PRIVACY : PROMPT_PRIVACY,
+    privacy,
     verification: PROMPT_VERIFICATION,
   };
 }
@@ -324,7 +336,7 @@ Constraints:
 
 Tone: Orderly and plain.
 
-Output: Headings, the notes grouped under them, and a short list of leftovers.`,
+Output: Headings, the notes grouped under them and a short list of leftovers.`,
   }),
   entry({
     id: "documents-edit",
@@ -342,7 +354,7 @@ Context:
 - Draft: [DRAFT]
 
 Constraints:
-- Do not add facts, examples, or promises that are not in the draft.
+- Do not add facts, examples or promises that are not in the draft.
 - Keep the same meaning and roughly the same length.
 - Show the edited text, not a file.
 - Do not describe the result as a finished PDF.
@@ -369,7 +381,7 @@ Context:
 Constraints:
 - Every outline point must come from the source.
 - Do not write the full document.
-- Do not invent sources, quotations, or statistics.
+- Do not invent sources, quotations or statistics.
 - The outline is text. It is not a downloadable PDF.
 
 Tone: Structured and brief.
@@ -395,10 +407,10 @@ Context:
 Constraints:
 - Use only the details above.
 - Keep it under 150 words.
-- Do not add praise, history, or deadlines I did not supply.
+- Do not add praise, history or deadlines I did not supply.
 - If the ask is vague, leave a bracket like [YOUR SPECIFIC ASK] instead of inventing one.
 
-Tone: Polite, direct, and calm.
+Tone: Polite, direct and calm.
 
 Output: A subject line and the email.`,
   }),
@@ -419,12 +431,12 @@ Context:
 
 Constraints:
 - Keep the same request and the same facts.
-- Do not add apologies, promises, or details that are not in the message.
+- Do not add apologies, promises or details that are not in the message.
 - If a sentence is ambiguous, give two options instead of guessing.
 
 Tone: Follow [TONE]. Stay professional if [TONE] is unclear.
 
-Output: One rewritten message and, if needed, a second option for any ambiguous sentence.`,
+Output: One rewritten message and if needed, a second option for any ambiguous sentence.`,
   }),
   entry({
     id: "writing-shorten",

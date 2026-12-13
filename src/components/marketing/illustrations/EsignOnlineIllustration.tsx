@@ -1,7 +1,6 @@
 import Image from "next/image";
 
-const ESIGN_ILLUSTRATION_SRC =
-  "/illustrations/" + encodeURIComponent("E-signing illustration.webp");
+const ESIGN_ILLUSTRATION_SRC = "/illustrations/esign-workflow.webp";
 
 export default function EsignOnlineIllustration() {
   return (

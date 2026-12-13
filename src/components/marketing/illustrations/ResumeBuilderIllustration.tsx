@@ -1,7 +1,6 @@
 import Image from "next/image";
 
-const RESUME_ILLUSTRATION_SRC =
-  "/illustrations/" + encodeURIComponent("Resume illustration.webp");
+const RESUME_ILLUSTRATION_SRC = "/illustrations/resume-workflow.webp";
 
 export default function ResumeBuilderIllustration() {
   return (

@@ -77,6 +77,11 @@ export default async function PromptDetailPage({ params }: PromptPageProps) {
           "documents/outline-from-source",
           "writing/professional-email",
           "writing/rewrite-for-tone",
+          "writing/shorten-a-message",
+          "writing/reply-to-a-message",
+          "learning/explain-a-concept",
+          "learning/study-plan",
+          "learning/practice-questions",
         ]).has(`${prompt.categoryId}/${prompt.slug}`)
           ? "Replace the bracketed details with your information, then copy and paste the prompt into ChatGPT or AI assistant."
           : "Replace the bracketed details with your information, then copy and paste the prompt into ChatGPT or another AI assistant."}

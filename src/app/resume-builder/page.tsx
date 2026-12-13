@@ -89,7 +89,7 @@ export default function ResumeBuilderLandingPage() {
           <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[2rem] border border-zinc-200/80 bg-white/70 shadow-sm">
             <div className="relative aspect-[16/9] w-full">
               <img
-                src="/dock/resume.svg"
+                src="/illustrations/resume-workflow.webp"
                 alt="Resume builder illustration"
                 draggable={false}
                 className="absolute inset-0 h-full w-full object-contain object-center p-6 sm:p-8"

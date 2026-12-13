@@ -43,7 +43,9 @@ export default function PromptsPage() {
     <PromptChrome>
       <h1 className="font-heading text-3xl font-medium tracking-tight">AI Prompt Library</h1>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">
-        {prompts.length} prompts across {categories.length} categories: jobs and careers, images and visual design, documents and PDFs, writing and communication, and learning and research. Copy a prompt, replace the bracketed details, and paste it into an assistant you choose. This library does not generate the answer. No account is required, and nothing you type here is saved.
+        {
+          "20 prompts across 5 categories: jobs and careers, images and visual design, documents and PDFs, writing and communication & learning and research. Copy a prompt, replace the bracketed details and paste it into an assistant you choose. This library does not generate the answer."
+        }
       </p>
       <PromptDirectory categories={categories} prompts={prompts} />
     </PromptChrome>

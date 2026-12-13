@@ -10,25 +10,25 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: "jobs",
     title: "Jobs & Career",
-    description: "Resumes, cover letters, and networking notes from facts you supply.",
+    description: "Resumes, cover letters and networking notes from facts you supply.",
     tint: "bg-violet-50",
   },
   {
     id: "images",
     title: "Images & Visual Design",
-    description: "Instructions for original illustrations, edits, social graphics, and thumbnails.",
+    description: "Instructions for original illustrations, edits, social graphics and thumbnails.",
     tint: "bg-sky-50",
   },
   {
     id: "documents",
     title: "Documents & PDFs",
-    description: "Draft, edit, summarize, or organize text. These prompts do not create a PDF file.",
+    description: "Draft, edit, summarize or organize text. These prompts do not create a PDF file.",
     tint: "bg-amber-50",
   },
   {
     id: "writing",
     title: "Writing & Communication",
-    description: "Emails, replies, and rewrites you can personalize before sending.",
+    description: "Emails, replies and rewrites you can personalize before sending.",
     tint: "bg-emerald-50",
   },
   {

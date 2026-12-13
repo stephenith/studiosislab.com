@@ -112,11 +112,20 @@ export default async function TemplateSeoPage({ params }: TemplateSeoPageProps) 
     page.slug === "entry-level-software-engineer-resume" ||
     page.slug === "registered-nurse-resume" ||
     page.slug === "project-manager-resume" ||
-    page.slug === "customer-service-representative-resume"
+    page.slug === "customer-service-representative-resume" ||
+    page.slug === "business-analyst-resume" ||
+    page.slug === "teacher-resume" ||
+    page.slug === "cybersecurity-analyst-resume" ||
+    page.slug === "human-resources-resume" ||
+    page.slug === "warehouse-worker-resume"
       ? "StudiosisLab — Create & Manage Docs online for FREE."
       : undefined;
   const atsLayoutParagraph =
-    page.slug === "data-analyst-resume" || page.slug === "customer-service-representative-resume"
+    page.slug === "data-analyst-resume" ||
+    page.slug === "customer-service-representative-resume" ||
+    page.slug === "business-analyst-resume" ||
+    page.slug === "teacher-resume" ||
+    page.slug === "warehouse-worker-resume"
       ? "These writing suggestions follow the headings on this ATS conscious layout. Read the downloaded PDF before you send it."
       : "These writing suggestions follow the headings on this ATS-conscious layout. Read the downloaded PDF before you send it.";
 

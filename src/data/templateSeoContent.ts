@@ -314,7 +314,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use language from postings: requirements gathering, gap analysis, UAT, process improvement.",
-      "Include both technical and business-facing terms for balanced relevance.",
+      "Include both technical and business facing terms for balanced relevance.",
       "Structure sections cleanly so reviewers can identify skills and accomplishments.",
       "List software tools with complete names where possible.",
     ],
@@ -422,7 +422,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     atsTips: [
       "Use exact skill terms from postings, including SOC, SIEM, incident response and threat intelligence.",
-      "Include both technical controls and governance language when role requires both.",
+      "Include both technical controls and governance language when the role requires both.",
       "Expand acronyms at least once so reviewers can read them.",
       "Use clear chronology for security roles and projects.",
     ],
@@ -460,7 +460,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Use this human resources resume template to present recruiting, onboarding, employee relations, HR systems, and policy execution clearly.",
     h1: "Human Resources Resume Template",
     intro:
-      "Human resources resumes should show people operations impact, not just process ownership. This template helps you communicate hiring support, onboarding execution and employee-focused outcomes in a practical structure.",
+      "Human resources resumes should show people operations impact, not just process ownership. This template helps you communicate hiring support, onboarding execution and employee focused outcomes in a practical structure.",
     bestFor: [
       "HR generalists, HR coordinators and people operations professionals.",
       "Recruitment focused candidates applying for broader HR roles.",
@@ -471,7 +471,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
       "Summary of HR scope, including recruiting, onboarding, and employee support.",
       "Work achievements tied to hiring cycle time, retention or process quality.",
       "Experience with HRIS, applicant tracking systems and reporting workflows.",
-      "Policy communication, documentation and compliance-related responsibilities.",
+      "Policy communication, documentation and compliance related responsibilities.",
       "Relevant certifications such as SHRM or PHR where applicable.",
     ],
     atsTips: [
@@ -536,7 +536,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
     ],
     writingTips: [
       "Emphasize safety consistency and attention to detail.",
-      "Show reliability with attendance, shift flexibility or cross-team support examples.",
+      "Show reliability with attendance, shift flexibility or cross team support examples.",
       "Use concise bullets that explain both task and result.",
       "Highlight physical and operational readiness without exaggeration.",
     ],

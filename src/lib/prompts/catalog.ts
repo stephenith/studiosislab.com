@@ -53,10 +53,20 @@ const careerRules = networkingCareerRules.replace(
 const JOBS_PRIVACY =
   "Remove sensitive personal, account, health or employer information before you paste anything into an external AI assistant.";
 
+const SCOPED_PRIVACY_PATHS = new Set([
+  "images/original-illustration",
+  "images/edit-one-change",
+  "images/social-graphic",
+  "images/thumbnail-layout",
+  "documents/summarize-source",
+]);
+
 function entry(prompt: Omit<PromptEntry, "privacy" | "verification">): PromptEntry {
+  const path = `${prompt.categoryId}/${prompt.slug}`;
   return {
     ...prompt,
-    privacy: prompt.categoryId === "jobs" ? JOBS_PRIVACY : PROMPT_PRIVACY,
+    privacy:
+      prompt.categoryId === "jobs" || SCOPED_PRIVACY_PATHS.has(path) ? JOBS_PRIVACY : PROMPT_PRIVACY,
     verification: PROMPT_VERIFICATION,
   };
 }
@@ -181,13 +191,13 @@ Context:
 - Style: [STYLE]
 
 Constraints:
-- Invent an original scene. Do not copy a specific brand, logo, poster, or existing artwork.
+- Invent an original scene. Do not copy a specific brand, logo, poster or existing artwork.
 - Do not depict a real person unless I explicitly provide permission and a reference. If I do not, use a generic person.
 - No extra text in the image unless I put the exact words in [IMAGE SUBJECT].
 
 Tone: Plain and visual.
 
-Output: One image that shows the subject, setting, and style above. If something I asked for conflicts, keep the subject and drop the extra decoration.`,
+Output: One image that shows the subject, setting and style above. If something I asked for conflicts, keep the subject and drop the extra decoration.`,
   }),
   entry({
     id: "images-edit",
@@ -205,8 +215,8 @@ Context:
 - Keep everything else the same, especially: [WHAT MUST STAY]
 
 Constraints:
-- Change only the named part. Do not redesign the layout, crop, or color unless that is the named change.
-- Do not add a brand, logo, or watermark.
+- Change only the named part. Do not redesign the layout, crop or color unless that is the named change.
+- Do not add a brand, logo or watermark.
 - Do not turn a generic figure into a real person’s likeness.
 
 Tone: Precise.
@@ -231,7 +241,7 @@ Context:
 
 Constraints:
 - Use only the headline text I wrote. Do not add slogans.
-- Use an original layout. Do not imitate a named brand, app, or campaign.
+- Use an original layout. Do not imitate a named brand, app or campaign.
 - Leave clear space around the headline so it stays readable.
 - No photos of real people.
 
@@ -255,9 +265,9 @@ Context:
 - Exact label: "[SHORT LABEL]"
 
 Constraints:
-- Use at most four words of text, and only the label above.
+- Use at most four words of text and only the label above.
 - Prefer one main shape and a plain background.
-- Do not copy a channel’s existing thumbnail, logo, or host.
+- Do not copy a channel’s existing thumbnail, logo or host.
 - Do not depict a real person.
 
 Tone: Bold and simple.
@@ -281,7 +291,7 @@ Context:
 
 Constraints:
 - Use only claims that appear in the source.
-- Do not add examples, numbers, or citations that are not in the source.
+- Do not add examples, numbers or citations that are not in the source.
 - If the source is ambiguous, say so instead of choosing an interpretation.
 - This is a text summary. Do not describe it as a PDF or a finished file.
 

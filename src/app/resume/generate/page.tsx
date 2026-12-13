@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import GenerateResumeClient from "@/components/resume/generate/GenerateResumeClient";
 
 export const metadata: Metadata = {
@@ -7,13 +8,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function GenerateResumePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ pdfDebug?: string | string[] }>;
-}) {
-  const params = await searchParams;
-  const flag = params.pdfDebug;
-  const pdfDebug = flag === "1" || (Array.isArray(flag) && flag.includes("1"));
-  return <GenerateResumeClient pdfDebug={pdfDebug} />;
+export default function GenerateResumePage() {
+  return (
+    <Suspense fallback={<main className="min-h-dvh bg-white px-5 py-16 text-sm text-zinc-600">Loading your resume details…</main>}>
+      <GenerateResumeClient />
+    </Suspense>
+  );
 }

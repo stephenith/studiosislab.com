@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
 import { useAuth } from "@/lib/useAuth";
 import { editorHrefForViewport, phoneEditorViewportMatch } from "@/lib/editor/phoneEditorRoute";
@@ -37,7 +37,8 @@ import ResumeGeneratePreview from "@/components/resume/generate/ResumeGeneratePr
 const fieldClass =
   "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20";
 
-export default function GenerateResumeClient({ pdfDebug = false }: { pdfDebug?: boolean }) {
+export default function GenerateResumeClient() {
+  const pdfDebug = useSearchParams().get("pdfDebug") === "1";
   const router = useRouter();
   const { user } = useAuth();
   const [session, setSession] = useState<StoredGenerateSession | null>(null);

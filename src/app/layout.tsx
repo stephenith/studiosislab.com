@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import { Suspense } from "react";
 import { Inter, Poppins } from "next/font/google";
 import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
@@ -33,14 +32,13 @@ const ORGANIZATION_JSON_LD = {
   logo: "https://studiosislab.com/branding/icon-512.png",
 } as const;
 
-/** Load only when a real AdSense publisher ID is set (e.g. NEXT_PUBLIC_ADSENSE_PUBLISHER_ID=ca-pub-… in production env). */
+/** AdSense account publisher script. Rendered once from the shared document head. */
+const ADSENSE_PUBLISHER_SCRIPT_SRC =
+  "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9582254169939467";
+
 function getAdsensePublisherScriptSrc(): string | null {
-  const raw = process.env.NEXT_PUBLIC_ADSENSE_PUBLISHER_ID?.trim();
-  if (!raw || !raw.startsWith("ca-pub-")) return null;
-  const lower = raw.toLowerCase();
-  if (lower.includes("placeholder") || lower.includes("testing")) return null;
-  const q = new URLSearchParams({ client: raw });
-  return `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?${q.toString()}`;
+  if (process.env.NODE_ENV !== "production") return null;
+  return ADSENSE_PUBLISHER_SCRIPT_SRC;
 }
 
 export const metadata: Metadata = {
@@ -87,13 +85,15 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const adsenseScriptSrc =
-    process.env.NODE_ENV === "production" ? getAdsensePublisherScriptSrc() : null;
+  const adsenseScriptSrc = getAdsensePublisherScriptSrc();
 
   return (
     <html lang="en" className={`h-full ${poppins.variable} ${inter.variable}`}>
       <head>
         <GoogleTagManagerHead />
+        {adsenseScriptSrc ? (
+          <script async src={adsenseScriptSrc} crossOrigin="anonymous" />
+        ) : null}
       </head>
       <body className="h-full font-body">
         <AuthPreconnect />
@@ -102,9 +102,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
         />
-        {adsenseScriptSrc ? (
-          <Script async strategy="afterInteractive" src={adsenseScriptSrc} crossOrigin="anonymous" />
-        ) : null}
         <Providers>{children}</Providers>
         <GoogleAnalytics />
         <Suspense fallback={null}>

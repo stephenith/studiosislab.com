@@ -1080,7 +1080,7 @@ export const blogArticles: BlogArticle[] = [
     slug: "resume-summary-examples-for-students-and-freshers",
     title: "Resume Summary Examples for Students and Freshers",
     description:
-      "Use concise resume summary patterns for students and freshers to highlight skills, projects, internships, and job-ready outcomes.",
+      "Use concise resume summary patterns for students and freshers to highlight skills, projects, internships and job-ready outcomes.",
     excerpt:
       "How to write a short, credible summary when your experience is still growing.",
     publishedAt: "2026-05-11",
@@ -1091,7 +1091,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "What a fresher summary should do",
         paragraphs: [
-          "A summary for students and freshers should quickly communicate role intent, core skills, and practical evidence such as projects, internships, or coursework.",
+          "A summary for students and freshers should quickly communicate role intent, core skills and practical evidence such as projects, internships or coursework.",
           "The summary is not a life story. It is a focused positioning statement that helps recruiters understand where you can contribute immediately.",
         ],
       },
@@ -1105,7 +1105,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Examples by profile type",
         paragraphs: [
-          "For technical roles, mention stack and project outcomes. For business roles, mention communication, analysis, and execution examples from internships or campus projects.",
+          "For technical roles, mention stack and project outcomes. For business roles, mention communication, analysis and execution examples from internships or campus projects.",
           "If you are applying broadly, prepare two summary variants instead of one generic paragraph.",
         ],
         bullets: [
@@ -1154,7 +1154,7 @@ export const blogArticles: BlogArticle[] = [
     slug: "best-resume-sections-for-career-switchers",
     title: "Best Resume Sections for Career Switchers",
     description:
-      "Plan resume sections for career transitions with stronger transferable skills framing, project proof, and role-specific positioning.",
+      "Plan resume sections for career transitions with stronger transferable skills framing, project proof and role-specific positioning.",
     excerpt:
       "A section-by-section approach to make career pivots credible and recruiter-friendly.",
     publishedAt: "2026-05-10",
@@ -1172,7 +1172,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Sections that usually work best",
         paragraphs: [
-          "Use Summary, Core Skills, Relevant Projects, Experience, and Education/Certifications. This allows you to demonstrate new-direction capability before historical context.",
+          "Use Summary, Core Skills, Relevant Projects, Experience and Education/Certifications. This allows you to demonstrate new-direction capability before historical context.",
           "Projects are especially important when formal title history does not yet match your target role.",
         ],
         bullets: [
@@ -1185,14 +1185,14 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Reframing prior experience",
         paragraphs: [
-          "Do not hide past roles. Translate them. Show process improvements, stakeholder handling, delivery discipline, and measurable outcomes that transfer across domains.",
+          "Do not hide past roles. Translate them. Show process improvements, stakeholder handling, delivery discipline and measurable outcomes that transfer across domains.",
           "When relevant, add one line in each role indicating how the experience supports your new direction.",
         ],
       },
       {
         heading: "Use targeted versions",
         paragraphs: [
-          "Switchers often apply across adjacent role families. Maintain one core resume and create role-specific versions with adjusted summaries, skill ordering, and project emphasis.",
+          "Switchers often apply across adjacent role families. Maintain one core resume and create role-specific versions with adjusted summaries, skill ordering and project emphasis.",
           "This increases alignment without rewriting from scratch each time.",
         ],
         links: [
@@ -1213,7 +1213,7 @@ export const blogArticles: BlogArticle[] = [
     slug: "how-to-write-achievement-bullets-that-get-interviews",
     title: "How to Write Achievement Bullets",
     description:
-      "Write resume bullets that name the work, the scope, and the result. This does not guarantee an interview.",
+      "Write resume bullets that name the work, the scope and the result. This does not guarantee an interview.",
     excerpt:
       "Replace duty-based lines with high-impact achievement bullets recruiters can evaluate quickly.",
     publishedAt: "2026-05-09",
@@ -1225,7 +1225,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Why most bullets underperform",
         paragraphs: [
-          "Many resumes list responsibilities instead of outcomes. Recruiters need evidence of effect, scope, and ownership, not a plain description of tasks.",
+          "Many resumes list responsibilities instead of outcomes. Recruiters need evidence of effect, scope and ownership, not a plain description of tasks.",
           "A bullet that starts with action and ends with measurable impact is easier to trust and compare.",
         ],
       },
@@ -1239,7 +1239,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "What to quantify",
         paragraphs: [
-          "Quantify time saved, conversion improvements, cost reduction, error rate decline, ticket volume reduction, throughput gains, or delivery speed.",
+          "Quantify time saved, conversion improvements, cost reduction, error rate decline, ticket volume reduction, throughput gains or delivery speed.",
         ],
         bullets: [
           "Before/after performance",
@@ -1262,7 +1262,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Tailor bullet language to role",
         paragraphs: [
-          "For product roles, focus on user outcomes and adoption. For operations, focus on reliability and process improvements. For engineering, focus on quality, performance, and delivery impact.",
+          "For product roles, focus on user outcomes and adoption. For operations, focus on reliability and process improvements. For engineering, focus on quality, performance and delivery impact.",
           "Strong bullets mirror the language used in target job descriptions without copying them verbatim.",
         ],
         links: [
@@ -1283,7 +1283,7 @@ export const blogArticles: BlogArticle[] = [
     slug: "resume-mistakes-that-reduce-callback-rates",
     title: "Resume Mistakes to Check Before You Send",
     description:
-      "Check a resume for vague bullets, inconsistent dates, and headings that are hard to scan. This does not guarantee a reply.",
+      "Check a resume for vague bullets, inconsistent dates and headings that are hard to scan. This does not guarantee a reply.",
     excerpt:
       "A practical checklist to remove high-impact resume mistakes before applying.",
     publishedAt: "2026-05-08",
@@ -1294,14 +1294,14 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "The cost of avoidable errors",
         paragraphs: [
-          "Small resume mistakes can create large trust gaps during recruiter review. Inconsistent formatting, vague claims, and role mismatch often lead to quick rejection.",
-          "A review can catch missing dates, vague bullets, and headings that are hard to scan. It does not guarantee a reply.",
+          "Small resume mistakes can create large trust gaps during recruiter review. Inconsistent formatting, vague claims and role mismatch often lead to quick rejection.",
+          "A review can catch missing dates, vague bullets and headings that are hard to scan. It does not guarantee a reply.",
         ],
       },
       {
         heading: "High-impact mistakes to fix first",
         paragraphs: [
-          "Start with summary clarity, keyword relevance, and section hierarchy. Then fix bullet quality and proofreading.",
+          "Start with summary clarity, keyword relevance and section hierarchy. Then fix bullet quality and proofreading.",
           "Most candidates improve results by removing confusion rather than adding more content.",
         ],
         bullets: [
@@ -1315,7 +1315,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Application-ready checklist",
         paragraphs: [
-          "Before every submission, run a 5-minute quality check: role alignment, summary relevance, top 5 bullets, formatting consistency, and export readability.",
+          "Before every submission, run a 5-minute quality check: role alignment, summary relevance, top 5 bullets, formatting consistency and export readability.",
           "Use saved role variants so you can submit quickly without compromising quality.",
         ],
         links: [
@@ -1346,7 +1346,7 @@ export const blogArticles: BlogArticle[] = [
     slug: "how-online-esign-workflows-save-time-for-small-teams",
     title: "What Changes When a Small Team Signs PDFs Online",
     description:
-      "A signed-in user can upload a PDF, follow the agreement, and download the finished file. StudiosisLab has not measured a time saving.",
+      "A signed-in user can upload a PDF, follow the agreement and download the finished file. StudiosisLab has not measured a time saving.",
     excerpt:
       "Why structured e-sign document workflows outperform scattered email-based signing processes.",
     publishedAt: "2026-05-07",
@@ -1357,14 +1357,14 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "The bottleneck in manual signing",
         paragraphs: [
-          "Small teams often rely on fragmented email chains for agreements. This creates delays, unclear ownership, and version confusion.",
+          "Small teams often rely on fragmented email chains for agreements. This creates delays, unclear ownership and version confusion.",
           "An online e-sign flow keeps the PDF and its status in one workspace. StudiosisLab has not measured a time saving.",
         ],
       },
       {
         heading: "Where teams save time",
         paragraphs: [
-          "Time savings usually come from faster document routing, fewer status follow-ups, and a clearer handoff between preparation and signing.",
+          "Time savings usually come from faster document routing, fewer status follow-ups and a clearer handoff between preparation and signing.",
           "A single workspace also reduces duplicate file handling and helps teams avoid old-version mistakes.",
         ],
         bullets: [
@@ -1377,14 +1377,14 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: "Build a simple workflow standard",
         paragraphs: [
-          "Define a repeatable pattern: upload, prepare signature points, confirm recipients, track status, and archive completion outputs.",
-          "Even a lightweight standard improves consistency when contracts, onboarding docs, or approvals are frequent.",
+          "Define a repeatable pattern: upload, prepare signature points, confirm recipients, track status and archive completion outputs.",
+          "Even a lightweight standard improves consistency when contracts, onboarding docs or approvals are frequent.",
         ],
       },
       {
         heading: "Trust and handling considerations",
         paragraphs: [
-          "Teams should treat signing workflows as operationally sensitive and ensure secure access, document visibility control, and audit-friendly process habits.",
+          "Teams should treat signing workflows as operationally sensitive and ensure secure access, document visibility control and audit-friendly process habits.",
           "A clear security policy helps internal trust and external confidence when working with clients or partners.",
         ],
         links: [

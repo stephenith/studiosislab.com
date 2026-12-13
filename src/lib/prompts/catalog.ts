@@ -71,6 +71,7 @@ const SCOPED_PRIVACY_PATHS = new Set([
   "learning/explain-a-concept",
   "learning/study-plan",
   "learning/practice-questions",
+  "learning/compare-and-verify",
 ]);
 
 function entry(prompt: Omit<PromptEntry, "privacy" | "verification">): PromptEntry {
@@ -586,7 +587,7 @@ Context:
 
 Constraints:
 - Separate description from judgment.
-- Do not invent studies, statistics, or quotations.
+- Do not invent studies, statistics or quotations.
 - When a difference depends on a fact I should look up, put it in the verify list instead of asserting it.
 - Do not tell me which idea is the winner.
 
@@ -595,7 +596,7 @@ Tone: Even and careful.
 Output:
 - A short description of each idea.
 - The main differences.
-- A verify list of claims I should check in a source I trust.`,
+- A verified list of claims I should check in a source I trust.`,
   }),
 ];
 

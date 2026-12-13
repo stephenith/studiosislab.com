@@ -33,7 +33,7 @@ const FOOTER_GROUPS = [
 ] as const;
 
 export default function SiteFooter({
-  tagline = "StudiosisLab — Free tools for resumes, signatures, invoices, prompts, and games.",
+  tagline = "StudiosisLab — Create & Manage Docs online for FREE.",
 }: {
   tagline?: string;
 } = {}) {

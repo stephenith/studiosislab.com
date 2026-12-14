@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
@@ -53,6 +53,7 @@ export default function GenerateResumeClient() {
   const [opening, setOpening] = useState(false);
   const [mapped, setMapped] = useState<{ snapshot: unknown; warnings: OverflowWarning[]; unplaced: UnplacedFact[] } | null>(null);
   const stopDictation = useRef<(() => void) | null>(null);
+  const mobileContinueRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,6 +103,17 @@ export default function GenerateResumeClient() {
   }, [mapped, session, templateId]);
   const design = templateId ? generationDesign(templateId) : null;
   const selection = session?.selection;
+
+  useEffect(() => {
+    if (!templateId || window.matchMedia("(min-width: 640px)").matches) return;
+    mobileContinueRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [templateId]);
+
+  const continueWithDesign = () => {
+    if (!session || !templateId) return;
+    trackEvent("resume_generate_start", { template_id: templateId, surface: "resume_generate" });
+    void persist({ ...session, step: "details", selection: selection || defaultSelection(profile, templateId), updatedAt: Date.now() });
+  };
 
   const updateProfile = (nextProfile: ResumeProfile, step: GenerateStep = session?.step || "details") => {
     if (!session) return;
@@ -208,28 +220,37 @@ export default function GenerateResumeClient() {
                 const item = generationDesign(id);
                 const selected = templateId === id;
                 return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => void persist({ ...session, templateId: id, selection: defaultSelection(profile, id), updatedAt: Date.now() })}
-                    className={`rounded-2xl border p-3 text-left ${selected ? "border-violet-600 ring-2 ring-violet-600/20" : "border-zinc-200"}`}
-                  >
-                    <img src={`/templates/${id}.png`} alt="" className="aspect-[210/297] w-full rounded-lg bg-zinc-100 object-cover" />
-                    <span className="mt-3 block text-sm font-semibold">{item.title}</span>
-                    <span className="mt-1 block text-xs leading-snug text-zinc-500">{item.capacityLabel}</span>
-                  </button>
+                  <Fragment key={id}>
+                    <button
+                      type="button"
+                      onClick={() => void persist({ ...session, templateId: id, selection: defaultSelection(profile, id), updatedAt: Date.now() })}
+                      className={`rounded-2xl border p-3 text-left ${selected ? "border-violet-600 ring-2 ring-violet-600/20" : "border-zinc-200"}`}
+                    >
+                      <img src={`/templates/${id}.png`} alt="" className="aspect-[210/297] w-full rounded-lg bg-zinc-100 object-cover" />
+                      <span className="mt-3 block text-sm font-semibold">{item.title}</span>
+                      <span className="mt-1 block text-xs leading-snug text-zinc-500">{item.capacityLabel}</span>
+                    </button>
+                    {selected ? (
+                      <div className="sm:hidden">
+                        <button
+                          ref={mobileContinueRef}
+                          type="button"
+                          className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
+                          onClick={continueWithDesign}
+                        >
+                          Continue
+                        </button>
+                      </div>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </div>
             <button
               type="button"
               disabled={!templateId}
-              className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-              onClick={() => {
-                if (!templateId) return;
-                trackEvent("resume_generate_start", { template_id: templateId, surface: "resume_generate" });
-                void persist({ ...session, step: "details", selection: selection || defaultSelection(profile, templateId), updatedAt: Date.now() });
-              }}
+              className="hidden rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 sm:inline-block"
+              onClick={continueWithDesign}
             >
               Continue
             </button>

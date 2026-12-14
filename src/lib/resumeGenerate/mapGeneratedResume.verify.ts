@@ -97,7 +97,10 @@ function profile(): ResumeProfile {
 
 const sampleNames = ["Jordan Whitaker", "Elara Jensen", "Jadyn Prescott", "Nexara", "VeroLux"];
 
-for (const id of ["t101", "t103", "t105"] as const) {
+const ADDED_DESIGN_IDS = ["t106", "t107", "t108", "t109", "t110", "t111"] as const;
+const PLACEMENT_DESIGN_IDS = ["t101", "t103", "t105", ...ADDED_DESIGN_IDS] as const;
+
+for (const id of PLACEMENT_DESIGN_IDS) {
   const source = readTemplate(id);
   const before = JSON.stringify(source);
   for (const slotId of slotIds(id)) {
@@ -215,7 +218,7 @@ several.education = [
   { id: "edu-bachelor", line: "Bachelor of Arts, State University, 2016" },
   { id: "edu-master", line: "Master of Science, State University, 2018" },
 ];
-for (const id of ["t101", "t103", "t105"] as const) {
+for (const id of PLACEMENT_DESIGN_IDS) {
   const mapped = mapGeneratedResume(readTemplate(id), id, several, defaultSelection(several, id));
   const text = snapshotText(mapped.snapshot);
   for (const line of several.education) assert.match(text, new RegExp(line.line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
@@ -373,9 +376,63 @@ headerFieldsOnly.fullName = "Alex Rivera";
 headerFieldsOnly.headline = "Product Manager";
 headerFieldsOnly.contact = "alex.rivera@example.com";
 headerFieldsOnly.importedText = reversedExtract;
-assert.equal(profileSupportsDesign(headerFieldsOnly, "t101"), false);
-assert.equal(profileSupportsDesign(headerFieldsOnly, "t103"), false);
-assert.equal(profileSupportsDesign(headerFieldsOnly, "t105"), false);
+for (const id of PLACEMENT_DESIGN_IDS) {
+  assert.equal(profileSupportsDesign(headerFieldsOnly, id), false);
+}
+
+const addedHeadingOrder: Record<(typeof ADDED_DESIGN_IDS)[number], string[]> = {
+  t106: ["SUMMARY", "EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CERTIFICATIONS", "LANGUAGES"],
+  t107: ["SUMMARY", "EXPERIENCE", "EDUCATION", "SKILLS", "PROJECTS", "CERTIFICATIONS", "LANGUAGES"],
+  t108: ["SUMMARY", "SKILLS", "EXPERIENCE", "PROJECTS", "EDUCATION", "CERTIFICATIONS", "LANGUAGES"],
+  t109: ["SUMMARY", "EXPERIENCE", "EDUCATION", "CERTIFICATIONS", "SKILLS", "LANGUAGES", "PROJECTS"],
+  t110: ["SUMMARY", "EDUCATION", "PROJECTS", "SKILLS", "EXPERIENCE", "CERTIFICATIONS", "LANGUAGES"],
+  t111: ["SKILLS", "SUMMARY", "PROJECTS", "EXPERIENCE", "EDUCATION", "CERTIFICATIONS", "LANGUAGES"],
+};
+
+function headingSequence(snapshot: unknown): string[] {
+  const pages = generatedFabricPages(snapshot);
+  const items: Array<{ page: number; top: number; text: string }> = [];
+  pages.forEach((page, pageIndex) => {
+    const objects = (page as { objects?: Array<{ text?: string; top?: number; visible?: boolean }> }).objects || [];
+    for (const obj of objects) {
+      const match = /^(SUMMARY|EXPERIENCE|EDUCATION|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES)\b/i.exec(String(obj.text || "").trim());
+      if (obj.visible === false || !match) continue;
+      items.push({ page: pageIndex, top: Number(obj.top) || 0, text: match[1].toUpperCase() });
+    }
+  });
+  items.sort((a, b) => a.page - b.page || a.top - b.top);
+  return items.map((item) => item.text);
+}
+
+for (const id of ADDED_DESIGN_IDS) {
+  const facts = profile();
+  facts.projects.push(
+    { id: "proj-2", title: "Second project", description: "Also placed" },
+    { id: "proj-extra", title: "Extra project", description: "Stays off this design" }
+  );
+  facts.certifications.push({ id: "cert-extra", line: "Extra certificate" }, { id: "cert-third", line: "Third certificate" });
+  const mapped = mapGeneratedResume(readTemplate(id), id, facts, defaultSelection(facts, id));
+  assert.deepEqual(headingSequence(mapped.snapshot), addedHeadingOrder[id], `${id} section order`);
+  assert.equal(mapped.unplaced.some((fact) => fact.kind === "project" && fact.label === "Extra project"), true, `${id} hides the project limit`);
+  assert.equal(mapped.unplaced.filter((fact) => fact.kind === "certification").length, 1, `${id} hides the certification limit`);
+  const text = snapshotText(mapped.snapshot);
+  assert.match(text, /Analysis/);
+  assert.match(text, /English/);
+  assert.match(text, /Notes/);
+  assert.match(text, /No invented certificate/);
+  assert.doesNotMatch(text, /Extra project/);
+}
+
+for (const file of [
+  "src/data/templateCatalog.generated.ts",
+  "src/data/templates.generated.ts",
+  "src/data/templateSnapshots.generated.ts",
+  "src/data/templateSeoContent.ts",
+  "src/data/systemTemplates/registry.generated.ts",
+]) {
+  const text = fs.readFileSync(path.join(root, file), "utf8");
+  for (const id of ADDED_DESIGN_IDS) assert.equal(text.includes(`"${id}"`), false, `${id} appeared in ${file}`);
+}
 
 const typed = emptyResumeProfile();
 typed.summary = "Already written";
@@ -716,7 +773,7 @@ crowded.jobs = Array.from({ length: 8 }, (_, index) => ({
   dates: `201${index} – 202${index}`,
   bullets: Array.from({ length: 6 }, (_, bullet) => `Bullet ${index + 1}.${bullet + 1} describes the work in full.`),
 }));
-for (const id of ["t101", "t103", "t105"] as const) {
+for (const id of PLACEMENT_DESIGN_IDS) {
   const mapped = mapGeneratedResume(readTemplate(id), id, crowded, defaultSelection(crowded, id));
   const pages = generatedFabricPages(mapped.snapshot);
   assert.ok(pages.length > 1, `${id} keeps eight jobs on one page`);

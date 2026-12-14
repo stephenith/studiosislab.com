@@ -256,7 +256,7 @@ export default function GenerateResumeClient() {
               <div className="rounded-2xl border-2 border-emerald-700 bg-emerald-50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-emerald-950">Import a PDF</h3>
-                  <label className="cursor-pointer rounded-full bg-orange-700 px-3 py-1.5 text-xs font-semibold text-white focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-orange-800 hover:bg-orange-800">
+                  <label className="cursor-pointer rounded-full bg-orange-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-orange-400 active:bg-orange-500 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-zinc-950 has-[:disabled]:opacity-80">
                     {pdfReading ? "Reading…" : "Choose PDF"}
                     <input
                       type="file"

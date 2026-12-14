@@ -114,7 +114,12 @@ export async function extractPdfTextInBrowser(
     promise: Promise<{
       numPages: number;
       getPage: (n: number) => Promise<{
-        getTextContent: () => Promise<{ items: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }> }>;
+        streamTextContent: () => {
+          getReader: () => {
+            read: () => Promise<{ done: boolean; value?: { items?: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }> } }>;
+            releaseLock: () => void;
+          };
+        };
       }>;
     }>;
   } | undefined;
@@ -138,7 +143,12 @@ export async function extractPdfTextInBrowser(
         promise: Promise<{
           numPages: number;
           getPage: (n: number) => Promise<{
-            getTextContent: () => Promise<{ items: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }> }>;
+            streamTextContent: () => {
+              getReader: () => {
+                read: () => Promise<{ done: boolean; value?: { items?: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }> } }>;
+                releaseLock: () => void;
+              };
+            };
           }>;
         }>;
       };
@@ -159,7 +169,22 @@ export async function extractPdfTextInBrowser(
       const pageCount = Math.min(pdf.numPages, 8);
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
         const page = await pdf.getPage(pageNumber);
-        const content = await page.getTextContent();
+        const reader = page.streamTextContent().getReader();
+        const items: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }> = [];
+        try {
+          for (;;) {
+            const next = await reader.read();
+            if (next.done) break;
+            const chunk = next.value?.items;
+            if (chunk?.length) items.push(...chunk);
+          }
+        } finally {
+          try {
+            reader.releaseLock();
+          } catch {
+            // Releasing the reader must not replace the extraction error.
+          }
+        }
         const lines: string[] = [];
         let current: string[] = [];
         let currentY: number | null = null;
@@ -168,7 +193,7 @@ export async function extractPdfTextInBrowser(
           if (line) lines.push(line);
           current = [];
         };
-        for (const item of content.items) {
+        for (const item of items) {
           const itemText = String(item.str || "");
           if (!itemText) continue;
           const y = Number(item.transform?.[5]);

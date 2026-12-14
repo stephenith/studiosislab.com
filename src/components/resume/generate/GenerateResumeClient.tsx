@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
@@ -220,7 +220,7 @@ export default function GenerateResumeClient() {
                 const item = generationDesign(id);
                 const selected = templateId === id;
                 return (
-                  <Fragment key={id}>
+                  <div key={id} className="flex flex-col">
                     <button
                       type="button"
                       onClick={() => void persist({ ...session, templateId: id, selection: defaultSelection(profile, id), updatedAt: Date.now() })}
@@ -231,29 +231,19 @@ export default function GenerateResumeClient() {
                       <span className="mt-1 block text-xs leading-snug text-zinc-500">{item.capacityLabel}</span>
                     </button>
                     {selected ? (
-                      <div className="sm:hidden">
-                        <button
-                          ref={mobileContinueRef}
-                          type="button"
-                          className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-                          onClick={continueWithDesign}
-                        >
-                          Continue
-                        </button>
-                      </div>
+                      <button
+                        ref={mobileContinueRef}
+                        type="button"
+                        className="mt-3 self-start rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+                        onClick={continueWithDesign}
+                      >
+                        Continue
+                      </button>
                     ) : null}
-                  </Fragment>
+                  </div>
                 );
               })}
             </div>
-            <button
-              type="button"
-              disabled={!templateId}
-              className="hidden rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 sm:inline-block"
-              onClick={continueWithDesign}
-            >
-              Continue
-            </button>
           </section>
         ) : null}
 
@@ -263,10 +253,10 @@ export default function GenerateResumeClient() {
               <h2 className="text-lg font-semibold">Add your details</h2>
               {design ? <p className="text-xs text-zinc-500">{design.title}. {design.capacityLabel}.</p> : null}
             </div>
-              <div className="rounded-2xl border border-zinc-200 p-4">
+              <div className="rounded-2xl border-2 border-emerald-700 bg-emerald-50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold">Import a PDF</h3>
-                  <label className="cursor-pointer rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium">
+                  <h3 className="text-sm font-semibold text-emerald-950">Import a PDF</h3>
+                  <label className="cursor-pointer rounded-full bg-orange-700 px-3 py-1.5 text-xs font-semibold text-white focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-orange-800 hover:bg-orange-800">
                     {pdfReading ? "Reading…" : "Choose PDF"}
                     <input
                       type="file"
@@ -311,9 +301,9 @@ export default function GenerateResumeClient() {
                     />
                   </label>
                 </div>
-                <p className="mt-2 text-xs text-zinc-500">PDF text is read in this browser and is not uploaded. Unmatched lines stay under Needs placement. Scanned pages are not imported.</p>
-                {pdfNote ? <p className="mt-2 text-sm text-zinc-700">{pdfNote}</p> : null}
-                {pdfDebug && pdfDebugNote ? <p className="mt-1 font-mono text-xs text-zinc-500">{pdfDebugNote}</p> : null}
+                <p className="mt-2 text-xs text-emerald-950">PDF text is read in this browser and is not uploaded. Unmatched lines stay under Needs placement. Scanned pages are not imported.</p>
+                {pdfNote ? <p className="mt-2 text-sm text-emerald-950">{pdfNote}</p> : null}
+                {pdfDebug && pdfDebugNote ? <p className="mt-1 font-mono text-xs text-emerald-950">{pdfDebugNote}</p> : null}
               </div>
             {dictationNote ? <p className="text-sm text-zinc-700">{dictationNote}</p> : null}
             {!dictationReady ? <p className="text-xs text-zinc-500">Dictation is unavailable here. Typing works on its own.</p> : null}

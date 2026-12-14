@@ -33,13 +33,13 @@ export default function ResumeStartPage() {
         <div className="mt-8 flex flex-col gap-4">
           <Link
             href="/resume"
-            className={`${choiceClass} border-green-600 bg-green-300 text-green-950 hover:border-green-700 hover:bg-green-200 active:bg-green-400`}
+            className={`${choiceClass} border-[#228B22] bg-[#32CD32] text-zinc-950 hover:border-[#1E7A1E] hover:bg-[#2BB82B] active:bg-[#249624]`}
           >
             Select from template gallery
           </Link>
           <Link
             href="/resume/generate"
-            className={`${choiceClass} border-orange-400 bg-orange-200 text-zinc-950 hover:border-orange-500 hover:bg-orange-100 active:bg-orange-300`}
+            className={`${choiceClass} border-[#E65500] bg-[#FF5E00] text-zinc-950 hover:border-[#CC4B00] hover:bg-[#FF751A] active:bg-[#E65500]`}
           >
             Generate a new resume
           </Link>

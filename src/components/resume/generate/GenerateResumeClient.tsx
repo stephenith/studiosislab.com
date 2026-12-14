@@ -253,10 +253,10 @@ export default function GenerateResumeClient() {
               <h2 className="text-lg font-semibold">Add your details</h2>
               {design ? <p className="text-xs text-zinc-500">{design.title}. {design.capacityLabel}.</p> : null}
             </div>
-              <div className="rounded-2xl border-2 border-emerald-700 bg-emerald-50 p-4">
+              <div className="rounded-2xl border-2 border-[#32CD32] bg-[#32CD32] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-emerald-950">Import a PDF</h3>
-                  <label className="cursor-pointer rounded-full bg-orange-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-orange-400 active:bg-orange-500 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-zinc-950 has-[:disabled]:opacity-80">
+                  <h3 className="text-sm font-semibold text-zinc-950">Import a PDF</h3>
+                  <label className="cursor-pointer rounded-full bg-[#FF5E00] px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-[#FF751A] active:bg-[#E65500] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-zinc-950 has-[:disabled]:opacity-80">
                     {pdfReading ? "Reading…" : "Choose PDF"}
                     <input
                       type="file"
@@ -301,9 +301,9 @@ export default function GenerateResumeClient() {
                     />
                   </label>
                 </div>
-                <p className="mt-2 text-xs text-emerald-950">PDF text is read in this browser and is not uploaded. Unmatched lines stay under Needs placement. Scanned pages are not imported.</p>
-                {pdfNote ? <p className="mt-2 text-sm text-emerald-950">{pdfNote}</p> : null}
-                {pdfDebug && pdfDebugNote ? <p className="mt-1 font-mono text-xs text-emerald-950">{pdfDebugNote}</p> : null}
+                <p className="mt-2 text-xs text-zinc-950">PDF text is read in this browser and is not uploaded. Unmatched lines stay under Needs placement. Scanned pages are not imported.</p>
+                {pdfNote ? <p className="mt-2 text-sm text-zinc-950">{pdfNote}</p> : null}
+                {pdfDebug && pdfDebugNote ? <p className="mt-1 font-mono text-xs text-zinc-950">{pdfDebugNote}</p> : null}
               </div>
             {dictationNote ? <p className="text-sm text-zinc-700">{dictationNote}</p> : null}
             {!dictationReady ? <p className="text-xs text-zinc-500">Dictation is unavailable here. Typing works on its own.</p> : null}

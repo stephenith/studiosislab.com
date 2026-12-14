@@ -1,3 +1,5 @@
+import { openPdfDocumentWorker, PDF_WORKER_SRC } from "./pdfWorkerSetup";
+
 export type PdfExtractOutcome = "text" | "empty" | "error";
 
 export type PdfExtractResult = {
@@ -85,7 +87,14 @@ export function pdfImportDebugCode(error: unknown): string {
 }
 
 /** Read a digital PDF in the browser. The file is not uploaded. */
-export async function extractPdfTextInBrowser(file: File, options?: { debug?: boolean }): Promise<PdfExtractResult & { debug?: PdfImportDebug }> {
+export async function extractPdfTextInBrowser(
+  file: File,
+  options?: {
+    debug?: boolean;
+    /** Test seam. Production calls the real worker connector. */
+    workerConnector?: Parameters<typeof openPdfDocumentWorker>[1];
+  },
+): Promise<PdfExtractResult & { debug?: PdfImportDebug }> {
   if (file.size > MAX_PDF_BYTES) {
     const tooLarge = { outcome: "error" as const, text: "", reason: "too-large" as const };
     return options?.debug === true ? { ...tooLarge, debug: { stage: "file-read" as const, code: "too-large" } } : tooLarge;
@@ -99,6 +108,7 @@ export async function extractPdfTextInBrowser(file: File, options?: { debug?: bo
   let timedOut = false;
   let result: PdfExtractResult | undefined;
   let worker: { destroy: () => void } | undefined;
+  let ownedPort: Worker | null = null;
   let task: {
     destroy: () => Promise<void>;
     promise: Promise<{
@@ -117,12 +127,12 @@ export async function extractPdfTextInBrowser(file: File, options?: { debug?: bo
     stage = "file-read";
     const data = new Uint8Array(await bytesPromise);
     stage = "pdfjs-load";
-    // pdfjs-dist's legacy build has no bundled types. The E-sign tools hub imports it the same way.
-    // @ts-expect-error legacy entry has no type declarations
-    const pdfjs = await import("pdfjs-dist/legacy/build/pdf");
+    // Same legacy entry the bundler resolves. The .mjs suffix lets Node load it in tests.
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const pdfjsLib = pdfjs as unknown as {
+      version: string;
       GlobalWorkerOptions: { workerSrc: string; workerPort: Worker | null };
-      PDFWorker: { create: (params?: { port?: Worker }) => { destroy: () => void } };
+      PDFWorker: { create: (params?: { port?: Worker }) => { destroy: () => void; promise: Promise<unknown> } };
       getDocument: (src: { data: Uint8Array; worker: { destroy: () => void } }) => {
         destroy: () => Promise<void>;
         promise: Promise<{
@@ -133,13 +143,13 @@ export async function extractPdfTextInBrowser(file: File, options?: { debug?: bo
         }>;
       };
     };
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
-    // Same worker getDocument creates internally. Holding it lets a timeout call
-    // destroy(), which terminates the thread. task.destroy() waits for a Terminate
-    // reply first, so a stuck worker would never reach terminate().
+    pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC;
+    // Keep our worker handle. task.destroy() waits for a Terminate reply before
+    // it can stop the thread, so a stuck worker would never reach terminate().
     stage = "worker-setup";
-    const port = pdfjsLib.GlobalWorkerOptions.workerPort;
-    worker = pdfjsLib.PDFWorker.create(port ? { port } : {});
+    const opened = await openPdfDocumentWorker(pdfjsLib, options?.workerConnector);
+    worker = opened.worker;
+    ownedPort = opened.ownedPort;
     task = pdfjsLib.getDocument({ data, worker });
     const reading = (async () => {
       stage = "document-load";
@@ -202,6 +212,11 @@ export async function extractPdfTextInBrowser(file: File, options?: { debug?: bo
       }
     }
     void task?.destroy().catch(() => undefined);
+    try {
+      ownedPort?.terminate();
+    } catch {
+      // Stopping the worker thread must not replace a finished read or the original failure.
+    }
   }
   if (primary) {
     return withDebug({ outcome: "error", text: "", reason: pdfExtractFailure(primary) });

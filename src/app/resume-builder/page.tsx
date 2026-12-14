@@ -77,7 +77,7 @@ export default function ResumeBuilderLandingPage() {
           </p>
           <div className="mt-6">
             <Link
-              href="/resume"
+              href="/resume/start"
               className="inline-flex items-center justify-center rounded-full bg-zinc-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
             >
               Start Building Resume
@@ -181,7 +181,7 @@ export default function ResumeBuilderLandingPage() {
           </p>
           <div className="mt-5">
             <Link
-              href="/resume"
+              href="/resume/start"
               className="inline-flex items-center justify-center rounded-full bg-zinc-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
             >
               Start Building Resume

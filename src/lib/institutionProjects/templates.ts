@@ -137,8 +137,15 @@ export const INSTITUTION_TEMPLATES: InstitutionTemplate[] = [
     version: 1,
     title: "Blank Project",
     category: "Blank",
-    description: "An empty cover and one paragraph.",
-    create: () => report("Untitled project", [paragraph("")]),
+    description: "One empty page.",
+    create: () => ({
+      title: "Untitled project",
+      pageSize: "A4",
+      marginsMm: { ...DEFAULT_MARGINS_MM },
+      cover: emptyCover(),
+      coverHidden: true,
+      blocks: [paragraph("")],
+    }),
   },
 ];
 

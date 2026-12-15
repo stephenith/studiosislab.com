@@ -1,5 +1,6 @@
 "use client";
 
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Underline } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -87,7 +88,11 @@ export default function ProjectEditor({
   const [revision, setRevision] = useState<number | null>(initialProjectId ? null : null);
   const [role, setRole] = useState<ProjectRole | null>(initialProjectId ? null : "owner");
   const [members, setMembers] = useState<Record<string, { role: ProjectRole; name: string }>>({});
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const initialTextId =
+    !initialProjectId && templateId === "blank"
+      ? initialReport?.blocks.find((block) => block.kind === "paragraph" || block.kind === "heading" || block.kind === "list")?.id || null
+      : null;
+  const [activeId, setActiveId] = useState<string | null>(initialTextId);
   const [coverKey, setCoverKey] = useState<string | null>(null);
   const caretRef = useRef<{ start: number; end: number; fragment: string } | null>(null);
   const [anchorId, setAnchorId] = useState<string | null>(initialReport?.blocks.find((block) => block.kind !== "pageBreak")?.id || null);
@@ -99,7 +104,7 @@ export default function ProjectEditor({
   const [loadError, setLoadError] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [drawer, setDrawer] = useState<"pages" | "properties" | null>(null);
-  const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">("page");
+  const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">(initialTextId ? "text" : "page");
   const [clipboard, setClipboard] = useState<ReportBlock | null>(null);
   const [pageUndo, setPageUndo] = useState<{ report: InstitutionReport; page: number } | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -143,6 +148,14 @@ export default function ProjectEditor({
       cancelled = true;
     };
   }, [initialProjectId, user]);
+
+  useEffect(() => {
+    if (!initialTextId || window.matchMedia("(max-width: 1023px)").matches) return;
+    const timer = window.setTimeout(() => {
+      scrollerRef.current?.querySelector<HTMLTextAreaElement>(`[data-fragment="${CSS.escape(`block:${initialTextId}:0`)}"]`)?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [initialTextId]);
 
   const layout = useMemo(() => (report ? layoutReport(report) : null), [report]);
   const active = report?.blocks.find((block) => block.id === activeId) || null;
@@ -719,9 +732,23 @@ export default function ProjectEditor({
     }
     if (active && active.kind !== "coverPage" && active.kind !== "pageBreak") {
       const id = active.id;
-      mark((current) => ({ ...current, blocks: current.blocks.filter((block) => block.id !== id) }));
-      setActiveId(null);
-      setPanel("page");
+      const replacement = paragraphBlock("");
+      mark((current) => {
+        const blocks = current.blocks.filter((block) => block.id !== id);
+        const hasText = blocks.some((block) => block.kind === "paragraph" || block.kind === "heading" || block.kind === "list");
+        if (hasText || blocks.some((block) => block.id === replacement.id)) return { ...current, blocks };
+        return { ...current, blocks: [...blocks, replacement] };
+      });
+      setCoverKey(null);
+      const hasOtherText = (report?.blocks || []).some((block) => block.id !== id && (block.kind === "paragraph" || block.kind === "heading" || block.kind === "list"));
+      if (hasOtherText) {
+        setActiveId(null);
+        setPanel("page");
+      } else {
+        setActiveId(replacement.id);
+        setAnchorId(replacement.id);
+        setPanel("text");
+      }
       return;
     }
     const parsed = parseCoverKey(coverKey);
@@ -925,13 +952,18 @@ export default function ProjectEditor({
             <input aria-label="Hex color" key={color} defaultValue={color} disabled={!canEdit} onBlur={(event) => { const next = event.target.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(next)) applyPaint({ color: next }); else event.target.value = color; }} className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
           </div>
         </div>
-        <button type="button" className={pressed(Boolean(body?.underline || line?.underline))} aria-pressed={Boolean(body?.underline || line?.underline)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ underline: !(body?.underline || line?.underline) }, true)}>
-          Underline
-        </button>
         <div className="flex flex-wrap gap-2">
-          {(["left", "center", "right", "justify"] as TextAlign[]).map((item) => (
-            <button key={item} type="button" className={pressed(align === item)} aria-pressed={align === item} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ align: item }, true)}>
-              {item}
+          <button type="button" className={`${pressed(Boolean(body?.underline || line?.underline))} h-8 w-8 px-0`} aria-label="Underline" title="Underline" aria-pressed={Boolean(body?.underline || line?.underline)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ underline: !(body?.underline || line?.underline) }, true)}>
+            <Underline size={16} aria-hidden="true" />
+          </button>
+          {([
+            ["left", AlignLeft],
+            ["center", AlignCenter],
+            ["right", AlignRight],
+            ["justify", AlignJustify],
+          ] as const).map(([item, Icon]) => (
+            <button key={item} type="button" className={`${pressed(align === item)} h-8 w-8 px-0`} aria-label={`Align ${item}`} title={`Align ${item}`} aria-pressed={align === item} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ align: item }, true)}>
+              <Icon size={16} aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -1161,8 +1193,8 @@ export default function ProjectEditor({
               <button type="button" title="Italic" className={toolbarItalic ? iconOn : icon} aria-pressed={Boolean(toolbarItalic)} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ italic: !toolbarItalic }, true)}>
                 <span className="italic">I</span>
               </button>
-              <button type="button" title="Underline" className={toolbarUnderline ? iconOn : icon} aria-pressed={toolbarUnderline} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ underline: !toolbarUnderline }, true)}>
-                <span className="underline">U</span>
+              <button type="button" title="Underline" aria-label="Underline" className={toolbarUnderline ? iconOn : icon} aria-pressed={toolbarUnderline} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ underline: !toolbarUnderline }, true)}>
+                <Underline size={16} aria-hidden="true" />
               </button>
               <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
               <select
@@ -1194,10 +1226,14 @@ export default function ProjectEditor({
                 ))}
               </select>
               <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
-              {(["left", "center", "right", "justify"] as TextAlign[]).map((align) => (
-                <button key={align} type="button" title={`Align ${align}`} className={toolbarAlign === align ? iconOn : icon} aria-pressed={toolbarAlign === align} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ align }, true)}>
-                  {align === "left" ? "L" : align === "center" ? "C" : align === "right" ? "R" : "J"}
-                  <span className="sr-only">{align}</span>
+              {([
+                ["left", AlignLeft],
+                ["center", AlignCenter],
+                ["right", AlignRight],
+                ["justify", AlignJustify],
+              ] as const).map(([align, Icon]) => (
+                <button key={align} type="button" title={`Align ${align}`} aria-label={`Align ${align}`} className={toolbarAlign === align ? iconOn : icon} aria-pressed={toolbarAlign === align} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ align }, true)}>
+                  <Icon size={16} aria-hidden="true" />
                 </button>
               ))}
               <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />

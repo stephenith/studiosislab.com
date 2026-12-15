@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { exportReportPdfBytes } from "./exportPdf";
 import { layoutReport, sourceTextOfBlock } from "./layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage } from "./pageActions";
+import { createReportFromTemplate } from "./templates";
 import { DEFAULT_MARGINS_MM, emptyCover, newBlockId, type InstitutionReport, type ReportBlock } from "./types";
 
 const TINY_PNG =
@@ -322,6 +323,36 @@ assert.ok(numbered.pages[1]!.lines.some((line) => line.text.startsWith("5. ")), 
 const wide = layoutReport({ ...report, marginsMm: { top: 32, right: 32, bottom: 32, left: 32 } });
 assert.ok(wide.pages.length > layout.pages.length, "larger margins should add pages");
 assertInside({ ...report, marginsMm: { top: 32, right: 32, bottom: 32, left: 32 } }, "wide");
+
+function verifyBlankAndTemplates() {
+  const blank = createReportFromTemplate("blank");
+  assert.equal(blank.title, "Untitled project");
+  assert.equal(blank.coverHidden, true);
+  assert.equal(blank.cover.projectTitle, "");
+  assert.equal(blank.blocks.length, 1);
+  assert.equal(blank.blocks[0]?.kind, "paragraph");
+  assert.equal(blank.blocks[0]?.text, "");
+  const blankLayout = layoutReport(blank);
+  assert.equal(blankLayout.pages.length, 1, "a new blank project is one page");
+  assert.equal(blankLayout.pages[0]?.kind, "body");
+  assert.equal(blankLayout.pages[0]?.rules.length, 0, "a blank page has no cover rules");
+  const blankPainted = blankLayout.pages.flatMap((page) => page.lines).map((line) => line.text).join("\n");
+  for (const label of ["Institution", "Project Report", "Student name", "Supervisor", "Student ID", "Course", "Department", "Academic year", "Untitled project"]) {
+    assert.equal(blankPainted.includes(label), false, `blank page must not paint ${label}`);
+  }
+  assert.ok(blankPainted.includes("Page 1"), "a blank page keeps the page number");
+  const blankPdf = Buffer.from(exportReportPdfBytes(blank)).toString("latin1");
+  assert.equal(blankPdf.includes("Project Report"), false, "a blank pdf must not contain the cover subtitle");
+  assert.equal(blankPdf.includes("Untitled project"), false, "the header title must not be written into a blank pdf");
+  for (const id of ["college-project", "academic-assignment", "laboratory-record", "research-report", "internship-report"]) {
+    const laid = layoutReport(createReportFromTemplate(id));
+    assert.equal(laid.pages[0]?.kind, "cover", `${id} keeps its cover`);
+    assert.ok(laid.pages[0]?.rules.length, `${id} keeps its cover rules`);
+    assert.ok(laid.pages[0]?.lines.some((line) => line.text.includes("Project Report")), `${id} keeps the cover subtitle`);
+  }
+}
+
+verifyBlankAndTemplates();
 
 function verifyFormatting() {
   const styled: InstitutionReport = {

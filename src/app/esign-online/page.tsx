@@ -198,10 +198,10 @@ export default function EsignOnlineLandingPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-zinc-700 sm:text-base">
             <li>
               <Link
-                href="/blog/how-online-e-sign-workflows-save-time-for-small-teams"
+                href="/blog/how-online-esign-workflows-save-time-for-small-teams"
                 className="font-medium text-zinc-900 underline"
               >
-                How Online E-Sign Workflows Save Time for Small Teams
+                What Changes When a Small Team Signs PDFs Online
               </Link>
             </li>
             <li>

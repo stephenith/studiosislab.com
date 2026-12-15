@@ -504,7 +504,7 @@ export default function ProjectEditor({
               data-page-thumb={page.index}
               aria-current={selected ? "page" : undefined}
               title={page.kind === "cover" ? "Cover" : `Page ${page.index + 1}`}
-              className={`block w-full rounded-xl p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${selected ? "bg-green-50" : "bg-transparent"}`}
+              className={`block w-full rounded-xl p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${selected ? "bg-blue-50" : "bg-transparent"}`}
               onClick={() => {
                 setSelectedPage(page.index);
                 setPanel(page.kind === "cover" ? "cover" : "page");
@@ -512,7 +512,7 @@ export default function ProjectEditor({
                 scrollToPage(page.index);
               }}
             >
-              <span className={`block aspect-[210/297] overflow-hidden rounded-md border bg-white p-1.5 shadow-sm ${selected ? "border-[#86efac]" : "border-zinc-200"}`}>
+              <span className={`block aspect-[210/297] overflow-hidden rounded-md border bg-white p-1.5 shadow-sm ${selected ? "border-[#3B82F6]" : "border-zinc-200"}`}>
                 <span className="block text-center text-[7px] font-semibold leading-tight text-zinc-800">
                   {page.kind === "cover" ? report?.cover.institution || "Cover" : preview[0]?.text || "Blank page"}
                 </span>

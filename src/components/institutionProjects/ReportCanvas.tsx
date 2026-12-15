@@ -133,7 +133,7 @@ function ScaledPage({
         data-page-index={page.index}
         aria-label={page.kind === "cover" ? "Cover page" : `Page ${page.index + 1}`}
         aria-current={selected ? "page" : undefined}
-        className={`relative mx-auto overflow-hidden bg-white shadow-md ${selected ? "ring-2 ring-[#86EFAC]" : "ring-1 ring-zinc-200"}`}
+        className={`relative mx-auto overflow-hidden bg-white shadow-md ${selected ? "ring-2 ring-[#3B82F6]" : "ring-1 ring-zinc-200"}`}
         style={{ width: width ? Math.min(width, pagePx) : "100%", height: pageHeight || undefined }}
       >
         <div

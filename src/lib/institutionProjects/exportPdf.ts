@@ -2,18 +2,41 @@ import { jsPDF } from "jspdf";
 import { coverWaves, layoutReport, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "./layout";
 import type { InstitutionReport } from "./types";
 
-function drawLine(pdf: jsPDF, line: LaidLine) {
-  pdf.setFont(line.fontFamily || "helvetica", line.fontStyle);
-  pdf.setFontSize(line.fontSizePt);
-  pdf.setTextColor(20);
-  const options = line.charSpaceMm ? { charSpace: line.charSpaceMm } : undefined;
-  pdf.text(line.text, line.x, line.y, options);
-  if (line.underline && line.text) {
-    const underlineY = line.y + 0.6;
-    pdf.setDrawColor(20);
-    pdf.setLineWidth(0.15);
-    pdf.line(line.x, underlineY, line.x + line.widthMm, underlineY);
+function rgbOf(color: string | undefined): [number, number, number] {
+  const match = /^#([0-9a-fA-F]{6})$/.exec(color || "");
+  if (!match) return [20, 20, 20];
+  return [parseInt(match[1].slice(0, 2), 16), parseInt(match[1].slice(2, 4), 16), parseInt(match[1].slice(4, 6), 16)];
+}
+
+function withOpacity(pdf: jsPDF, opacity: number | undefined, draw: () => void) {
+  const faded = opacity != null && opacity < 1;
+  if (faded) {
+    pdf.saveGraphicsState();
+    const state = new (pdf as jsPDF & { GState: new (options: { opacity: number }) => object }).GState({ opacity: Math.max(0, Math.min(1, opacity)) });
+    (pdf as jsPDF & { setGState: (state: object) => void }).setGState(state);
   }
+  draw();
+  if (faded) pdf.restoreGraphicsState();
+}
+
+function drawLine(pdf: jsPDF, line: LaidLine) {
+  const custom = Boolean(line.color);
+  const [red, green, blue] = rgbOf(line.color);
+  withOpacity(pdf, line.opacity, () => {
+    pdf.setFont(line.fontFamily || "helvetica", line.fontStyle);
+    pdf.setFontSize(line.fontSizePt);
+    if (custom) pdf.setTextColor(red, green, blue);
+    else pdf.setTextColor(20);
+    const options = line.charSpaceMm ? { charSpace: line.charSpaceMm } : undefined;
+    pdf.text(line.text, line.x, line.y, options);
+    if (line.underline && line.text) {
+      const underlineY = line.y + 0.6;
+      if (custom) pdf.setDrawColor(red, green, blue);
+      else pdf.setDrawColor(20);
+      pdf.setLineWidth(0.15);
+      pdf.line(line.x, underlineY, line.x + line.widthMm, underlineY);
+    }
+  });
 }
 
 function drawCoverArt(pdf: jsPDF, page: LaidPage) {
@@ -44,12 +67,14 @@ function imageFormat(src: string): "PNG" | "JPEG" | "WEBP" {
 
 function drawImage(pdf: jsPDF, image: LaidImage) {
   if (!image.src) return;
-  try {
-    pdf.addImage(image.src, imageFormat(image.src), image.x, image.y, image.widthMm, image.heightMm);
-  } catch {
-    pdf.setDrawColor(180);
-    pdf.rect(image.x, image.y, image.widthMm, image.heightMm);
-  }
+  withOpacity(pdf, image.opacity, () => {
+    try {
+      pdf.addImage(image.src, imageFormat(image.src), image.x, image.y, image.widthMm, image.heightMm);
+    } catch {
+      pdf.setDrawColor(180);
+      pdf.rect(image.x, image.y, image.widthMm, image.heightMm);
+    }
+  });
 }
 
 export function renderLayoutToPdf(layout: ReportLayout): jsPDF {

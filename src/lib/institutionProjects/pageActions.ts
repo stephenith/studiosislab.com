@@ -6,7 +6,14 @@ function breakBlock(): ReportBlock {
 }
 
 function cloneCover(fields: CoverFields): CoverFields {
-  return { ...fields };
+  return {
+    ...fields,
+    omittedFields: fields.omittedFields ? [...fields.omittedFields] : undefined,
+    fieldStyles: fields.fieldStyles
+      ? Object.fromEntries(Object.entries(fields.fieldStyles).map(([key, value]) => [key, { ...value }]))
+      : undefined,
+    extraRows: fields.extraRows ? fields.extraRows.map((row) => ({ ...row })) : undefined,
+  };
 }
 
 function cloneBlock(block: ReportBlock): ReportBlock {

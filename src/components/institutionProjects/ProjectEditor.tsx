@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebaseAuth";
 import { useAuth } from "@/lib/useAuth";
 import { projectApi } from "@/lib/institutionProjects/clientApi";
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
-import { layoutReport } from "@/lib/institutionProjects/layout";
+import { layoutReport, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage } from "@/lib/institutionProjects/pageActions";
 import { roleAllows } from "@/lib/institutionProjects/permissions";
 import {
@@ -23,7 +23,9 @@ import {
 import {
   newBlockId,
   paragraphBlock,
+  type CoverFieldKey,
   type CoverFields,
+  type TextPaint,
   type InstitutionReport,
   type PageMarginsMm,
   type ProjectRole,
@@ -86,6 +88,8 @@ export default function ProjectEditor({
   const [role, setRole] = useState<ProjectRole | null>(initialProjectId ? null : "owner");
   const [members, setMembers] = useState<Record<string, { role: ProjectRole; name: string }>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [coverKey, setCoverKey] = useState<string | null>(null);
+  const caretRef = useRef<{ start: number; end: number; fragment: string } | null>(null);
   const [anchorId, setAnchorId] = useState<string | null>(initialReport?.blocks.find((block) => block.kind !== "pageBreak")?.id || null);
   const [selectedPage, setSelectedPage] = useState(0);
   const [dirty, setDirty] = useState(false);
@@ -222,7 +226,14 @@ export default function ProjectEditor({
   function updateBlock(id: string, patch: Partial<ReportBlock>) {
     mark((current) => ({
       ...current,
-      blocks: current.blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)),
+      blocks: current.blocks.map((block) => {
+        if (block.id !== id) return block;
+        const next = { ...block, ...patch };
+        for (const key of Object.keys(patch) as (keyof ReportBlock)[]) {
+          if (patch[key] === undefined) delete next[key];
+        }
+        return next;
+      }),
     }));
   }
 
@@ -240,12 +251,12 @@ export default function ProjectEditor({
     }
   }
 
-  function onEnter(event: KeyboardEvent<HTMLTextAreaElement>, block: ReportBlock) {
+  function onEnter(event: KeyboardEvent<HTMLTextAreaElement>, block: ReportBlock, rangeStart = 0) {
     if (event.key !== "Enter" || !report) return;
     if (block.kind === "list") return;
     if (event.shiftKey) return;
     event.preventDefault();
-    const caret = event.currentTarget.selectionStart || 0;
+    const caret = rangeStart + (event.currentTarget.selectionStart || 0);
     const before = block.text.slice(0, caret);
     const after = block.text.slice(caret);
     const next = paragraphBlock(after);
@@ -346,34 +357,86 @@ export default function ProjectEditor({
 
   const status = saveState === "saving" ? "Saving" : saveState === "error" || conflict ? "Save failed" : !projectId || dirty || !user ? "Not saved yet" : "Saved";
 
-  const firstLine = layout?.pages
-    .flatMap((page) => page.lines.filter((line) => line.blockId === activeId).map((line) => ({ pageIndex: page.index, line })))
-    .at(0);
+  const blockLines = layout?.pages.flatMap((page) => page.lines.filter((line) => line.selectKey === `block:${activeId}`).map((line) => ({ pageIndex: page.index, line }))) || [];
+  const editorSpacing = active?.lineSpacing && active.lineSpacing > 0 ? active.lineSpacing : 1.35;
 
-  const editorNode =
-    panel === "text" && canEdit && active && firstLine && (active.kind === "paragraph" || active.kind === "heading" || active.kind === "list") && report ? (
+  function rememberCaret() {
+    const node = document.activeElement;
+    if (!(node instanceof HTMLTextAreaElement || node instanceof HTMLInputElement)) return;
+    if (!scrollerRef.current?.contains(node) || !node.dataset.fragment) return;
+    caretRef.current = { start: node.selectionStart ?? 0, end: node.selectionEnd ?? 0, fragment: node.dataset.fragment };
+  }
+
+  function restoreCaret() {
+    const saved = caretRef.current;
+    window.requestAnimationFrame(() => {
+      const root = scrollerRef.current;
+      if (!root || !saved) return;
+      const node = root.querySelector<HTMLTextAreaElement | HTMLInputElement>(`[data-fragment="${CSS.escape(saved.fragment)}"]`);
+      if (!node) return;
+      node.focus();
+      const end = node.value.length;
+      node.setSelectionRange(Math.min(saved.start, end), Math.min(saved.end, end));
+    });
+  }
+
+  function fragmentRange(block: ReportBlock, lines: LaidLine[]): { start: number; end: number } {
+    if (block.kind !== "list") {
+      return { start: Math.min(...lines.map((line) => line.from)), end: Math.max(...lines.map((line) => line.to)) };
+    }
+    const spans: { start: number; end: number }[] = [];
+    let cursor = 0;
+    for (const part of block.text.split("\n")) {
+      if (part.length > 0) spans.push({ start: cursor, end: cursor + part.length });
+      cursor += part.length + 1;
+    }
+    const absolute = lines.map((line) => {
+      const span = spans[line.itemIndex] || { start: 0, end: block.text.length };
+      return { start: span.start + line.from, end: Math.min(block.text.length, span.start + line.to) };
+    });
+    return { start: Math.min(...absolute.map((item) => item.start)), end: Math.max(...absolute.map((item) => item.end)) };
+  }
+
+  function renderEditor(pageIndex: number): ReactNode {
+    if (panel !== "text" || !canEdit || !active || !report) return null;
+    if (active.kind !== "paragraph" && active.kind !== "heading" && active.kind !== "list") return null;
+    const lines = blockLines.filter((item) => item.pageIndex === pageIndex).map((item) => item.line);
+    const sample = lines[0];
+    if (!sample) return null;
+    const range = fragmentRange(active, lines);
+    const fragment = `block:${active.id}:${pageIndex}`;
+    const spacing = sample.lineSpacing || editorSpacing;
+    return (
       <textarea
+        key={fragment}
         aria-label="Edit selected text"
-        value={active.text}
-        onChange={(event) => updateBlock(active.id, { text: event.target.value })}
-        onKeyDown={(event) => onEnter(event, active)}
+        data-fragment={fragment}
+        value={active.text.slice(range.start, range.end)}
+        onChange={(event) => updateBlock(active.id, { text: `${active.text.slice(0, range.start)}${event.target.value}${active.text.slice(range.end)}` })}
+        onKeyDown={(event) => onEnter(event, active, range.start)}
+        onKeyUp={rememberCaret}
+        onSelect={rememberCaret}
         onClick={(event) => event.stopPropagation()}
-        className="absolute resize-none overflow-hidden bg-transparent text-zinc-900 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600"
+        className="absolute z-10 resize-none overflow-hidden bg-transparent outline-none"
         style={{
           left: `${report.marginsMm.left}mm`,
-          top: `${firstLine.line.y - firstLine.line.fontSizePt * PT_TO_MM}mm`,
+          top: `${sample.y - sample.fontSizePt * PT_TO_MM}mm`,
           width: `${210 - report.marginsMm.left - report.marginsMm.right}mm`,
-          minHeight: "8mm",
-          fontSize: `${firstLine.line.fontSizePt}pt`,
-          fontFamily: active.fontFamily === "times" ? '"Times New Roman", Times, serif' : active.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif",
-          fontWeight: active.bold || active.kind === "heading" ? 700 : 400,
-          fontStyle: active.italic ? "italic" : "normal",
-          textDecoration: active.underline ? "underline" : "none",
-          textAlign: active.align || "left",
-          lineHeight: 1.35,
+          height: `${Math.max(8, lines.length * sample.fontSizePt * PT_TO_MM * spacing)}mm`,
+          fontSize: `${sample.fontSizePt}pt`,
+          fontFamily: sample.fontFamily === "times" ? '"Times New Roman", Times, serif' : sample.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif",
+          fontWeight: sample.fontStyle === "bold" || sample.fontStyle === "bolditalic" ? 700 : 400,
+          fontStyle: sample.fontStyle === "italic" || sample.fontStyle === "bolditalic" ? "italic" : "normal",
+          textDecoration: sample.underline ? "underline" : "none",
+          textAlign: sample.align || "left",
+          lineHeight: spacing,
+          letterSpacing: sample.align === "justify" ? undefined : sample.charSpaceMm ? `${sample.charSpaceMm}mm` : undefined,
+          color: sample.color || "#141414",
+          opacity: sample.opacity ?? 1,
         }}
       />
-    ) : null;
+    );
+  }
 
   function duplicateImage() {
     if (!active || active.kind !== "image" || !active.image) return;
@@ -433,6 +496,7 @@ export default function ProjectEditor({
     setSelectedPage(nextPage);
     setPanel("page");
     setActiveId(null);
+    setCoverKey(null);
     scrollToPage(nextPage);
   }
 
@@ -451,6 +515,7 @@ export default function ProjectEditor({
     setSelectedPage(nearby);
     setPanel("page");
     setActiveId(null);
+    setCoverKey(null);
     scrollToPage(nearby);
   }
 
@@ -464,8 +529,9 @@ export default function ProjectEditor({
     mark(() => next, { report, page: selectedPage });
     const nextPage = selectedPage + 1;
     setSelectedPage(nextPage);
-    setPanel(layout?.pages[selectedPage]?.kind === "cover" ? "cover" : "page");
+    setPanel("page");
     setActiveId(null);
+    setCoverKey(null);
     scrollToPage(nextPage);
   }
 
@@ -478,6 +544,7 @@ export default function ProjectEditor({
     setSelectedPage(page);
     setPanel("page");
     setActiveId(null);
+    setCoverKey(null);
     scrollToPage(page);
   }
 
@@ -486,6 +553,7 @@ export default function ProjectEditor({
     const id = active.id;
     mark((current) => ({ ...current, blocks: current.blocks.filter((block) => block.id !== id) }));
     setActiveId(null);
+    setCoverKey(null);
     setPanel("page");
   }
 
@@ -507,8 +575,9 @@ export default function ProjectEditor({
               className={`block w-full rounded-xl p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${selected ? "bg-blue-50" : "bg-transparent"}`}
               onClick={() => {
                 setSelectedPage(page.index);
-                setPanel(page.kind === "cover" ? "cover" : "page");
+                setPanel("page");
                 setActiveId(null);
+                setCoverKey(null);
                 scrollToPage(page.index);
               }}
             >
@@ -536,51 +605,199 @@ export default function ProjectEditor({
     return report.blocks[laid.openedByBlock]?.kind === "coverPage" ? laid.openedByBlock : null;
   }
 
-  function coverFields() {
-    if (!report) return null;
-    const copyIndex = selectedCoverIndex();
-    const fields = copyIndex == null ? report.cover : report.blocks[copyIndex]?.cover || report.cover;
-    const field = (key: keyof CoverFields, label: string) => (
-      <label key={key} className="block text-xs font-medium text-zinc-700">
-        {label}
-        <input
-          value={String(fields[key] || "")}
-          disabled={!canEdit}
-          onChange={(event) => {
-            const value = event.target.value;
-            if (copyIndex == null) {
-              mark((current) => ({ ...current, cover: { ...current.cover, [key]: value } }));
-              return;
-            }
-            mark((current) => {
-              const blocks = current.blocks.slice();
-              const block = blocks[copyIndex];
-              if (!block || block.kind !== "coverPage" || !block.cover) return current;
-              blocks[copyIndex] = { ...block, cover: { ...block.cover, [key]: value } };
-              return { ...current, blocks };
-            });
-          }}
-          className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm disabled:bg-zinc-50"
-        />
-      </label>
-    );
-    return (
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-zinc-900">Cover</h2>
-        {field("institution", "Institution name")}
-        {field("projectTitle", "Project title")}
-        {field("studentName", "Student name")}
-        {field("studentId", "Student ID or roll number")}
-        {field("course", "Course")}
-        {field("department", "Department")}
-        {field("supervisor", "Supervisor or guide")}
-        {field("academicYear", "Academic year")}
-        <label className={`${quiet} mt-2 w-full`}>
-          Institution logo
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "logo")} />
-        </label>
-      </div>
-    );
+  function parseCoverKey(key: string | null): { kind: "field" | "extra" | "logo"; owner: string; field?: CoverFieldKey; extraId?: string } | null {
+    if (!key) return null;
+    const [kind, ownerToken, rest] = key.split(":");
+    if ((kind !== "field" && kind !== "extra" && kind !== "logo") || !ownerToken) return null;
+    const owner = ownerToken === "cover" || ownerToken === "cover-logo" ? "report" : ownerToken;
+    const field = rest as CoverFieldKey;
+    const known = ["institution", "projectTitle", "studentName", "studentId", "course", "department", "supervisor", "academicYear"];
+    if (kind === "logo") return { kind, owner };
+    if (kind === "field" && known.includes(field)) return { kind, owner, field };
+    if (kind === "extra" && rest) return { kind, owner, extraId: rest };
+    return null;
+  }
+
+  function withCover(owner: string, recipe: (fields: CoverFields) => CoverFields) {
+    mark((current) => {
+      if (owner === "report") return { ...current, cover: recipe(current.cover) };
+      return {
+        ...current,
+        blocks: current.blocks.map((block) => (block.id === owner && block.cover ? { ...block, cover: recipe(block.cover) } : block)),
+      };
+    });
+  }
+
+  function normalizedPaint(patch: TextPaint): TextPaint {
+    const next = { ...patch };
+    if (next.opacity != null && next.opacity >= 1) next.opacity = undefined;
+    if (next.letterSpacingMm === 0) next.letterSpacingMm = undefined;
+    if (next.lineSpacing != null && Math.abs(next.lineSpacing - 1.35) < 0.001) next.lineSpacing = undefined;
+    if (next.color && next.color.toLowerCase() === "#141414") next.color = undefined;
+    return next;
+  }
+
+  function mergePaint<T extends TextPaint>(current: T, patch: TextPaint): T {
+    const next = { ...current, ...patch };
+    for (const key of Object.keys(patch) as (keyof TextPaint)[]) {
+      if (patch[key] === undefined) delete next[key];
+    }
+    return next;
+  }
+
+  function applyPaint(patch: TextPaint, restore = false) {
+    const paint = normalizedPaint(patch);
+    rememberCaret();
+    if (active && active.kind !== "image" && active.kind !== "coverPage" && active.kind !== "pageBreak") {
+      updateBlock(active.id, paint);
+    } else {
+      const parsed = parseCoverKey(coverKey);
+      if (!parsed || parsed.kind === "logo") return;
+      withCover(parsed.owner, (fields) => {
+        if (parsed.kind === "extra" && parsed.extraId) {
+          return { ...fields, extraRows: (fields.extraRows || []).map((row) => (row.id === parsed.extraId ? mergePaint(row, paint) : row)) };
+        }
+        if (!parsed.field) return fields;
+        return { ...fields, fieldStyles: { ...fields.fieldStyles, [parsed.field]: mergePaint(fields.fieldStyles?.[parsed.field] || {}, paint) } };
+      });
+    }
+    if (restore) restoreCaret();
+  }
+
+  function coverValueChange(key: string, value: string) {
+    const parsed = parseCoverKey(key);
+    if (!parsed || parsed.kind === "logo") return;
+    withCover(parsed.owner, (fields) => {
+      if (parsed.kind === "extra" && parsed.extraId) {
+        return { ...fields, extraRows: (fields.extraRows || []).map((row) => (row.id === parsed.extraId ? { ...row, text: value } : row)) };
+      }
+      if (!parsed.field) return fields;
+      return { ...fields, [parsed.field]: value };
+    });
+  }
+
+  function duplicateSelection() {
+    if (coverKey?.startsWith("logo:")) return;
+    if (active?.kind === "image") {
+      duplicateImage();
+      return;
+    }
+    if (active && (active.kind === "paragraph" || active.kind === "heading" || active.kind === "list")) {
+      const copy: ReportBlock = { ...active, id: newBlockId() };
+      insertAfter(copy);
+      setActiveId(copy.id);
+      setCoverKey(null);
+      setPanel("text");
+      return;
+    }
+    const parsed = parseCoverKey(coverKey);
+    if (!parsed || parsed.kind === "logo") return;
+    const id = newBlockId();
+    const ownerToken = parsed.owner === "report" ? "cover" : parsed.owner;
+    withCover(parsed.owner, (fields) => {
+      const rows = fields.extraRows ? [...fields.extraRows] : [];
+      if (parsed.kind === "extra" && parsed.extraId) {
+        const index = rows.findIndex((row) => row.id === parsed.extraId);
+        const source = rows[index];
+        if (!source) return fields;
+        rows.splice(index + 1, 0, { ...source, id });
+        return { ...fields, extraRows: rows };
+      }
+      if (!parsed.field) return fields;
+      return {
+        ...fields,
+        extraRows: [...rows, { id, after: parsed.field, text: String(fields[parsed.field] || ""), ...fields.fieldStyles?.[parsed.field] }],
+      };
+    });
+    setCoverKey(`extra:${ownerToken}:${id}`);
+  }
+
+  function deleteSelection() {
+    if (active?.kind === "image") {
+      deleteImage();
+      return;
+    }
+    if (active && active.kind !== "coverPage" && active.kind !== "pageBreak") {
+      const id = active.id;
+      mark((current) => ({ ...current, blocks: current.blocks.filter((block) => block.id !== id) }));
+      setActiveId(null);
+      setPanel("page");
+      return;
+    }
+    const parsed = parseCoverKey(coverKey);
+    if (!parsed) return;
+    if (parsed.kind === "logo") {
+      withCover(parsed.owner, (fields) => ({ ...fields, logoSrc: null, logoStoragePath: null }));
+    } else {
+      withCover(parsed.owner, (fields) => {
+        if (parsed.kind === "extra" && parsed.extraId) {
+          return { ...fields, extraRows: (fields.extraRows || []).filter((row) => row.id !== parsed.extraId) };
+        }
+        if (!parsed.field || fields.omittedFields?.includes(parsed.field)) return fields;
+        return { ...fields, omittedFields: [...(fields.omittedFields || []), parsed.field] };
+      });
+    }
+    setCoverKey(null);
+    setPanel("page");
+  }
+
+  function focusFragment(fragment: string) {
+    if (window.matchMedia("(max-width: 1023px)").matches) setDrawer("properties");
+    window.setTimeout(() => {
+      const node = scrollerRef.current?.querySelector<HTMLTextAreaElement | HTMLInputElement>(`[data-fragment="${CSS.escape(fragment)}"]`);
+      node?.focus();
+    }, 0);
+  }
+
+  function selectLine(line: LaidLine, pageIndex: number) {
+    setSelectedPage(pageIndex);
+    if (!canEdit || !line.selectKey || line.blockId === "page-number") {
+      setActiveId(null);
+      setCoverKey(null);
+      setPanel("page");
+      return;
+    }
+    if (line.selectKey.startsWith("block:")) {
+      const id = line.selectKey.slice("block:".length);
+      setAnchorId(id);
+      setActiveId(id);
+      setCoverKey(null);
+      setPanel("text");
+      focusFragment(`block:${id}:${pageIndex}`);
+      return;
+    }
+    setActiveId(null);
+    setCoverKey(line.selectKey);
+    setPanel("text");
+    focusFragment(line.selectKey);
+  }
+
+  function selectImage(image: LaidImage, pageIndex: number) {
+    setSelectedPage(pageIndex);
+    if (!canEdit) {
+      setActiveId(null);
+      setCoverKey(null);
+      setPanel("page");
+      return;
+    }
+    if (window.matchMedia("(max-width: 1023px)").matches) setDrawer("properties");
+    if (image.selectKey?.startsWith("logo:")) {
+      setActiveId(null);
+      setCoverKey(image.selectKey);
+      setPanel("image");
+      return;
+    }
+    setCoverKey(null);
+    setAnchorId(image.blockId);
+    setActiveId(image.blockId);
+    setPanel("image");
+  }
+
+  function selectPage(pageIndex: number) {
+    setSelectedPage(pageIndex);
+    setActiveId(null);
+    setCoverKey(null);
+    setPanel("page");
   }
 
   function pageSettings() {
@@ -628,6 +845,12 @@ export default function ProjectEditor({
             Add image
             <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "page")} />
           </label>
+          {layout?.pages[selectedPage]?.kind === "cover" ? (
+            <label className={`${quiet} w-full`}>
+              Institution logo
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "logo")} />
+            </label>
+          ) : null}
           {role === "owner" && projectId ? (
             <button type="button" className={`${quiet} w-full`} onClick={() => void removeProject()}>
               Delete project
@@ -639,117 +862,153 @@ export default function ProjectEditor({
   }
 
   function textSettings() {
-    if (!active) return null;
+    const line = layout?.pages.flatMap((page) => page.lines).find((item) => item.selectKey === (coverKey || (active ? `block:${active.id}` : "")));
+    const body = active && active.kind !== "image" && active.kind !== "coverPage" && active.kind !== "pageBreak" ? active : null;
+    if (!line && !body) return null;
+    const fontFamily = body?.fontFamily || line?.fontFamily || "helvetica";
+    const bold = body ? (body.bold != null ? body.bold : body.kind === "heading") : line?.fontStyle === "bold" || line?.fontStyle === "bolditalic";
+    const italic = body ? Boolean(body.italic) : line?.fontStyle === "italic" || line?.fontStyle === "bolditalic";
+    const styleName = bold && italic ? "bolditalic" : bold ? "bold" : italic ? "italic" : "regular";
+    const size = body?.fontSizePt || line?.fontSizePt || 11;
+    const align = body?.align || line?.align || "left";
+    const color = body?.color || line?.color || "#141414";
+    const tracking = align === "justify" ? 0 : body?.letterSpacingMm || (line?.align === "justify" ? 0 : line?.charSpaceMm) || 0;
+    const spacing = body?.lineSpacing || line?.lineSpacing || 1.35;
+    const opacity = body?.opacity ?? line?.opacity ?? 1;
+    const hold = (event: MouseEvent) => {
+      rememberCaret();
+      event.preventDefault();
+    };
     return (
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-zinc-900">Text</h2>
+        <p className="text-xs text-zinc-500">{body ? "Formatting applies to this whole text block." : "Formatting applies to this whole cover field."}</p>
         <label className="block text-xs font-medium text-zinc-700">
           Font
-          <select
-            aria-label="Font family"
-            disabled={!canEdit}
-            value={active.fontFamily || "helvetica"}
-            onChange={(event) => updateBlock(active.id, { fontFamily: event.target.value as ReportFont })}
-            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
-          >
+          <select aria-label="Font family" disabled={!canEdit} value={fontFamily} onMouseDown={rememberCaret} onChange={(event) => applyPaint({ fontFamily: event.target.value as ReportFont }, true)} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
             <option value="helvetica">Helvetica</option>
             <option value="times">Times</option>
             <option value="courier">Courier</option>
           </select>
         </label>
         <label className="block text-xs font-medium text-zinc-700">
-          Size
+          Font style
           <select
-            aria-label="Font size"
+            aria-label="Font style"
             disabled={!canEdit}
-            value={active.fontSizePt || (active.kind === "heading" ? 16 : 11)}
-            onChange={(event) => updateBlock(active.id, { fontSizePt: Number(event.target.value) })}
+            value={styleName}
+            onMouseDown={rememberCaret}
+            onChange={(event) => {
+              const next = event.target.value;
+              applyPaint({ bold: next === "bold" || next === "bolditalic", italic: next === "italic" || next === "bolditalic" }, true);
+            }}
             className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
           >
-            {[10, 11, 12, 14, 16, 18, 22].map((size) => (
-              <option key={size} value={size}>
-                {size} pt
-              </option>
-            ))}
+            <option value="regular">Regular</option>
+            <option value="bold">Bold</option>
+            <option value="italic">Italic</option>
+            <option value="bolditalic">Bold Italic</option>
           </select>
         </label>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={pressed(Boolean(active.bold))} aria-pressed={Boolean(active.bold)} disabled={!canEdit} onClick={() => updateBlock(active.id, { bold: !active.bold })}>
-            Bold
-          </button>
-          <button type="button" className={pressed(Boolean(active.italic))} aria-pressed={Boolean(active.italic)} disabled={!canEdit} onClick={() => updateBlock(active.id, { italic: !active.italic })}>
-            Italic
-          </button>
-          <button type="button" className={pressed(Boolean(active.underline))} aria-pressed={Boolean(active.underline)} disabled={!canEdit} onClick={() => updateBlock(active.id, { underline: !active.underline })}>
-            Underline
-          </button>
+        <div>
+          <p className="text-xs font-medium text-zinc-700">Size</p>
+          <div className="mt-1 flex items-center gap-1">
+            <button type="button" className={quiet} aria-label="Decrease font size" disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ fontSizePt: Math.max(8, size - 1) }, true)}>−</button>
+            <input aria-label="Font size" type="number" min={8} max={96} disabled={!canEdit} value={size} onChange={(event) => applyPaint({ fontSizePt: Math.max(8, Math.min(96, Number(event.target.value) || size)) })} className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
+            <button type="button" className={quiet} aria-label="Increase font size" disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ fontSizePt: Math.min(96, size + 1) }, true)}>+</button>
+          </div>
         </div>
+        <div>
+          <p className="text-xs font-medium text-zinc-700">Color</p>
+          <div className="mt-1 flex items-center gap-2">
+            <input aria-label="Text color" type="color" disabled={!canEdit} value={/^#[0-9a-fA-F]{6}$/.test(color) ? color : "#141414"} onChange={(event) => applyPaint({ color: event.target.value })} className="h-9 w-12 rounded border border-zinc-300 bg-white" />
+            <input aria-label="Hex color" key={color} defaultValue={color} disabled={!canEdit} onBlur={(event) => { const next = event.target.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(next)) applyPaint({ color: next }); else event.target.value = color; }} className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
+          </div>
+        </div>
+        <button type="button" className={pressed(Boolean(body?.underline || line?.underline))} aria-pressed={Boolean(body?.underline || line?.underline)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ underline: !(body?.underline || line?.underline) }, true)}>
+          Underline
+        </button>
         <div className="flex flex-wrap gap-2">
-          {(["left", "center", "right", "justify"] as TextAlign[]).map((align) => (
-            <button key={align} type="button" title={align} className={pressed(active.align === align)} aria-pressed={active.align === align} disabled={!canEdit} onClick={() => updateBlock(active.id, { align })}>
-              {align}
+          {(["left", "center", "right", "justify"] as TextAlign[]).map((item) => (
+            <button key={item} type="button" className={pressed(align === item)} aria-pressed={align === item} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ align: item }, true)}>
+              {item}
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={pressed(active.kind === "list" && active.listKind !== "number")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "list", listKind: "bullet" })}>
-            Bullets
-          </button>
-          <button type="button" className={pressed(active.kind === "list" && active.listKind === "number")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "list", listKind: "number" })}>
-            Numbered
-          </button>
-          <button type="button" className={pressed(active.kind === "heading")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "heading", level: 1 })}>
-            Heading
-          </button>
-          <button type="button" className={pressed(active.kind === "paragraph")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "paragraph" })}>
-            Paragraph
-          </button>
-        </div>
+        {body ? (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={pressed(body.kind === "list" && body.listKind !== "number")} disabled={!canEdit} onMouseDown={hold} onClick={() => { rememberCaret(); updateBlock(body.id, { kind: "list", listKind: "bullet" }); restoreCaret(); }}>Bullets</button>
+            <button type="button" className={pressed(body.kind === "list" && body.listKind === "number")} disabled={!canEdit} onMouseDown={hold} onClick={() => { rememberCaret(); updateBlock(body.id, { kind: "list", listKind: "number" }); restoreCaret(); }}>Numbered</button>
+          </div>
+        ) : null}
+        <label className="block text-xs font-medium text-zinc-700">
+          Letter spacing
+          <input aria-label="Letter spacing" type="number" step="0.05" min={-0.5} max={3} disabled={!canEdit || align === "justify"} value={tracking} onChange={(event) => applyPaint({ letterSpacingMm: Number(event.target.value) || 0 })} className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm disabled:bg-zinc-50" />
+          {align === "justify" ? <span className="mt-1 block font-normal text-zinc-500">Justify uses its own spacing.</span> : null}
+        </label>
+        <label className="block text-xs font-medium text-zinc-700">
+          Line spacing
+          <input aria-label="Line spacing" type="number" step="0.05" min={1} max={3} disabled={!canEdit} value={spacing} onChange={(event) => applyPaint({ lineSpacing: Math.max(1, Math.min(3, Number(event.target.value) || 1.35)) })} className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
+        </label>
+        <label className="block text-xs font-medium text-zinc-700">
+          Opacity
+          <input aria-label="Text opacity" type="range" min={0.15} max={1} step={0.05} disabled={!canEdit} value={opacity} onChange={(event) => applyPaint({ opacity: Number(event.target.value) })} className="mt-2 w-full" />
+        </label>
       </div>
     );
   }
 
   function imageSettings() {
-    if (!active?.image) return null;
+    const logo = coverKey?.startsWith("logo:");
+    if (!active?.image && !logo) return null;
     return (
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-zinc-900">Image</h2>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={quiet} disabled={!canEdit} onClick={duplicateImage}>
+          <button type="button" className={quiet} disabled={!canEdit || logo} title={logo ? "A cover has one logo" : "Duplicate"} onClick={duplicateSelection}>
             Duplicate
           </button>
-          <button type="button" className={quiet} disabled={!canEdit} onClick={() => setClipboard(structuredClone(active))}>
-            Copy
-          </button>
-          <button type="button" className={quiet} disabled={!canEdit || !clipboard || clipboard.kind !== "image"} onClick={() => clipboard && insertAfter({ ...clipboard, id: newBlockId(), image: clipboard.image ? { ...clipboard.image } : undefined })}>
-            Paste
-          </button>
-          <button type="button" className={quiet} disabled={!canEdit} onClick={deleteImage}>
-            Delete
-          </button>
+          {active?.image ? (
+            <>
+              <button type="button" className={quiet} disabled={!canEdit} onClick={() => setClipboard(structuredClone(active))}>Copy</button>
+              <button type="button" className={quiet} disabled={!canEdit || !clipboard || clipboard.kind !== "image"} onClick={() => clipboard && insertAfter({ ...clipboard, id: newBlockId(), image: clipboard.image ? { ...clipboard.image } : undefined })}>Paste</button>
+            </>
+          ) : null}
+          <button type="button" className={quiet} disabled={!canEdit} onClick={deleteSelection}>Delete</button>
         </div>
-        <label className="block text-xs font-medium text-zinc-700">
-          Width
-          <input
-            type="range"
-            min={20}
-            max={170}
-            disabled={!canEdit}
-            value={Math.round(active.image.widthMm)}
-            aria-label="Image width"
-            onChange={(event) => resizeImage(Number(event.target.value))}
-            className="mt-2 w-full"
-          />
-          <span className="mt-1 block text-zinc-500">{Math.round(active.image.widthMm)} × {Math.round(active.image.heightMm)} mm</span>
-        </label>
+        {logo ? (
+          <label className={`${quiet} w-full`}>
+            Replace logo
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "logo")} />
+          </label>
+        ) : active?.image ? (
+          <>
+            <label className="block text-xs font-medium text-zinc-700">
+              Width
+              <input type="range" min={20} max={170} disabled={!canEdit} value={Math.round(active.image.widthMm)} aria-label="Image width" onChange={(event) => resizeImage(Number(event.target.value))} className="mt-2 w-full" />
+              <span className="mt-1 block text-zinc-500">{Math.round(active.image.widthMm)} × {Math.round(active.image.heightMm)} mm</span>
+            </label>
+            <label className="block text-xs font-medium text-zinc-700">
+              Opacity
+              <input aria-label="Image opacity" type="range" min={0.15} max={1} step={0.05} disabled={!canEdit} value={active.image.opacity ?? 1} onChange={(event) => {
+                if (!active.image) return;
+                const opacity = Number(event.target.value);
+                const image = { ...active.image };
+                if (opacity >= 0.999) delete image.opacity;
+                else image.opacity = opacity;
+                updateBlock(active.id, { image });
+              }} className="mt-2 w-full" />
+            </label>
+          </>
+        ) : null}
       </div>
     );
   }
 
   function propertiesPanel() {
-    if (panel === "cover") return coverFields();
-    if (panel === "text" && active && active.kind !== "image") return textSettings();
-    if (panel === "image" && active?.kind === "image") return imageSettings();
+    const textOpen = panel === "text" && ((active && active.kind !== "image" && active.kind !== "coverPage") || coverKey?.startsWith("field:") || coverKey?.startsWith("extra:"));
+    if (textOpen) return textSettings();
+    if (panel === "image" && (active?.kind === "image" || coverKey?.startsWith("logo:"))) return imageSettings();
     return pageSettings();
   }
 
@@ -811,6 +1070,21 @@ export default function ProjectEditor({
   });
 
   const pressed = (on: boolean) => (on ? `${quiet} border-[#338D11]` : quiet);
+  const textLine = layout?.pages.flatMap((page) => page.lines).find((item) => item.selectKey === (coverKey || (active && active.kind !== "image" ? `block:${active.id}` : "")));
+  const bodyTarget = active && active.kind !== "image" && active.kind !== "coverPage" && active.kind !== "pageBreak" ? active : null;
+  const textTarget = Boolean(bodyTarget || coverKey?.startsWith("field:") || coverKey?.startsWith("extra:"));
+  const toolbarBold = bodyTarget ? (bodyTarget.bold != null ? bodyTarget.bold : bodyTarget.kind === "heading") : textLine?.fontStyle === "bold" || textLine?.fontStyle === "bolditalic";
+  const toolbarItalic = bodyTarget ? Boolean(bodyTarget.italic) : textLine?.fontStyle === "italic" || textLine?.fontStyle === "bolditalic";
+  const toolbarUnderline = Boolean(bodyTarget?.underline || textLine?.underline);
+  const toolbarFont = bodyTarget?.fontFamily || textLine?.fontFamily || "helvetica";
+  const toolbarSize = bodyTarget?.fontSizePt || textLine?.fontSizePt || (bodyTarget?.kind === "heading" ? 16 : 11);
+  const toolbarAlign = bodyTarget?.align || textLine?.align || "left";
+  const toolbarSizes = [10, 11, 12, 14, 16, 18, 22].includes(toolbarSize) ? [10, 11, 12, 14, 16, 18, 22] : [toolbarSize, 10, 11, 12, 14, 16, 18, 22];
+  const activeKey = !canEdit ? null : coverKey || (active?.kind === "image" ? `image:${active.id || ""}` : bodyTarget ? `block:${bodyTarget.id}` : null);
+  const holdToolbar = (event: MouseEvent) => {
+    rememberCaret();
+    event.preventDefault();
+  };
 
   const icon = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-40";
   const iconOn = `${icon} bg-green-50 text-[#14532d]`;
@@ -881,22 +1155,23 @@ export default function ProjectEditor({
         {report && layout ? (
           <>
             <div className="mt-2 flex shrink-0 flex-wrap items-center gap-1 border-b border-zinc-200 pb-2" role="toolbar" aria-label="Formatting">
-              <button type="button" title="Bold" className={active?.bold ? iconOn : icon} aria-pressed={Boolean(active?.bold)} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { bold: !active.bold })}>
+              <button type="button" title="Bold" className={toolbarBold ? iconOn : icon} aria-pressed={Boolean(toolbarBold)} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ bold: !toolbarBold }, true)}>
                 <span className="font-bold">B</span>
               </button>
-              <button type="button" title="Italic" className={active?.italic ? iconOn : icon} aria-pressed={Boolean(active?.italic)} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { italic: !active.italic })}>
+              <button type="button" title="Italic" className={toolbarItalic ? iconOn : icon} aria-pressed={Boolean(toolbarItalic)} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ italic: !toolbarItalic }, true)}>
                 <span className="italic">I</span>
               </button>
-              <button type="button" title="Underline" className={active?.underline ? iconOn : icon} aria-pressed={Boolean(active?.underline)} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { underline: !active.underline })}>
+              <button type="button" title="Underline" className={toolbarUnderline ? iconOn : icon} aria-pressed={toolbarUnderline} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ underline: !toolbarUnderline }, true)}>
                 <span className="underline">U</span>
               </button>
               <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
               <select
                 aria-label="Font family"
                 title="Font family"
-                disabled={!canEdit || !active || active.kind === "image"}
-                value={active?.fontFamily || "helvetica"}
-                onChange={(event) => active && updateBlock(active.id, { fontFamily: event.target.value as ReportFont })}
+                disabled={!canEdit || !textTarget}
+                value={toolbarFont}
+                onMouseDown={rememberCaret}
+                onChange={(event) => applyPaint({ fontFamily: event.target.value as ReportFont }, true)}
                 className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm"
               >
                 <option value="helvetica">Helvetica</option>
@@ -906,12 +1181,13 @@ export default function ProjectEditor({
               <select
                 aria-label="Font size"
                 title="Font size"
-                disabled={!canEdit || !active || active.kind === "image"}
-                value={active?.fontSizePt || (active?.kind === "heading" ? 16 : 11)}
-                onChange={(event) => active && updateBlock(active.id, { fontSizePt: Number(event.target.value) })}
+                disabled={!canEdit || !textTarget}
+                value={toolbarSize}
+                onMouseDown={rememberCaret}
+                onChange={(event) => applyPaint({ fontSizePt: Number(event.target.value) }, true)}
                 className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm"
               >
-                {[10, 11, 12, 14, 16, 18, 22].map((size) => (
+                {toolbarSizes.map((size) => (
                   <option key={size} value={size}>
                     {size} pt
                   </option>
@@ -919,16 +1195,16 @@ export default function ProjectEditor({
               </select>
               <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
               {(["left", "center", "right", "justify"] as TextAlign[]).map((align) => (
-                <button key={align} type="button" title={`Align ${align}`} className={active?.align === align ? iconOn : icon} aria-pressed={active?.align === align} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { align })}>
+                <button key={align} type="button" title={`Align ${align}`} className={toolbarAlign === align ? iconOn : icon} aria-pressed={toolbarAlign === align} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ align }, true)}>
                   {align === "left" ? "L" : align === "center" ? "C" : align === "right" ? "R" : "J"}
                   <span className="sr-only">{align}</span>
                 </button>
               ))}
               <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
-              <button type="button" title="Bulleted list" className={active?.kind === "list" && active.listKind !== "number" ? iconOn : icon} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { kind: "list", listKind: "bullet" })}>
+              <button type="button" title="Bulleted list" className={bodyTarget?.kind === "list" && bodyTarget.listKind !== "number" ? iconOn : icon} disabled={!canEdit || !bodyTarget} onMouseDown={holdToolbar} onClick={() => { if (!bodyTarget) return; updateBlock(bodyTarget.id, { kind: "list", listKind: "bullet" }); restoreCaret(); }}>
                 •
               </button>
-              <button type="button" title="Numbered list" className={active?.kind === "list" && active.listKind === "number" ? iconOn : icon} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { kind: "list", listKind: "number" })}>
+              <button type="button" title="Numbered list" className={bodyTarget?.kind === "list" && bodyTarget.listKind === "number" ? iconOn : icon} disabled={!canEdit || !bodyTarget} onMouseDown={holdToolbar} onClick={() => { if (!bodyTarget) return; updateBlock(bodyTarget.id, { kind: "list", listKind: "number" }); restoreCaret(); }}>
                 1.
               </button>
             </div>
@@ -945,35 +1221,24 @@ export default function ProjectEditor({
               <div ref={scrollerRef} className="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl bg-zinc-100">
                 <ReportCanvas
                   layout={layout}
-                  activeBlockId={canEdit ? activeId : null}
+                  activeKey={activeKey}
                   selectedPage={selectedPage}
                   canEdit={canEdit}
                   onAddPage={addSelectedPage}
                   onDeletePage={deleteSelectedPage}
                   onDuplicatePage={duplicateSelectedPage}
-                  onSelectBlock={(blockId, pageIndex) => {
-                    setSelectedPage(pageIndex);
-                    const block = report.blocks.find((item) => item.id === blockId);
-                    if (blockId === "cover" || blockId === "cover-logo" || block?.kind === "coverPage") {
-                      setPanel("cover");
-                      setActiveId(null);
-                      return;
-                    }
-                    setAnchorId(blockId);
-                    setActiveId(blockId);
-                    setPanel(block?.kind === "image" ? "image" : "text");
-                  }}
-                  onSelectPage={(pageIndex) => {
-                    setSelectedPage(pageIndex);
-                    setPanel(layout.pages[pageIndex]?.kind === "cover" ? "cover" : "page");
-                    setActiveId(null);
-                  }}
-                  activeEditor={editorNode ? { pageIndex: firstLine?.pageIndex || 0, node: editorNode } : null}
+                  onSelectLine={selectLine}
+                  onSelectImage={selectImage}
+                  onSelectPage={selectPage}
+                  onDuplicateSelection={duplicateSelection}
+                  onDeleteSelection={deleteSelection}
+                  onCoverValue={coverValueChange}
+                  renderEditor={renderEditor}
                 />
               </div>
               <aside className="hidden min-h-0 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-3 lg:block">{propertiesPanel()}</aside>
               {drawer ? (
-                <div data-page-scroller="true" className="absolute inset-x-0 top-0 z-20 max-h-[70%] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-3 shadow-lg lg:hidden">
+                <div data-page-scroller="true" className={`absolute inset-x-0 z-20 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-3 shadow-lg lg:hidden ${drawer === "properties" ? "bottom-0 max-h-[42%]" : "top-0 max-h-[70%]"}`}>
                   {drawer === "pages" ? pagesPanel() : propertiesPanel()}
                 </div>
               ) : null}

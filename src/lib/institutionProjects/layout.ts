@@ -1,12 +1,14 @@
 import { jsPDF } from "jspdf";
 import {
   A4_MM,
+  type CoverFieldKey,
   type CoverFields,
   type FontStyleName,
   type InstitutionReport,
   type ReportBlock,
   type ReportFont,
   type TextAlign,
+  type TextPaint,
 } from "./types";
 
 const PT_TO_MM = 25.4 / 72;
@@ -27,6 +29,15 @@ export type LaidLine = {
   itemIndex: number;
   from: number;
   to: number;
+  color?: string;
+  opacity?: number;
+  lineSpacing?: number;
+  selectKey?: string;
+  coverField?: CoverFieldKey;
+  coverExtraId?: string;
+  coverLabel?: string;
+  coverValue?: string;
+  coverPlaceholder?: string;
 };
 
 export type LaidMark = { x: number; y: number; widthMm: number };
@@ -41,6 +52,8 @@ export type LaidImage = {
   y: number;
   widthMm: number;
   heightMm: number;
+  opacity?: number;
+  selectKey?: string;
 };
 
 export type LaidPage = {
@@ -83,7 +96,7 @@ export function coverWaves(): CoverWave[] {
 }
 
 function fontStyleOf(block: ReportBlock): FontStyleName {
-  const bold = Boolean(block.bold) || block.kind === "heading";
+  const bold = block.bold != null ? Boolean(block.bold) : block.kind === "heading";
   const italic = Boolean(block.italic);
   if (bold && italic) return "bolditalic";
   if (bold) return "bold";
@@ -98,8 +111,28 @@ function fontSizeOf(block: ReportBlock): number {
   return 11;
 }
 
-function lineHeightMm(fontSizePt: number): number {
-  return fontSizePt * PT_TO_MM * 1.35;
+function lineHeightMm(fontSizePt: number, spacing = 1.35): number {
+  return fontSizePt * PT_TO_MM * spacing;
+}
+
+function trackedMeasure(measure: Measure, tracking: number): Measure {
+  if (!tracking) return measure;
+  return {
+    width(text, sizePt, style, font) {
+      return measure.width(text, sizePt, style, font) + tracking * Math.max(0, (text || "").length - 1);
+    },
+  };
+}
+
+function paintStyle(paint: TextPaint | undefined, fallback: FontStyleName): FontStyleName {
+  const fallbackBold = fallback === "bold" || fallback === "bolditalic";
+  const fallbackItalic = fallback === "italic" || fallback === "bolditalic";
+  const bold = paint?.bold != null ? paint.bold : fallbackBold;
+  const italic = paint?.italic != null ? paint.italic : fallbackItalic;
+  if (bold && italic) return "bolditalic";
+  if (bold) return "bold";
+  if (italic) return "italic";
+  return "normal";
 }
 
 export function createJsPdfMeasure(): { pdf: jsPDF; measure: Measure } {
@@ -205,49 +238,107 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
         y: coverCursor,
         widthMm: logoW,
         heightMm: logoH,
+        opacity: undefined,
+        selectKey: `logo:${logoBlockId}`,
       });
       coverCursor += logoH + 5;
     }
-    const placeCoverRow = (text: string, size: number, style: FontStyleName, gap: number) => {
-      const wrapped = wrapSource(text, contentWidth, size, style, measure);
+    const omitted = new Set(fields.omittedFields || []);
+    const extras = fields.extraRows || [];
+    const placeCoverRow = (
+      text: string,
+      size: number,
+      style: FontStyleName,
+      gap: number,
+      meta?: { field?: CoverFieldKey; extraId?: string; label?: string; value?: string; placeholder?: string; paint?: TextPaint },
+    ) => {
+      const paint = meta?.paint;
+      const usedSize = paint?.fontSizePt && paint.fontSizePt > 0 ? paint.fontSizePt : size;
+      const usedStyle = paint ? paintStyle(paint, style) : style;
+      const usedFont = paint?.fontFamily || "helvetica";
+      const align = paint?.align || "center";
+      const tracking = align === "justify" ? 0 : paint?.letterSpacingMm || 0;
+      const spacing = paint?.lineSpacing && paint.lineSpacing > 0 ? paint.lineSpacing : 1.35;
+      const usedMeasure = tracking ? trackedMeasure(measure, tracking) : measure;
+      const wrapped = wrapSource(text, contentWidth, usedSize, usedStyle, usedMeasure, usedFont);
       for (const piece of wrapped) {
-        const height = lineHeightMm(size);
+        const height = lineHeightMm(usedSize, spacing);
         if (coverCursor + height > coverBottom) return;
-        const width = measure.width(piece.sourceText, size, style);
+        const width = usedMeasure.width(piece.sourceText, usedSize, usedStyle, usedFont);
         target.lines.push(
           laidLine({
             blockId: lineBlockId,
             text: piece.sourceText,
             sourceText: piece.sourceText,
-            x: alignX("center", margins.left, contentWidth, width, 0),
-            y: coverCursor + size * PT_TO_MM,
-            fontSizePt: size,
-            fontStyle: style,
-            underline: false,
+            x: alignX(align, margins.left, contentWidth, width, 0),
+            y: coverCursor + usedSize * PT_TO_MM,
+            fontSizePt: usedSize,
+            fontStyle: usedStyle,
+            underline: Boolean(paint?.underline),
             widthMm: width,
-            align: "center",
+            align,
+            fontFamily: usedFont,
+            charSpaceMm: tracking,
+            color: paint?.color,
+            opacity: paint?.opacity,
+            lineSpacing: spacing,
+            selectKey: meta?.extraId ? `extra:${lineBlockId}:${meta.extraId}` : meta?.field ? `field:${lineBlockId}:${meta.field}` : undefined,
+            coverField: meta?.field,
+            coverExtraId: meta?.extraId,
+            coverLabel: meta?.label,
+            coverValue: meta?.value,
+            coverPlaceholder: meta?.placeholder,
           }),
         );
         coverCursor += height;
       }
       coverCursor += gap;
     };
+    const placeField = (
+      field: CoverFieldKey,
+      label: string,
+      value: string,
+      placeholder: string,
+      size: number,
+      style: FontStyleName,
+      gap: number,
+    ) => {
+      if (!omitted.has(field)) {
+        const shown = value || placeholder;
+        placeCoverRow(label ? `${label}${shown}` : shown, size, style, gap, {
+          field,
+          label,
+          value,
+          placeholder,
+          paint: fields.fieldStyles?.[field],
+        });
+      }
+      for (const extra of extras.filter((item) => item.after === field)) {
+        placeCoverRow(extra.text || "Additional line", size, style, gap, {
+          field,
+          extraId: extra.id,
+          value: extra.text,
+          placeholder: "Additional line",
+          paint: extra,
+        });
+      }
+    };
     const placeRule = () => {
       coverCursor += 1.5;
       target.rules.push({ x: margins.left + contentWidth * 0.18, y: coverCursor, widthMm: contentWidth * 0.64 });
       coverCursor += 4;
     };
-    placeCoverRow(fields.institution || "Institution", 13, "bold", 3);
+    placeField("institution", "", fields.institution, "Institution", 13, "bold", 3);
     placeRule();
-    placeCoverRow(fields.projectTitle || report.title || "Project title", 22, "bold", 2);
+    placeField("projectTitle", "", fields.projectTitle, report.title || "Project title", 22, "bold", 2);
     placeCoverRow("Project Report", 12, "normal", 2);
     placeRule();
-    placeCoverRow(`Student name: ${fields.studentName || "—"}`, 12, "bold", 2);
-    placeCoverRow(`Supervisor: ${fields.supervisor || "—"}`, 12, "bold", 3);
-    placeCoverRow(`Student ID: ${fields.studentId || "—"}`, 11, "normal", 1.5);
-    placeCoverRow(`Course: ${fields.course || "—"}`, 11, "normal", 1.5);
-    placeCoverRow(`Department: ${fields.department || "—"}`, 11, "normal", 1.5);
-    placeCoverRow(`Academic year: ${fields.academicYear || "—"}`, 11, "normal", 1.5);
+    placeField("studentName", "Student name: ", fields.studentName, "—", 12, "bold", 2);
+    placeField("supervisor", "Supervisor: ", fields.supervisor, "—", 12, "bold", 3);
+    placeField("studentId", "Student ID: ", fields.studentId, "—", 11, "normal", 1.5);
+    placeField("course", "Course: ", fields.course, "—", 11, "normal", 1.5);
+    placeField("department", "Department: ", fields.department, "—", 11, "normal", 1.5);
+    placeField("academicYear", "Academic year: ", fields.academicYear, "—", 11, "normal", 1.5);
     if (lineBlockId !== "cover" && !target.placedBlockIds.includes(lineBlockId)) target.placedBlockIds.push(lineBlockId);
   };
 
@@ -318,6 +409,8 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
         y: cursor,
         widthMm: width,
         heightMm: height,
+        opacity: block.image.opacity,
+        selectKey: `image:${block.id}`,
       };
       noteBlock(block.id);
       if (!page) return;
@@ -331,7 +424,10 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
     const style = fontStyleOf(block);
     const font = blockFont(block);
     const align = block.align || "left";
-    const height = lineHeightMm(size);
+    const tracking = align === "justify" ? 0 : block.letterSpacingMm || 0;
+    const spacing = block.lineSpacing && block.lineSpacing > 0 ? block.lineSpacing : 1.35;
+    const usedMeasure = tracking ? trackedMeasure(measure, tracking) : measure;
+    const height = lineHeightMm(size, spacing);
     if (block.kind === "heading" && bodyHasContent) {
       if (cursor + 3 + height <= contentBottom) cursor += 3;
     }
@@ -341,11 +437,11 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
       const prefix = block.kind === "list" ? (block.listKind === "number" ? `${numberStart + itemIndex}. ` : "• ") : "";
       const indent = block.kind === "list" ? 8 : 0;
       const available = Math.max(10, contentWidth - indent);
-      const wrapped = wrapSource(item, available, size, style, measure, font);
+      const wrapped = wrapSource(item, available, size, style, usedMeasure, font);
       wrapped.forEach((piece, lineIndex) => {
         const drawnPrefix = lineIndex === 0 ? prefix : "";
         const drawn = `${drawnPrefix}${piece.sourceText}`;
-        const width = measure.width(drawn, size, style, font);
+        const width = usedMeasure.width(drawn, size, style, font);
         const last = lineIndex === wrapped.length - 1;
         const line = laidLine({
           blockId: block.id,
@@ -362,6 +458,11 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
           itemIndex,
           from: piece.start,
           to: piece.next,
+          color: block.color,
+          opacity: block.opacity,
+          lineSpacing: spacing,
+          selectKey: `block:${block.id}`,
+          charSpaceMm: tracking,
         });
         if (lineIndex > 0 && (align === "left" || align === "justify")) line.x = margins.left + indent;
         if (align === "justify" && !last && drawn.length > 1) {

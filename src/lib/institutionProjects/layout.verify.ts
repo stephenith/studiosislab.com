@@ -323,6 +323,83 @@ const wide = layoutReport({ ...report, marginsMm: { top: 32, right: 32, bottom: 
 assert.ok(wide.pages.length > layout.pages.length, "larger margins should add pages");
 assertInside({ ...report, marginsMm: { top: 32, right: 32, bottom: 32, left: 32 } }, "wide");
 
+function verifyFormatting() {
+  const styled: InstitutionReport = {
+    title: "Styled fictional report",
+    pageSize: "A4",
+    marginsMm: { ...DEFAULT_MARGINS_MM },
+    cover: {
+      ...emptyCover(),
+      institution: "Northwind College",
+      projectTitle: "",
+      studentName: "Amina Rao",
+      course: "Do not save this placeholder",
+      omittedFields: ["course"],
+      fieldStyles: { institution: { color: "#112233", fontFamily: "times" } },
+      extraRows: [{ id: "extra-1", after: "studentName", text: "Fictional extra row" }],
+    },
+    blocks: [
+      {
+        id: "styled",
+        kind: "paragraph",
+        text: "Colored spacing sample",
+        color: "#123456",
+        letterSpacingMm: 0.2,
+        lineSpacing: 1.8,
+        opacity: 0.5,
+        fontFamily: "courier",
+        bold: true,
+        italic: true,
+      },
+    ],
+  };
+  const laid = layoutReport(styled);
+  const cover = laid.pages[0]!;
+  assert.equal(cover.lines.some((line) => line.text.includes("Course")), false, "an omitted cover field stays off the page");
+  assert.equal(cover.lines.some((line) => line.coverValue === "Do not save this placeholder"), false, "an omitted cover value is not painted");
+  const extra = cover.lines.find((line) => line.text.includes("Fictional extra row"));
+  assert.ok(extra, "a duplicated cover row is painted");
+  assert.equal(extra?.selectKey, "extra:cover:extra-1");
+  assert.equal(extra?.coverValue, "Fictional extra row");
+  const institution = cover.lines.find((line) => line.coverField === "institution");
+  assert.equal(institution?.color, "#112233");
+  assert.equal(institution?.fontFamily, "times");
+  const title = cover.lines.find((line) => line.coverField === "projectTitle");
+  assert.equal(title?.coverValue, "", "an empty project title is not replaced by the report title in stored cover text");
+  assert.ok(title?.text.includes("Styled fictional report"), "an empty project title still displays the report title");
+  const body = laid.pages.flatMap((page) => page.lines).find((line) => line.sourceText === "Colored spacing sample");
+  assert.ok(body, "styled body text is laid out");
+  assert.equal(body?.color, "#123456");
+  assert.equal(body?.fontFamily, "courier");
+  assert.equal(body?.fontStyle, "bolditalic");
+  assert.equal(body?.charSpaceMm, 0.2);
+  assert.equal(body?.lineSpacing, 1.8);
+  assert.equal(body?.opacity, 0.5);
+  const justified = layoutReport({
+    ...styled,
+    blocks: [{ id: "justified", kind: "paragraph", text: "One two three four five six seven eight nine ten eleven twelve thirteen", align: "justify", letterSpacingMm: 2 }],
+  });
+  const justifiedLine = justified.pages.flatMap((page) => page.lines).find((line) => line.blockId === "justified");
+  assert.ok(justifiedLine);
+  assert.notEqual(justifiedLine?.charSpaceMm, 2, "justify keeps its own spacing instead of manual letter spacing");
+  const untouched = layoutReport({
+    title: "Plain",
+    pageSize: "A4",
+    marginsMm: { ...DEFAULT_MARGINS_MM },
+    cover: emptyCover(),
+    blocks: [{ id: "plain", kind: "paragraph", text: "Plain fictional sentence.", fontSizePt: 11 }],
+  });
+  const plainLine = untouched.pages.flatMap((page) => page.lines).find((line) => line.blockId === "plain");
+  assert.equal(plainLine?.color, undefined, "missing color keeps the original text color");
+  assert.equal(plainLine?.opacity, undefined, "missing opacity keeps the original text");
+  assert.equal(plainLine?.charSpaceMm, 0, "missing letter spacing adds no tracking");
+  assert.equal(plainLine?.lineSpacing, 1.35, "missing line spacing keeps the original line height");
+  assert.equal(plainLine?.fontFamily, "helvetica");
+  return styled;
+}
+
+const styledReport = verifyFormatting();
+
 async function verifyPdf() {
   const bytes = exportReportPdfBytes(report);
   const pdfBytes = bytes.byteLength;
@@ -351,6 +428,20 @@ async function verifyPdf() {
   assert.equal(flat.split(marker).length - 1, 1, "marker should appear once");
   assert.ok(flat.includes(compact("The closing paragraph stays available for search")), "closing paragraph missing");
   assert.equal(flat.split(compact("The closing paragraph stays available for search")).length - 1, 1);
+
+  const styledBytes = exportReportPdfBytes(styledReport);
+  const styledPdf = await pdfjs.getDocument({ data: styledBytes, standardFontDataUrl: standardFonts, verbosity: 0 }).promise;
+  let styledText = "";
+  for (let pageNumber = 1; pageNumber <= styledPdf.numPages; pageNumber += 1) {
+    const page = await styledPdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    styledText += content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
+  }
+  const styledFlat = compact(styledText);
+  assert.ok(styledFlat.includes(compact("Fictional extra row")), "duplicated cover text should be selectable in the pdf");
+  assert.ok(styledFlat.includes(compact("Colored spacing sample")), "styled body text should be selectable in the pdf");
+  assert.equal(styledFlat.includes(compact("Course")), false, "an omitted cover field should stay out of the pdf");
+  assert.equal(styledFlat.includes(compact("Do not save this placeholder")), false, "omitted cover text should stay out of the pdf");
   console.log(`layout.verify: pass (${layout.pages.length} pages, pdf ${pdfBytes} bytes)`);
 }
 

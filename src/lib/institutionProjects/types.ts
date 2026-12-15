@@ -15,6 +15,36 @@ export type PageMarginsMm = {
   left: number;
 };
 
+export type CoverFieldKey =
+  | "institution"
+  | "projectTitle"
+  | "studentName"
+  | "studentId"
+  | "course"
+  | "department"
+  | "supervisor"
+  | "academicYear";
+
+/** Optional paint settings. Missing values keep the original formatting. */
+export type TextPaint = {
+  fontFamily?: ReportFont;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  fontSizePt?: number;
+  align?: TextAlign;
+  color?: string;
+  letterSpacingMm?: number;
+  lineSpacing?: number;
+  opacity?: number;
+};
+
+export type CoverExtraRow = {
+  id: string;
+  after: CoverFieldKey;
+  text: string;
+} & TextPaint;
+
 export type CoverFields = {
   institution: string;
   projectTitle: string;
@@ -26,6 +56,11 @@ export type CoverFields = {
   academicYear: string;
   logoSrc: string | null;
   logoStoragePath: string | null;
+  /** Cover rows hidden by Delete. Absent means every row is shown. */
+  omittedFields?: CoverFieldKey[];
+  fieldStyles?: Partial<Record<CoverFieldKey, TextPaint>>;
+  /** Extra lines created by duplicating a cover row. */
+  extraRows?: CoverExtraRow[];
 };
 
 export type ReportImage = {
@@ -34,6 +69,7 @@ export type ReportImage = {
   widthMm: number;
   heightMm: number;
   alt: string;
+  opacity?: number;
 };
 
 export type ReportBlock = {
@@ -50,6 +86,10 @@ export type ReportBlock = {
   italic?: boolean;
   underline?: boolean;
   fontSizePt?: number;
+  color?: string;
+  letterSpacingMm?: number;
+  lineSpacing?: number;
+  opacity?: number;
   image?: ReportImage;
   /** Independent cover copy. Present only on coverPage blocks. */
   cover?: CoverFields;

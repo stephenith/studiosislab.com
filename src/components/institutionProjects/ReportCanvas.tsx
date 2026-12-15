@@ -2,7 +2,7 @@
 
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { coverWaves, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
+import { coverWaves, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
 
 const PT_TO_MM = 25.4 / 72;
 
@@ -35,49 +35,89 @@ function fontStyle(style: string) {
   return style === "italic" || style === "bolditalic" ? "italic" : "normal";
 }
 
+function selectionBounds(page: LaidPage, activeKey: string | null) {
+  if (!activeKey) return null;
+  const boxes = [
+    ...page.lines.filter((line) => line.selectKey === activeKey).map((line) => ({
+      x: line.x,
+      y: line.y - line.fontSizePt * PT_TO_MM,
+      w: Math.max(line.widthMm, 16),
+      h: line.fontSizePt * PT_TO_MM * 1.35,
+    })),
+    ...page.images.filter((image) => image.selectKey === activeKey).map((image) => ({
+      x: image.x,
+      y: image.y,
+      w: image.widthMm,
+      h: image.heightMm,
+    })),
+  ];
+  if (!boxes.length) return null;
+  const left = Math.min(...boxes.map((box) => box.x));
+  const top = Math.min(...boxes.map((box) => box.y));
+  const right = Math.max(...boxes.map((box) => box.x + box.w));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.h));
+  return { left: Math.max(4, left - 1), top: Math.max(2, top - 1), width: right - left + 2, height: bottom - top + 2 };
+}
+
 const pageButton =
   "inline-flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-sm hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-40";
 
 export default function ReportCanvas({
   layout,
-  activeBlockId,
+  activeKey,
   selectedPage,
   canEdit,
-  onSelectBlock,
+  onSelectLine,
+  onSelectImage,
   onSelectPage,
   onAddPage,
   onDeletePage,
   onDuplicatePage,
-  activeEditor,
+  onDuplicateSelection,
+  onDeleteSelection,
+  onCoverValue,
+  renderEditor,
 }: {
   layout: ReportLayout;
-  activeBlockId: string | null;
+  activeKey: string | null;
   selectedPage: number;
   canEdit: boolean;
-  onSelectBlock: (blockId: string, pageIndex: number) => void;
+  onSelectLine: (line: LaidLine, pageIndex: number) => void;
+  onSelectImage: (image: LaidImage, pageIndex: number) => void;
   onSelectPage: (pageIndex: number) => void;
   onAddPage: () => void;
   onDeletePage: () => void;
   onDuplicatePage: () => void;
-  activeEditor?: { pageIndex: number; node: ReactNode } | null;
+  onDuplicateSelection: () => void;
+  onDeleteSelection: () => void;
+  onCoverValue: (selectKey: string, value: string) => void;
+  renderEditor?: (pageIndex: number) => ReactNode;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[920px] flex-col gap-4 px-4 py-8">
-      {layout.pages.map((page) => (
-        <ScaledPage
-          key={page.index}
-          page={page}
-          selected={page.index === selectedPage}
-          canEdit={canEdit}
-          activeBlockId={activeBlockId}
-          onSelectBlock={onSelectBlock}
-          onSelectPage={onSelectPage}
-          onAddPage={onAddPage}
-          onDeletePage={onDeletePage}
-          onDuplicatePage={onDuplicatePage}
-          activeEditor={activeEditor?.pageIndex === page.index ? activeEditor.node : null}
-        />
-      ))}
+      {layout.pages.map((page) => {
+        const editor = renderEditor?.(page.index) ?? null;
+        return (
+          <ScaledPage
+            key={page.index}
+            page={page}
+            selected={page.index === selectedPage}
+            canEdit={canEdit}
+            activeKey={activeKey}
+            hideBodyText={Boolean(editor)}
+            onSelectLine={onSelectLine}
+            onSelectImage={onSelectImage}
+            onSelectPage={onSelectPage}
+            onAddPage={onAddPage}
+            onDeletePage={onDeletePage}
+            onDuplicatePage={onDuplicatePage}
+            onDuplicateSelection={onDuplicateSelection}
+            onDeleteSelection={onDeleteSelection}
+            onCoverValue={onCoverValue}
+            activeEditor={editor}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -86,23 +126,33 @@ function ScaledPage({
   page,
   selected,
   canEdit,
-  activeBlockId,
-  onSelectBlock,
+  activeKey,
+  hideBodyText,
+  onSelectLine,
+  onSelectImage,
   onSelectPage,
   onAddPage,
   onDeletePage,
   onDuplicatePage,
+  onDuplicateSelection,
+  onDeleteSelection,
+  onCoverValue,
   activeEditor,
 }: {
   page: LaidPage;
   selected: boolean;
   canEdit: boolean;
-  activeBlockId: string | null;
-  onSelectBlock: (blockId: string, pageIndex: number) => void;
+  activeKey: string | null;
+  hideBodyText: boolean;
+  onSelectLine: (line: LaidLine, pageIndex: number) => void;
+  onSelectImage: (image: LaidImage, pageIndex: number) => void;
   onSelectPage: (pageIndex: number) => void;
   onAddPage: () => void;
   onDeletePage: () => void;
   onDuplicatePage: () => void;
+  onDuplicateSelection: () => void;
+  onDeleteSelection: () => void;
+  onCoverValue: (selectKey: string, value: string) => void;
   activeEditor?: ReactNode;
 }) {
   const [scale, setScale] = useState(1);
@@ -158,11 +208,11 @@ function ScaledPage({
             <button
               key={`${image.blockId}-${image.y}`}
               type="button"
-              className={`absolute border border-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600 ${activeBlockId === image.blockId ? "ring-2 ring-[#338D11]" : ""}`}
-              style={{ left: `${image.x}mm`, top: `${image.y}mm`, width: `${image.widthMm}mm`, height: `${image.heightMm}mm` }}
+              className={`absolute border border-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600 ${image.selectKey === activeKey ? "ring-2 ring-[#338D11]" : ""}`}
+              style={{ left: `${image.x}mm`, top: `${image.y}mm`, width: `${image.widthMm}mm`, height: `${image.heightMm}mm`, opacity: image.opacity ?? 1 }}
               onClick={(event) => {
                 event.stopPropagation();
-                onSelectBlock(image.blockId, page.index);
+                onSelectImage(image, page.index);
               }}
             >
               {image.src ? (
@@ -175,30 +225,59 @@ function ScaledPage({
           ))}
           {activeEditor}
           {page.lines.map((line, index) => {
-            if (line.blockId === activeBlockId) return null;
+            const editingCover = Boolean(line.selectKey && line.selectKey === activeKey && line.coverField);
+            const firstCoverLine = editingCover && page.lines.find((item) => item.selectKey === line.selectKey) === line;
+            if (line.selectKey?.startsWith("block:") && line.selectKey === activeKey && hideBodyText) return null;
+            if (editingCover && !firstCoverLine) return null;
             const top = line.y - line.fontSizePt * PT_TO_MM;
             const clickable = line.blockId !== "page-number";
+            const textStyle = {
+              fontSize: `${line.fontSizePt}pt`,
+              fontFamily: cssFont(line.fontFamily),
+              fontWeight: fontWeight(line.fontStyle),
+              fontStyle: fontStyle(line.fontStyle),
+              textDecoration: line.underline ? "underline" : "none",
+              letterSpacing: line.charSpaceMm ? `${line.charSpaceMm}mm` : undefined,
+              color: line.color || "#141414",
+              opacity: line.opacity ?? 1,
+              lineHeight: 1,
+            };
+            if (firstCoverLine && canEdit && line.selectKey) {
+              const fieldLines = page.lines.filter((item) => item.selectKey === line.selectKey);
+              const fieldHeight = fieldLines.reduce((sum, item) => sum + item.fontSizePt * PT_TO_MM * (item.lineSpacing || 1.35), 0);
+              return (
+                <div
+                  key={line.selectKey}
+                  className="absolute z-10 flex items-start justify-center"
+                  style={{ left: "12mm", top: `${top}mm`, width: "186mm", ...textStyle }}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {line.coverLabel ? <span className="whitespace-pre">{line.coverLabel}</span> : null}
+                  <textarea
+                    aria-label={line.coverLabel?.replace(/:\s*$/, "") || line.coverPlaceholder || "Cover text"}
+                    data-fragment={line.selectKey}
+                    value={line.coverValue || ""}
+                    placeholder={line.coverPlaceholder || ""}
+                    rows={Math.max(1, fieldLines.length)}
+                    onChange={(event) => onCoverValue(line.selectKey || "", event.target.value)}
+                    onClick={(event) => event.stopPropagation()}
+                    className="min-w-[4rem] flex-1 resize-none overflow-hidden bg-transparent text-center outline-none"
+                    style={{ ...textStyle, height: `${Math.max(fieldHeight, line.fontSizePt * PT_TO_MM)}mm` }}
+                  />
+                </div>
+              );
+            }
             return (
               <button
                 key={`${line.blockId}-${index}-${line.y}`}
                 type="button"
-                className={`absolute whitespace-pre border-0 bg-transparent p-0 text-left text-zinc-900 ${clickable ? "cursor-text" : "pointer-events-none"}`}
-                style={{
-                  left: `${line.x}mm`,
-                  top: `${top}mm`,
-                  fontSize: `${line.fontSizePt}pt`,
-                  fontFamily: cssFont(line.fontFamily),
-                  fontWeight: fontWeight(line.fontStyle),
-                  fontStyle: fontStyle(line.fontStyle),
-                  textDecoration: line.underline ? "underline" : "none",
-                  letterSpacing: line.charSpaceMm ? `${line.charSpaceMm}mm` : undefined,
-                  lineHeight: 1,
-                }}
+                className={`absolute whitespace-pre border-0 bg-transparent p-0 text-left ${clickable ? "cursor-text" : "pointer-events-none"}`}
+                style={{ left: `${line.x}mm`, top: `${top}mm`, ...textStyle }}
                 onClick={
                   clickable
                     ? (event) => {
                         event.stopPropagation();
-                        onSelectBlock(line.blockId, page.index);
+                        onSelectLine(line, page.index);
                       }
                     : undefined
                 }
@@ -207,6 +286,16 @@ function ScaledPage({
               </button>
             );
           })}
+          {canEdit && activeKey && selectionBounds(page, activeKey) ? (
+            <SelectionChrome
+              bounds={selectionBounds(page, activeKey)!}
+              showBox={activeKey.startsWith("block:") || activeKey.startsWith("field:") || activeKey.startsWith("extra:")}
+              duplicateTitle={activeKey.startsWith("logo:") ? "A cover has one logo" : "Duplicate"}
+              duplicateDisabled={activeKey.startsWith("logo:")}
+              onDuplicate={onDuplicateSelection}
+              onDelete={onDeleteSelection}
+            />
+          ) : null}
         </div>
       </article>
       <div className="flex h-14 items-center justify-center gap-3">
@@ -220,6 +309,48 @@ function ScaledPage({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function SelectionChrome({
+  bounds,
+  showBox,
+  duplicateTitle,
+  duplicateDisabled,
+  onDuplicate,
+  onDelete,
+}: {
+  bounds: { left: number; top: number; width: number; height: number };
+  showBox: boolean;
+  duplicateTitle: string;
+  duplicateDisabled: boolean;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const below = bounds.top < 14;
+  const toolbarTop = below ? bounds.top + bounds.height + 2 : Math.max(1, bounds.top - 12);
+  const center = Math.min(188, Math.max(22, bounds.left + bounds.width / 2));
+  return (
+    <>
+      {showBox ? (
+        <div
+          className="pointer-events-none absolute z-20 rounded-sm ring-2 ring-[#3B82F6]"
+          style={{ left: `${bounds.left}mm`, top: `${bounds.top}mm`, width: `${Math.min(bounds.width, 200)}mm`, height: `${bounds.height}mm` }}
+        />
+      ) : null}
+      <div
+        className="absolute z-30 flex gap-1 rounded-xl bg-white p-1 shadow-lg"
+        style={{ left: `${center}mm`, top: `${toolbarTop}mm`, transform: "translateX(-50%)" }}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button type="button" className={pageButton} aria-label="Duplicate text" title={duplicateTitle} disabled={duplicateDisabled} onMouseDown={(event) => event.preventDefault()} onClick={onDuplicate}>
+          <Copy className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button type="button" className={pageButton} aria-label="Delete text" title="Delete" onMouseDown={(event) => event.preventDefault()} onClick={onDelete}>
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </>
   );
 }
 

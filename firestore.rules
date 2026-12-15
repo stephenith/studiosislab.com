@@ -5,33 +5,92 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Live production baseline, ruleset e9b96373-fbd6-4d98-89b0-741cf9843c76.
     match /users/{userId}/resume_docs/{docId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    match /users/{uid}/uploads/{assetId} {
-      allow read: if isOwner(uid);
-
-      allow create: if isOwner(uid)
-        && request.resource.data.uid == uid
-        && request.resource.data.storagePath is string
-        && request.resource.data.downloadURL is string
-        && request.resource.data.name is string
-        && request.resource.data.size is int
-        && request.resource.data.contentType.matches('image/.*')
-        && request.resource.data.status == "ready";
-
-      allow update: if isOwner(uid)
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.storagePath == resource.data.storagePath;
-
-      allow delete: if isOwner(uid);
+    match /users/{userId}/uploads/{assetId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    match /esign_mobile_signature_sessions/{sessionId} {
-      allow read: if request.auth != null
-        && resource.data.ownerUid == request.auth.uid;
-      allow create, update, delete: if false;
+    match /esign_documents/{docId} {
+      allow read, write: if request.auth != null;
+    }
+
+    function projectRole() {
+      return resource.data.members[request.auth.uid];
+    }
+
+    function projectCanEdit() {
+      return signedIn()
+        && resource != null
+        && resource.data.members is map
+        && (projectRole() == "owner" || projectRole() == "editor");
+    }
+
+    match /projects/{projectId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.revision == 1
+        && request.resource.data.pageSize == "A4"
+        && request.resource.data.members[request.auth.uid] == "owner"
+        && request.resource.data.members.keys().size() == 1
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 180
+        && request.resource.data.blocks is list
+        && request.resource.data.blocks.size() < 2000;
+
+      allow update: if projectCanEdit()
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.members == resource.data.members
+        && request.resource.data.memberUids == resource.data.memberUids
+        && request.resource.data.memberProfiles == resource.data.memberProfiles
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.templateId == resource.data.templateId
+        && request.resource.data.pageSize == "A4"
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 180
+        && request.resource.data.blocks is list
+        && request.resource.data.blocks.size() < 2000;
+
+      allow delete: if false;
+    }
+
+    match /users/{userId}/projectAccess/{projectId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.role == "owner"
+        && exists(/databases/$(database)/documents/projects/$(projectId))
+        && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/incomingInvites/{inviteId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    match /users/{userId}/outgoingInvites/{inviteId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    match /directory/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /rateLimits/{id} {
+      allow read, write: if false;
     }
   }
 }

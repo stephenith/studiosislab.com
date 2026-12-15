@@ -50,6 +50,14 @@ const APPS = [
     icon: "/dock/prompts.svg",
     tint: "bg-indigo-50",
   },
+  {
+    href: "/projects",
+    surface: "home_app_projects",
+    title: "Institution Projects",
+    description: "Create and share academic project reports.",
+    icon: "/dock/projects.svg",
+    tint: "bg-green-50",
+  },
 ] as const;
 
 export default function HomeApps() {

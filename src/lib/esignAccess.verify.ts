@@ -288,7 +288,10 @@ assert.ok(
 );
 assert.match(sendEmailRoute, /decideSendEmailAccess/);
 assert.doesNotMatch(sendEmailRoute, /new Resend\(/);
-assert.doesNotMatch(read("firestore.rules"), /esign_documents/);
+assert.match(
+  read("firestore.rules"),
+  /match \/esign_documents\/\{docId\} \{\s*allow read, write: if request\.auth != null;/
+);
 assert.match(read("storage.rules"), /users\/\{uid\}\/uploads/);
 
 const viewer = read("src/app/tools/esign/[documentId]/EsignViewerClient.tsx");

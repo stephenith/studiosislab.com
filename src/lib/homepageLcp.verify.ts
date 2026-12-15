@@ -31,7 +31,7 @@ assert.doesNotMatch(page, /min-h-\[calc\(100dvh-6rem\)\] flex-col">\s*<HeroSecti
 const hero = read("src/components/HeroSection.tsx");
 assert.match(hero, /Namaste World!|NamasteWorld/);
 assert.match(hero, /Create/);
-assert.match(hero, /documents/);
+assert.match(hero, /Docs/);
 assert.match(hero, /for FREE\./);
 assert.equal(hero.includes("HOME_LOGOS_LIGHT.heroLab"), false);
 assert.equal(hero.includes("priority"), false);
@@ -42,16 +42,18 @@ assert.equal(hero.includes('from "./Dock"'), false);
 const apps = read("src/components/home/HomeApps.tsx");
 assert.ok(apps.includes('href: "/resume/start"'), "apps must link Resume to /resume/start");
 assert.equal(apps.includes('href: "/resume"'), false);
-for (const href of ["/tools", "/dashboard/login", "/games", "/tools/invoice", "/prompts"]) {
+for (const href of ["/tools", "/dashboard/login", "/games", "/tools/invoice", "/prompts", "/projects"]) {
   assert.ok(apps.includes(`href: "${href}"`), `apps must link to ${href}`);
 }
-assert.match(apps, /Edit free\. Sign in to save\./);
-assert.match(apps, /PDF signing needs Google sign-in\./);
-assert.match(apps, /Invite-only access\./);
-assert.match(apps, /Four games\. No account\./);
-assert.match(apps, /Saved in this browser\./);
+assert.match(apps, /80\+ ATS-conscious layouts templates/);
+assert.match(apps, /Sign a PDF, then share it to countersign\./);
+assert.match(apps, /Invite-only ad-tech partners\./);
+assert.match(apps, /Four browser games, so you never get bored\./);
+assert.match(apps, /Create & Manage, customised Invoice for your enterprise\./);
 assert.match(apps, /AI Prompt Library/);
-assert.match(apps, /Copy a prompt\. No account\./);
+assert.match(apps, /Ready AI prompts for all your needs\./);
+assert.match(apps, /Institution Projects/);
+assert.match(apps, /Create and share academic project reports\./);
 assert.match(apps, /grid-cols-2/);
 assert.match(apps, /md:grid-cols-3/);
 assert.equal(apps.includes("xl:grid-cols-5"), false);

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "projects:emulator": "npx firebase-tools emulators:exec --only auth,firestore,storage --project demo-institution-projects \"npx tsx src/lib/institutionProjects/emulator.verify.ts\"",
     "sync:fonts": "ts-node scripts/sync-google-fonts.ts",
     "clean:esign:all": "ts-node --transpile-only scripts/clean-esign-all.ts",
     "templates:sync": "ts-node scripts/templates/generate.ts",
@@ -311,6 +312,7 @@
     "sharp": "^0.34.5"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.6",

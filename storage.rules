@@ -1,5 +1,9 @@
 rules_version = '2';
 service firebase.storage {
+  // First Storage rules release for studiosislab.firebasestorage.app.
+  // The only client upload path is users/{uid}/uploads. E-sign PDFs use
+  // Admin SDK and signed URLs under esign/original and signed_esign,
+  // so those paths stay closed to the client SDK.
   match /b/{bucket}/o {
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
@@ -20,6 +24,38 @@ service firebase.storage {
       allow create: if isOwner(uid) && isImageUpload() && isAllowedSize();
       allow update: if isOwner(uid) && isImageUpload() && isAllowedSize();
       allow delete: if isOwner(uid);
+    }
+
+    function projectPath(projectId) {
+      return /databases/(default)/documents/projects/$(projectId);
+    }
+
+    function projectDoc(projectId) {
+      return firestore.get(projectPath(projectId)).data;
+    }
+
+    function projectMember(projectId) {
+      return request.auth != null
+        && firestore.exists(projectPath(projectId))
+        && request.auth.uid in projectDoc(projectId).memberUids;
+    }
+
+    function projectEditor(projectId) {
+      return projectMember(projectId)
+        && (projectDoc(projectId).members[request.auth.uid] == "owner"
+          || projectDoc(projectId).members[request.auth.uid] == "editor");
+    }
+
+    function isReportImage() {
+      return request.resource != null
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+        && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    match /projects/{projectId}/images/{fileName} {
+      allow read: if projectMember(projectId);
+      allow create, update: if projectEditor(projectId) && isReportImage();
+      allow delete: if projectEditor(projectId);
     }
   }
 }

@@ -49,6 +49,7 @@ const dataCallers = [
   "src/app/resume/ResumeHubClient.tsx",
   "src/app/resume/recents/ResumeRecentsClient.tsx",
   "src/components/editor/EditorShell.tsx",
+  "src/lib/institutionProjects/store.ts",
 ];
 for (const rel of dataCallers) {
   const src = read(rel);

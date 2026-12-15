@@ -142,8 +142,38 @@ export const INSTITUTION_TEMPLATES: InstitutionTemplate[] = [
   },
 ];
 
+export type InstitutionListing = {
+  id: string;
+  name: string;
+  sample: boolean;
+  note: string;
+  templateIds: string[];
+};
+
+/** Approved schools are added here. The first listing is a sample, not an official college. */
+export const INSTITUTION_LISTINGS: InstitutionListing[] = [
+  {
+    id: "sample-institution",
+    name: "Sample institution",
+    sample: true,
+    note: "A sample listing for trying the workspace. It is not an official school or college.",
+    templateIds: ["college-project", "academic-assignment", "laboratory-record", "research-report", "internship-report"],
+  },
+];
+
 export function templateById(id: string | null | undefined): InstitutionTemplate {
   return INSTITUTION_TEMPLATES.find((template) => template.id === id) || INSTITUTION_TEMPLATES[INSTITUTION_TEMPLATES.length - 1];
+}
+
+export function listingById(id: string | null | undefined): InstitutionListing {
+  return INSTITUTION_LISTINGS.find((listing) => listing.id === id) || INSTITUTION_LISTINGS[0];
+}
+
+export function templatesForListing(id: string | null | undefined): InstitutionTemplate[] {
+  const listing = listingById(id);
+  return listing.templateIds
+    .map((templateId) => INSTITUTION_TEMPLATES.find((template) => template.id === templateId))
+    .filter((template): template is InstitutionTemplate => Boolean(template));
 }
 
 export function createReportFromTemplate(id: string | null | undefined): InstitutionReport {

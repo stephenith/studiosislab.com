@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { consumeSearchRate, inviteRoleAllowed, maskEmail, normalizeSearchQuery, roleAllows, saveDecision } from "./permissions";
-import { createReportFromTemplate, INSTITUTION_TEMPLATES } from "./templates";
+import { createReportFromTemplate, INSTITUTION_LISTINGS, INSTITUTION_TEMPLATES, templatesForListing } from "./templates";
 
 const root = process.cwd();
 function read(rel: string) {
@@ -56,6 +56,19 @@ assert.notEqual(first.blocks[0]?.id, second.blocks[0]?.id);
 first.blocks[0]!.text = "changed";
 assert.notEqual(second.blocks[0]?.text, "changed");
 assert.equal(createReportFromTemplate("missing").title.length > 0, true);
+assert.equal(INSTITUTION_LISTINGS[0]?.sample, true);
+assert.equal(INSTITUTION_LISTINGS[0]?.name, "Sample institution");
+assert.equal(templatesForListing("sample-institution").some((template) => template.id === "college-project"), true);
+assert.equal(templatesForListing("missing")[0]?.id, "college-project");
+
+const dashboard = read("src/components/institutionProjects/ProjectsDashboard.tsx");
+assert.equal(dashboard.includes("Let classmates find you"), false);
+assert.match(dashboard, /No recent projects yet\. Create your first project\./);
+assert.match(dashboard, /No projects have been shared with you yet\./);
+assert.match(dashboard, /mailto:business@studiosis\.in/);
+const share = read("src/components/institutionProjects/ShareDialog.tsx");
+assert.match(share, /Let classmates find you/);
+assert.match(share, /discoverable/);
 
 const rules = read("firestore.rules");
 assert.match(rules, /match \/projects\/\{projectId\}/);

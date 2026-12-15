@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/useAuth";
 import { projectApi } from "@/lib/institutionProjects/clientApi";
 import {
   listAccessibleProjects,
   listProjectInvites,
-  readDiscoverability,
   type ProjectInvite,
   type StoredProject,
 } from "@/lib/institutionProjects/store";
-import { INSTITUTION_TEMPLATES } from "@/lib/institutionProjects/templates";
+import { INSTITUTION_LISTINGS, templatesForListing } from "@/lib/institutionProjects/templates";
 import type { ProjectRole } from "@/lib/institutionProjects/types";
 import ProjectShell from "./ProjectShell";
+
+const primary =
+  "inline-flex items-center justify-center rounded-xl bg-[#338D11] px-3 py-2 text-sm font-medium text-white hover:bg-[#2C7A0E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
+const quiet =
+  "inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
 
 function roleLabel(role: ProjectRole) {
   if (role === "owner") return "Owner";
@@ -35,14 +39,17 @@ function explain(error: unknown) {
   return message;
 }
 
-function CoverCard({ project }: { project: StoredProject }) {
+function sharedBy(project: StoredProject) {
+  return project.memberProfiles[project.ownerUid]?.name || "The project owner";
+}
+
+function CoverThumb({ project }: { project: StoredProject }) {
   return (
-    <div className="aspect-[210/297] rounded-md border border-zinc-200 bg-white p-3 text-center shadow-sm">
-      <p className="line-clamp-2 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-        {project.cover.institution || "Institution"}
+    <div className="flex h-20 w-16 shrink-0 flex-col justify-between rounded-lg border border-zinc-200 bg-zinc-50 p-1.5 text-center">
+      <p className="line-clamp-2 text-[8px] font-semibold uppercase leading-tight tracking-wide text-zinc-500">
+        {project.cover.institution || "Report"}
       </p>
-      <p className="mt-3 line-clamp-3 text-xs font-semibold text-zinc-900">{project.cover.projectTitle || project.title}</p>
-      <p className="mt-3 line-clamp-2 text-[10px] text-zinc-500">{project.cover.studentName || "Student"}</p>
+      <p className="line-clamp-3 text-[9px] font-semibold leading-tight text-zinc-800">{project.cover.projectTitle || project.title}</p>
     </div>
   );
 }
@@ -53,8 +60,7 @@ export default function ProjectsDashboard() {
   const [projects, setProjects] = useState<StoredProject[]>([]);
   const [incoming, setIncoming] = useState<ProjectInvite[]>([]);
   const [outgoing, setOutgoing] = useState<ProjectInvite[]>([]);
-  const [discoverable, setDiscoverable] = useState(false);
-  const [institutionLabel, setInstitutionLabel] = useState("");
+  const [institutionId, setInstitutionId] = useState(INSTITUTION_LISTINGS[0]?.id || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -64,17 +70,14 @@ export default function ProjectsDashboard() {
     setLoading(true);
     setError("");
     try {
-      const [rows, received, sent, directory] = await Promise.all([
+      const [rows, received, sent] = await Promise.all([
         listAccessibleProjects(user.uid),
         listProjectInvites(user.uid, "incomingInvites"),
         listProjectInvites(user.uid, "outgoingInvites"),
-        readDiscoverability(user.uid),
       ]);
       setProjects(rows);
       setIncoming(received.filter((invite) => invite.status === "pending"));
       setOutgoing(sent);
-      setDiscoverable(directory.discoverable);
-      setInstitutionLabel(directory.institutionLabel);
     } catch (loadError) {
       setError(explain(loadError));
     } finally {
@@ -119,47 +122,33 @@ export default function ProjectsDashboard() {
     }
   }
 
-  async function saveDiscoverability(next: boolean, label = institutionLabel) {
-    setDiscoverable(next);
-    setInstitutionLabel(label);
-    try {
-      await projectApi("/api/projects/directory", { discoverable: next, institutionLabel: label });
-    } catch (actionError) {
-      setNotice(actionError instanceof Error ? actionError.message : "Could not update discoverability.");
-    }
-  }
-
+  const recent = projects.filter((project) => project.role === "owner");
   const sharedWithMe = projects.filter((project) => project.role !== "owner");
-  const sharedByMe = projects.filter((project) => project.role === "owner" && project.memberUids.length > 1);
+  const sharedByMe = recent.filter((project) => project.memberUids.length > 1);
   const pendingOutgoing = outgoing.filter((invite) => invite.status === "pending");
+  const listing = INSTITUTION_LISTINGS.find((item) => item.id === institutionId) || INSTITUTION_LISTINGS[0];
+  const templates = templatesForListing(listing?.id);
 
   return (
     <ProjectShell>
       <div className="pb-16">
-        <div className="flex flex-col gap-4 border-b border-zinc-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-zinc-400 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-heading text-3xl font-semibold tracking-tight text-zinc-900">Institution Projects</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-600">
               Create, save, and share academic project reports. Projects stay private until you invite someone.
             </p>
           </div>
-          <Link
-            href="/projects/new?template=blank"
-            className="inline-flex items-center justify-center rounded-xl bg-[#338D11] px-4 py-3 text-sm font-medium text-white hover:bg-[#2C7A0E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-          >
+          <Link href="/projects/new?template=blank" className={`${primary} px-4 py-3`}>
             Create New Project
           </Link>
         </div>
 
         {!authReady ? <p className="mt-6 text-sm text-zinc-600">Loading your account…</p> : null}
         {authReady && !user ? (
-          <div className="mt-6 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-zinc-700">Sign in with Google before a project can be saved. You can still open a template and edit it on this device.</p>
-            <button
-              type="button"
-              className="mt-3 rounded-xl bg-[#338D11] px-4 py-2 text-sm font-medium text-white hover:bg-[#2C7A0E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-              onClick={() => void signInWithGoogle()}
-            >
+            <button type="button" className={primary} onClick={() => void signInWithGoogle()}>
               Sign in with Google
             </button>
           </div>
@@ -168,161 +157,172 @@ export default function ProjectsDashboard() {
         {notice ? <p className="mt-4 text-sm text-zinc-700">{notice}</p> : null}
         {loading ? <p className="mt-4 text-sm text-zinc-600">Loading projects…</p> : null}
 
-        <section className="mt-8" aria-labelledby="recent-projects">
-          <h2 id="recent-projects" className="text-lg font-semibold text-zinc-900">
-            Recent Projects
-          </h2>
-          {user && projects.length === 0 && !loading ? (
-            <p className="mt-3 rounded-2xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-600">
-              No saved projects yet. Create one from a template below.
-            </p>
-          ) : null}
-          {!user ? <p className="mt-3 text-sm text-zinc-600">Sign in to see projects saved to your account.</p> : null}
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <article key={project.id} className="rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm">
-                <CoverCard project={project} />
-                <h3 className="mt-3 text-sm font-semibold text-zinc-900">{project.title}</h3>
-                <p className="mt-1 text-xs text-zinc-500">
-                  Updated {when(project.updatedAt)} · {roleLabel(project.role)}
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    className="rounded-xl bg-[#338D11] px-3 py-2 text-sm font-medium text-white hover:bg-[#2C7A0E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-                    onClick={() => router.push(`/projects/${project.id}`)}
-                  >
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_1px_minmax(16rem,1fr)] lg:gap-0">
+          <section className="lg:pr-8" aria-labelledby="recent-projects">
+            <h2 id="recent-projects" className="text-lg font-semibold text-zinc-900">
+              Recent Projects
+            </h2>
+            {user && recent.length === 0 && !loading ? (
+              <p className="mt-3 text-sm text-zinc-600">No recent projects yet. Create your first project.</p>
+            ) : null}
+            {!user ? <p className="mt-3 text-sm text-zinc-600">Sign in to see projects saved to your account.</p> : null}
+            <ul className="mt-4 space-y-3">
+              {recent.map((project) => (
+                <li key={project.id}>
+                  <article className="flex gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm">
+                    <CoverThumb project={project} />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-sm font-semibold text-zinc-900">{project.title}</h3>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        Updated {when(project.updatedAt)} · {roleLabel(project.role)}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" className={primary} onClick={() => router.push(`/projects/${project.id}`)}>
+                          Open project
+                        </button>
+                        <button type="button" className={quiet} onClick={() => void removeProject(project)}>
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="hidden bg-zinc-300 lg:block" aria-hidden="true" />
+
+          <section className="border-t border-zinc-300 pt-8 lg:border-t-0 lg:pt-0 lg:pl-8" aria-labelledby="shared-with-me">
+            <h2 id="shared-with-me" className="text-lg font-semibold text-zinc-900">
+              Shared with me
+            </h2>
+            {user && sharedWithMe.length === 0 && !loading ? (
+              <p className="mt-3 text-sm text-zinc-600">No projects have been shared with you yet.</p>
+            ) : null}
+            {!user ? <p className="mt-3 text-sm text-zinc-600">Sign in to see projects shared with you.</p> : null}
+            <ul className="mt-4 space-y-3">
+              {sharedWithMe.map((project) => (
+                <li key={project.id} className="rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm">
+                  <h3 className="text-sm font-semibold text-zinc-900">{project.title}</h3>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Shared by {sharedBy(project)} · {when(project.updatedAt)} · {roleLabel(project.role)}
+                  </p>
+                  <button type="button" className={`${primary} mt-3`} onClick={() => router.push(`/projects/${project.id}`)}>
                     Open project
                   </button>
-                  {project.role === "owner" ? (
-                    <button
-                      type="button"
-                      className="rounded-xl border border-zinc-200 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-                      onClick={() => void removeProject(project)}
-                    >
-                      Delete
-                    </button>
-                  ) : null}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
+                </li>
+              ))}
+            </ul>
 
-        <section className="mt-10" aria-labelledby="shared-projects">
-          <h2 id="shared-projects" className="text-lg font-semibold text-zinc-900">
-            Shared Projects
-          </h2>
-          <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            <div className="rounded-2xl border border-zinc-200 p-4">
-              <h3 className="text-sm font-semibold text-zinc-900">Shared with me</h3>
-              {sharedWithMe.length === 0 ? <p className="mt-2 text-sm text-zinc-600">Nothing shared with you yet.</p> : null}
-              <ul className="mt-3 space-y-3">
-                {sharedWithMe.map((project) => (
-                  <li key={project.id}>
-                    <Link href={`/projects/${project.id}`} className="text-sm font-medium text-[#14532d] underline-offset-2 hover:underline">
-                      {project.title}
-                    </Link>
-                    <p className="text-xs text-zinc-500">{roleLabel(project.role)}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-2xl border border-zinc-200 p-4">
-              <h3 className="text-sm font-semibold text-zinc-900">Shared by me</h3>
-              {sharedByMe.length === 0 ? <p className="mt-2 text-sm text-zinc-600">You have not shared a project yet.</p> : null}
-              <ul className="mt-3 space-y-3">
-                {sharedByMe.map((project) => (
-                  <li key={project.id} className="text-sm text-zinc-800">
-                    {project.title}
-                    <p className="text-xs text-zinc-500">{project.memberUids.length - 1} classmate{project.memberUids.length === 2 ? "" : "s"}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-2xl border border-zinc-200 p-4">
-              <h3 className="text-sm font-semibold text-zinc-900">Pending invitations</h3>
-              {incoming.length === 0 && pendingOutgoing.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-600">No pending invitations.</p>
-              ) : null}
-              <ul className="mt-3 space-y-3">
-                {incoming.map((invite) => (
-                  <li key={invite.inviteId} className="text-sm text-zinc-800">
-                    <p>
-                      {invite.fromName} invited you to {invite.projectTitle} as {invite.role}.
-                    </p>
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" className="rounded-lg bg-[#338D11] px-2 py-1 text-xs font-medium text-white" onClick={() => void respond(invite.inviteId, "accept")}>
-                        Accept
+            {incoming.length > 0 || pendingOutgoing.length > 0 ? (
+              <div className="mt-6">
+                <h3 className="text-sm font-semibold text-zinc-900">Invitations</h3>
+                <ul className="mt-3 space-y-3">
+                  {incoming.map((invite) => (
+                    <li key={invite.inviteId} className="text-sm text-zinc-800">
+                      <p>
+                        {invite.fromName} invited you to {invite.projectTitle} as {invite.role}.
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" className={primary} onClick={() => void respond(invite.inviteId, "accept")}>
+                          Accept
+                        </button>
+                        <button type="button" className={quiet} onClick={() => void respond(invite.inviteId, "decline")}>
+                          Decline
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                  {pendingOutgoing.map((invite) => (
+                    <li key={invite.inviteId} className="text-sm text-zinc-800">
+                      <p>
+                        Waiting for {invite.toName} to join {invite.projectTitle} as {invite.role}.
+                      </p>
+                      <button type="button" className={`${quiet} mt-2`} onClick={() => void cancel(invite.inviteId)}>
+                        Cancel
                       </button>
-                      <button type="button" className="rounded-lg border border-zinc-200 px-2 py-1 text-xs" onClick={() => void respond(invite.inviteId, "decline")}>
-                        Decline
-                      </button>
-                    </div>
-                  </li>
-                ))}
-                {pendingOutgoing.map((invite) => (
-                  <li key={invite.inviteId} className="text-sm text-zinc-800">
-                    <p>
-                      Waiting for {invite.toName} to join {invite.projectTitle} as {invite.role}.
-                    </p>
-                    <button type="button" className="mt-2 rounded-lg border border-zinc-200 px-2 py-1 text-xs" onClick={() => void cancel(invite.inviteId)}>
-                      Cancel
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
 
-        {user ? (
-          <section className="mt-10 rounded-2xl border border-zinc-200 p-4" aria-labelledby="find-me">
-            <h2 id="find-me" className="text-sm font-semibold text-zinc-900">
-              Let classmates find you
-            </h2>
-            <p className="mt-1 text-sm text-zinc-600">
-              Off by default. Turning this on lets other signed-in students search your name or email. It does not verify enrolment.
-            </p>
-            <label className="mt-3 flex items-center gap-2 text-sm text-zinc-800">
-              <input
-                type="checkbox"
-                checked={discoverable}
-                onChange={(event) => void saveDiscoverability(event.target.checked)}
-              />
-              Allow name and email search
-            </label>
-            <label className="mt-3 block text-sm text-zinc-700" htmlFor="institution-label">
-              Institution label, optional and not checked
-              <input
-                id="institution-label"
-                value={institutionLabel}
-                onChange={(event) => setInstitutionLabel(event.target.value)}
-                onBlur={() => void saveDiscoverability(discoverable, institutionLabel)}
-                className="mt-1 w-full max-w-md rounded-xl border border-zinc-300 px-3 py-2"
-              />
-            </label>
+            {sharedByMe.length > 0 ? (
+              <div className="mt-6">
+                <h3 className="text-sm font-semibold text-zinc-900">Shared by you</h3>
+                <ul className="mt-2 space-y-2">
+                  {sharedByMe.map((project) => (
+                    <li key={project.id}>
+                      <Link
+                        href={`/projects/${project.id}`}
+                        className="text-sm font-medium text-zinc-900 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                      >
+                        {project.title}
+                      </Link>
+                      <p className="text-xs text-zinc-500">
+                        {project.memberUids.length - 1} classmate{project.memberUids.length === 2 ? "" : "s"} · open the project to change access
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </section>
-        ) : null}
+        </div>
 
-        <section className="mt-10" aria-labelledby="project-templates">
-          <h2 id="project-templates" className="text-lg font-semibold text-zinc-900">
-            Project Templates
+        <section className="mt-10 border-t border-zinc-300 pt-8" aria-labelledby="institution-templates">
+          <h2 id="institution-templates" className="text-lg font-semibold text-zinc-900">
+            Institution Project Templates
           </h2>
-          <p className="mt-1 text-sm text-zinc-600">Choosing a template starts a separate project. Later edits do not change the template.</p>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {INSTITUTION_TEMPLATES.map((template) => (
-              <Link
-                key={template.id}
-                href={`/projects/new?template=${template.id}`}
-                className="rounded-2xl border border-zinc-200 bg-white p-4 hover:border-[#338D11] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-              >
-                <p className="text-xs font-medium uppercase tracking-wide text-[#338D11]">{template.category}</p>
-                <h3 className="mt-1 text-base font-semibold text-zinc-900">{template.title}</h3>
-                <p className="mt-1 text-sm text-zinc-600">{template.description}</p>
-              </Link>
+          <p className="mt-1 max-w-2xl text-sm text-zinc-600">
+            Select a school or college, then choose a template. A new project opens for you to edit. The template itself does not change.
+          </p>
+          <label className="mt-4 block max-w-md text-sm font-medium text-zinc-800" htmlFor="institution-select">
+            School or college
+            <select
+              id="institution-select"
+              value={listing?.id || ""}
+              onChange={(event) => setInstitutionId(event.target.value)}
+              className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-normal text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+            >
+              {INSTITUTION_LISTINGS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.sample ? `${item.name} — sample, not an official listing` : item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {listing?.sample ? <p className="mt-2 max-w-2xl text-sm text-zinc-600">{listing.note}</p> : null}
+          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {templates.map((template) => (
+              <li key={template.id}>
+                <Link
+                  href={`/projects/new?template=${template.id}`}
+                  className="block rounded-2xl border border-zinc-200 bg-white p-4 hover:border-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                >
+                  <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{template.category}</p>
+                  <h3 className="mt-1 text-base font-semibold text-zinc-900">{template.title}</h3>
+                  <p className="mt-1 text-sm text-zinc-600">{template.description}</p>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
+        </section>
+
+        <section className="mt-10 border-t border-zinc-300 pt-8" aria-labelledby="list-institution">
+          <h2 id="list-institution" className="text-lg font-semibold text-zinc-900">
+            Want your institution&apos;s project templates listed?
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
+            Schools and colleges can request free template listings on StudiosisLab. Contact our team and we’ll get back to you.
+          </p>
+          <a
+            href="mailto:business@studiosis.in"
+            className="mt-3 inline-flex text-sm font-medium text-[#14532d] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+          >
+            business@studiosis.in
+          </a>
         </section>
       </div>
     </ProjectShell>

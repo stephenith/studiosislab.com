@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { projectApi } from "@/lib/institutionProjects/clientApi";
+import { readDiscoverability } from "@/lib/institutionProjects/store";
 import type { ProjectRole } from "@/lib/institutionProjects/types";
+import { useAuth } from "@/lib/useAuth";
 
 type Person = { uid: string; displayName: string; emailMasked: string };
 type Member = { role: ProjectRole; name: string };
@@ -21,11 +23,32 @@ export default function ShareDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Person[]>([]);
   const [role, setRole] = useState<"editor" | "viewer">("editor");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [discoverable, setDiscoverable] = useState(false);
+  const [institutionLabel, setInstitutionLabel] = useState("");
+
+  useEffect(() => {
+    if (!user) return;
+    void readDiscoverability(user.uid).then((directory) => {
+      setDiscoverable(directory.discoverable);
+      setInstitutionLabel(directory.institutionLabel);
+    });
+  }, [user]);
+
+  async function saveDiscoverability(next: boolean, label: string) {
+    setDiscoverable(next);
+    setInstitutionLabel(label);
+    try {
+      await projectApi("/api/projects/directory", { discoverable: next, institutionLabel: label });
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update discoverability.");
+    }
+  }
 
   useEffect(() => {
     const value = query.trim();
@@ -155,6 +178,30 @@ export default function ShareDialog({
             </li>
           ))}
         </ul>
+        <div className="mt-5 border-t border-zinc-200 pt-4">
+          <h3 className="text-sm font-medium text-zinc-800">Let classmates find you</h3>
+          <p className="mt-1 text-sm text-zinc-600">
+            Off unless you turn it on. Other signed-in students can then search your name or email. It does not verify enrolment.
+          </p>
+          <label className="mt-3 flex items-center gap-2 text-sm text-zinc-800">
+            <input
+              type="checkbox"
+              checked={discoverable}
+              onChange={(event) => void saveDiscoverability(event.target.checked, institutionLabel)}
+            />
+            Allow name and email search
+          </label>
+          <label className="mt-3 block text-sm text-zinc-700" htmlFor="share-institution-label">
+            Institution label, optional and not checked
+            <input
+              id="share-institution-label"
+              value={institutionLabel}
+              onChange={(event) => setInstitutionLabel(event.target.value)}
+              onBlur={() => void saveDiscoverability(discoverable, institutionLabel)}
+              className="mt-1 w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+            />
+          </label>
+        </div>
         {message ? <p className="mt-3 text-sm text-zinc-700">{message}</p> : null}
       </div>
     </div>

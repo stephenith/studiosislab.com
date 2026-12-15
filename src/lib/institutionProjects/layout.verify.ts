@@ -7,7 +7,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { exportReportPdfBytes } from "./exportPdf";
 import { layoutReport, sourceTextOfBlock } from "./layout";
-import { DEFAULT_MARGINS_MM, emptyCover, type InstitutionReport, type ReportBlock } from "./types";
+import { addBlankPageAfter, deleteReportPage, duplicateReportPage } from "./pageActions";
+import { DEFAULT_MARGINS_MM, emptyCover, newBlockId, type InstitutionReport, type ReportBlock } from "./types";
 
 const TINY_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -130,6 +131,151 @@ assert.ok(breakPage, "manual page break heading missing");
 const headingLine = breakPage!.lines.find((line) => line.blockId === "after-break");
 assert.ok(headingLine && headingLine.y < report.marginsMm.top + 12, "heading after a page break should start near the top");
 assert.equal(breakPage!.lines.some((line) => line.blockId === "para-319"), false);
+
+function letters(value: string): string {
+  return value.replace(/\s+/g, "");
+}
+
+function reportLetters(value: InstitutionReport): string {
+  return letters(value.blocks.filter((block) => block.kind !== "pageBreak" && block.kind !== "image").map((block) => block.text).join(""));
+}
+
+function actionReport(): InstitutionReport {
+  const sentence = "The fictional garden trial recorded rainfall, soil notes, and one careful observation from each student in the group.";
+  return {
+    title: "Fictional page actions",
+    pageSize: "A4",
+    marginsMm: { ...DEFAULT_MARGINS_MM },
+    cover: { ...emptyCover(), institution: "Northwind College", projectTitle: "Fictional page actions", studentName: "Amina Rao" },
+    blocks: [
+      { id: "span", kind: "paragraph", text: Array.from({ length: 40 }, () => sentence).join(" ") },
+      {
+        id: "items",
+        kind: "list",
+        listKind: "number",
+        text: ["First fictional finding", "Second fictional finding", "Third fictional finding", "Fourth fictional finding", "Fifth fictional finding", "Sixth fictional finding"].join("\n"),
+      },
+      { id: "chart", kind: "image", text: "", image: { src: TINY_PNG, storagePath: null, widthMm: 40, heightMm: 20, alt: "Fictional chart" } },
+      { id: "close", kind: "paragraph", text: "The closing paragraph must stay once." },
+    ],
+  };
+}
+
+function blankAt(value: InstitutionReport, pageIndex: number): boolean {
+  const page = layoutReport(value).pages[pageIndex];
+  return Boolean(page && page.placedBlockIds.length === 0 && page.images.length === 0);
+}
+
+const actions = actionReport();
+const actionLayout = layoutReport(actions);
+const added = addBlankPageAfter(actions, 1);
+assert.ok(added, "add page should succeed");
+assert.equal(layoutReport(added!).pages.length, actionLayout.pages.length + 1, "add page should insert one page");
+assert.ok(blankAt(added!, 2), "the inserted page should be blank");
+assert.equal(reportLetters(added!), reportLetters(actions), "add page should keep every letter");
+
+const addedCover = addBlankPageAfter(actions, 0);
+assert.ok(addedCover && blankAt(addedCover, 1), "adding after the cover should leave a blank first body page");
+assert.equal(reportLetters(addedCover!), reportLetters(actions), "cover add should keep the body text");
+
+const copied = duplicateReportPage(actions, 1);
+assert.ok(copied, "duplicate page should succeed");
+const copiedLayout = layoutReport(copied!);
+const originalPageText = letters(actionLayout.pages[1]!.lines.filter((line) => line.blockId !== "page-number").map((line) => line.sourceText).join(""));
+const duplicatePageText = letters(copiedLayout.pages[2]!.lines.filter((line) => line.blockId !== "page-number").map((line) => line.sourceText).join(""));
+assert.equal(duplicatePageText, originalPageText, "duplicate should copy only the selected page");
+assert.ok(copiedLayout.pages.length >= actionLayout.pages.length + 1, "duplicate should add a page");
+assert.equal(deleteReportPage(actions, 0), null, "the cover cannot be deleted");
+assert.equal(deleteReportPage(actions, 1), null, "the first body page cannot be deleted");
+assert.equal(duplicateReportPage(actions, 0), null, "the cover cannot be duplicated");
+
+const removed = deleteReportPage(added!, 2);
+assert.ok(removed, "a blank page can be deleted");
+assert.equal(layoutReport(removed!).pages.length, actionLayout.pages.length, "deleting the blank page restores the page count");
+assert.equal(reportLetters(removed!), reportLetters(actions), "deleting a blank page keeps the text");
+
+const separated: InstitutionReport = {
+  ...actions,
+  blocks: [
+    { id: "head", kind: "paragraph", text: "KEEPHEAD stays on the opening report page." },
+    { id: "break-a", kind: "pageBreak", text: "" },
+    { id: "middle", kind: "paragraph", text: "DELETEMEPAGE belongs on the middle page." },
+    { id: "break-b", kind: "pageBreak", text: "" },
+    { id: "tail", kind: "paragraph", text: "KEEPMELATER stays on the following page." },
+    { id: "list", kind: "list", listKind: "number", text: "Alpha item\nBeta item\nGamma item" },
+    { id: "chart", kind: "image", text: "", image: { src: TINY_PNG, storagePath: null, widthMm: 40, heightMm: 20, alt: "Fictional chart" } },
+  ],
+};
+const separatedLayout = layoutReport(separated);
+const middlePage = separatedLayout.pages.findIndex((page) => page.placedBlockIds.includes("middle"));
+assert.ok(middlePage >= 2, "the middle page should be deletable");
+const dropped = deleteReportPage(separated, middlePage);
+assert.ok(dropped, "a later page can be deleted");
+const droppedLetters = reportLetters(dropped!);
+assert.ok(droppedLetters.includes("KEEPHEAD"), "text on an earlier page stays");
+assert.ok(!droppedLetters.includes("DELETEMEPAGE"), "text on the deleted page is removed");
+assert.ok(droppedLetters.includes("KEEPMELATER"), "text on a later page stays");
+assert.ok(droppedLetters.includes("Alphaitem") && droppedLetters.includes("Gammaitem"), "a later list stays intact");
+assert.ok(dropped!.blocks.some((block) => block.kind === "image"), "a later image stays");
+const droppedList = layoutReport(dropped!).pages.flatMap((page) => page.lines).filter((line) => line.text.startsWith("1. ") || line.text.startsWith("2. ") || line.text.startsWith("3. "));
+assert.equal(droppedList.length, 3, "the remaining list keeps consecutive numbers");
+
+const spanning: InstitutionReport = {
+  ...actions,
+  blocks: [{ id: "span", kind: "paragraph", text: `KEEPHEAD ${"alpha ".repeat(1100)} DELETETAIL ${"beta ".repeat(80)}` }],
+};
+const spanningLayout = layoutReport(spanning);
+const tailPage = spanningLayout.pages.findIndex((page) => page.lines.some((line) => line.sourceText.includes("DELETETAIL")));
+assert.ok(tailPage >= 2, "the tail should land on a later page");
+const trimmed = deleteReportPage(spanning, tailPage);
+assert.ok(trimmed, "a spanned page can be deleted");
+const trimmedLetters = reportLetters(trimmed!);
+assert.ok(trimmedLetters.includes("KEEPHEAD"), "the start of a spanned paragraph stays");
+assert.ok(!trimmedLetters.includes("DELETETAIL"), "the deleted part of a spanned paragraph is removed");
+
+const shortPage: InstitutionReport = {
+  ...actions,
+  blocks: [
+    { id: "lead", kind: "paragraph", text: "SHORTPAGE stays on its own page." },
+    { id: "tall-chart", kind: "image", text: "", image: { src: TINY_PNG, storagePath: null, widthMm: 40, heightMm: 400, alt: "Tall fictional chart" } },
+  ],
+};
+const shortLayout = layoutReport(shortPage);
+assert.equal(shortLayout.pages[1]!.images.length, 0, "a tall image should move to the following page");
+const shortCopy = duplicateReportPage(shortPage, 1);
+assert.ok(shortCopy, "a short page should duplicate");
+const shortCopyLayout = layoutReport(shortCopy!);
+assert.ok(shortCopyLayout.pages[2]!.lines.some((line) => line.sourceText.includes("SHORTPAGE")), "the duplicate should keep the short page text");
+assert.equal(shortCopyLayout.pages[2]!.images.length, 0, "the duplicate should not take the following image");
+assert.equal(shortCopy!.blocks.filter((block) => block.kind === "image").length, 1, "the following image should stay once");
+
+const listText = Array.from({ length: 90 }, (_, index) => `Kept item ${String(index + 1).padStart(2, "0")}`).join("\n");
+const longList: InstitutionReport = { ...actions, blocks: [{ id: "long-list", kind: "list" as const, listKind: "number" as const, text: listText }] };
+const longLayout = layoutReport(longList);
+const listMiddle = longLayout.pages.findIndex((page, index) => index >= 2 && page.lines.some((line) => line.blockId === "long-list"));
+assert.ok(listMiddle >= 2, "a long list should reach a deletable page");
+const removedItem = longLayout.pages[listMiddle]!.lines.find((line) => line.sourceText.startsWith("Kept item"))!.sourceText;
+const earlierItem = longLayout.pages[1]!.lines.find((line) => line.sourceText.startsWith("Kept item"))!.sourceText;
+const laterLine = longLayout.pages[listMiddle + 1]?.lines.find((line) => /^\d+\. Kept item/.test(line.text));
+const deletedList = deleteReportPage(longList, listMiddle);
+assert.ok(deletedList, "a page in a long list should delete");
+const deletedListLetters = reportLetters(deletedList!);
+assert.ok(deletedListLetters.includes(letters(earlierItem)), "an earlier list item stays");
+assert.ok(!deletedListLetters.includes(letters(removedItem)), "a list item on the deleted page is removed");
+if (laterLine) {
+  const laterItem = laterLine.sourceText;
+  const laterNumber = laterLine.text.slice(0, laterLine.text.indexOf("."));
+  assert.ok(deletedListLetters.includes(letters(laterItem)), "a later list item stays");
+  const renumbered = layoutReport(deletedList!);
+  assert.ok(renumbered.pages.some((page) => page.lines.some((line) => line.text.startsWith(`${laterNumber}. `))), "a later list item keeps its number");
+}
+
+const numbered = layoutReport({
+  ...actions,
+  blocks: [{ id: newBlockId(), kind: "list", listKind: "number", listStart: 4, text: "Fourth kept item\nFifth kept item" }],
+});
+assert.ok(numbered.pages[1]!.lines.some((line) => line.text.startsWith("4. ")), "a saved list start should keep its number");
+assert.ok(numbered.pages[1]!.lines.some((line) => line.text.startsWith("5. ")), "the next list item should follow the saved start");
 
 const wide = layoutReport({ ...report, marginsMm: { top: 32, right: 32, bottom: 32, left: 32 } });
 assert.ok(wide.pages.length > layout.pages.length, "larger margins should add pages");

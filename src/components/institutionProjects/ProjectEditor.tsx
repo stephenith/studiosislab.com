@@ -9,6 +9,7 @@ import { projectApi } from "@/lib/institutionProjects/clientApi";
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
 import { layoutReport } from "@/lib/institutionProjects/layout";
+import { addBlankPageAfter, deleteReportPage, duplicateReportPage } from "@/lib/institutionProjects/pageActions";
 import { roleAllows } from "@/lib/institutionProjects/permissions";
 import {
   createInstitutionProject,
@@ -371,6 +372,56 @@ export default function ProjectEditor({
     updateBlock(active.id, { image: { ...active.image, widthMm: width, heightMm: Math.round(width * ratio * 10) / 10 } });
   }
 
+  function scrollToPage(index: number) {
+    requestAnimationFrame(() => {
+      document.getElementById(`report-page-${index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
+  function addSelectedPage() {
+    if (!report || !canEdit) return;
+    const next = addBlankPageAfter(report, selectedPage);
+    if (!next) {
+      setMessage("A blank page could not be added there without changing the other pages.");
+      return;
+    }
+    mark(() => next);
+    const nextPage = selectedPage + 1;
+    setSelectedPage(nextPage);
+    setPanel("page");
+    setActiveId(null);
+    scrollToPage(nextPage);
+  }
+
+  function deleteSelectedPage() {
+    if (!report || !canEdit || selectedPage < 2) return;
+    if (!window.confirm("Delete this page? The text and images on it will be removed. Other pages stay.")) return;
+    const next = deleteReportPage(report, selectedPage);
+    if (!next) return;
+    const count = layoutReport(next).pages.length;
+    mark(() => next);
+    const nearby = Math.min(selectedPage, Math.max(0, count - 1));
+    setSelectedPage(nearby);
+    setPanel("page");
+    setActiveId(null);
+    scrollToPage(nearby);
+  }
+
+  function duplicateSelectedPage() {
+    if (!report || !canEdit || selectedPage <= 0) return;
+    const next = duplicateReportPage(report, selectedPage);
+    if (!next) {
+      setMessage("That page could not be duplicated without copying the following pages.");
+      return;
+    }
+    mark(() => next);
+    const nextPage = selectedPage + 1;
+    setSelectedPage(nextPage);
+    setPanel("page");
+    setActiveId(null);
+    scrollToPage(nextPage);
+  }
+
   function deleteImage() {
     if (!active || active.kind !== "image") return;
     const id = active.id;
@@ -496,9 +547,6 @@ export default function ProjectEditor({
             Add image
             <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "page")} />
           </label>
-          <button type="button" className={`${quiet} w-full`} disabled={!canEdit} onClick={() => insertAfter({ id: newBlockId(), kind: "pageBreak", text: "" })}>
-            Insert page break
-          </button>
           {role === "owner" && projectId ? (
             <button type="button" className={`${quiet} w-full`} onClick={() => void removeProject()}>
               Delete project
@@ -757,6 +805,11 @@ export default function ProjectEditor({
                 <ReportCanvas
                   layout={layout}
                   activeBlockId={canEdit ? activeId : null}
+                  selectedPage={selectedPage}
+                  canEdit={canEdit}
+                  onAddPage={addSelectedPage}
+                  onDeletePage={deleteSelectedPage}
+                  onDuplicatePage={duplicateSelectedPage}
                   onSelectBlock={(blockId, pageIndex) => {
                     setSelectedPage(pageIndex);
                     if (blockId === "cover") {

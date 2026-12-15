@@ -23,6 +23,9 @@ export type LaidLine = {
   align: TextAlign;
   fontFamily: ReportFont;
   charSpaceMm: number;
+  itemIndex: number;
+  from: number;
+  to: number;
 };
 
 export type LaidMark = { x: number; y: number; widthMm: number };
@@ -45,6 +48,8 @@ export type LaidPage = {
   lines: LaidLine[];
   images: LaidImage[];
   rules: LaidMark[];
+  placedBlockIds: string[];
+  openedByBlock: number | null;
 };
 
 export type ReportLayout = {
@@ -108,15 +113,20 @@ export function createJsPdfMeasure(): { pdf: jsPDF; measure: Measure } {
   return { pdf, measure };
 }
 
-type Wrapped = { sourceText: string; start: number; end: number };
+type Wrapped = { sourceText: string; start: number; end: number; next: number };
+
+export function listItems(text: string): string[] {
+  const items = text.split(/\n/).filter((item) => item.length > 0);
+  return items.length ? items : [""];
+}
 
 function wrapSource(text: string, maxWidth: number, sizePt: number, style: FontStyleName, measure: Measure, font: ReportFont = "helvetica"): Wrapped[] {
-  if (!text) return [{ sourceText: "", start: 0, end: 0 }];
+  if (!text) return [{ sourceText: "", start: 0, end: 0, next: 0 }];
   const lines: Wrapped[] = [];
   let index = 0;
   while (index < text.length) {
     if (text[index] === "\n") {
-      lines.push({ sourceText: "", start: index, end: index });
+      lines.push({ sourceText: "", start: index, end: index, next: index + 1 });
       index += 1;
       continue;
     }
@@ -132,21 +142,21 @@ function wrapSource(text: string, maxWidth: number, sizePt: number, style: FontS
     if (end >= text.length || text[end] === "\n") {
       const raw = text.slice(index, end);
       const trimmed = raw.replace(/[ \t]+$/g, "");
-      lines.push({ sourceText: trimmed, start: index, end: index + trimmed.length });
-      index = text[end] === "\n" ? end : end;
+      lines.push({ sourceText: trimmed, start: index, end: index + trimmed.length, next: end });
+      index = end;
       continue;
     }
     if (lastBreak > index) {
       const trimmed = text.slice(index, lastBreak).replace(/[ \t]+$/g, "");
-      lines.push({ sourceText: trimmed, start: index, end: index + trimmed.length });
+      lines.push({ sourceText: trimmed, start: index, end: index + trimmed.length, next: lastBreak + 1 });
       index = lastBreak + 1;
       continue;
     }
     const cut = Math.max(index + 1, end - 1);
-    lines.push({ sourceText: text.slice(index, cut), start: index, end: cut });
+    lines.push({ sourceText: text.slice(index, cut), start: index, end: cut, next: cut });
     index = cut;
   }
-  return lines.length ? lines : [{ sourceText: "", start: 0, end: 0 }];
+  return lines.length ? lines : [{ sourceText: "", start: 0, end: 0, next: 0 }];
 }
 
 function alignX(align: TextAlign, marginLeft: number, contentWidth: number, textWidth: number, indent: number): number {
@@ -155,8 +165,15 @@ function alignX(align: TextAlign, marginLeft: number, contentWidth: number, text
   return marginLeft + indent;
 }
 
-function laidLine(partial: Omit<LaidLine, "fontFamily" | "charSpaceMm"> & { fontFamily?: ReportFont; charSpaceMm?: number }): LaidLine {
-  return { fontFamily: partial.fontFamily || "helvetica", charSpaceMm: partial.charSpaceMm || 0, ...partial };
+function laidLine(partial: Omit<LaidLine, "fontFamily" | "charSpaceMm" | "itemIndex" | "from" | "to"> & Partial<Pick<LaidLine, "fontFamily" | "charSpaceMm" | "itemIndex" | "from" | "to">>): LaidLine {
+  return {
+    fontFamily: partial.fontFamily || "helvetica",
+    charSpaceMm: partial.charSpaceMm || 0,
+    itemIndex: partial.itemIndex || 0,
+    from: partial.from || 0,
+    to: partial.to || 0,
+    ...partial,
+  };
 }
 
 export function layoutReport(report: InstitutionReport, measure: Measure = createJsPdfMeasure().measure): ReportLayout {
@@ -167,13 +184,13 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
   const contentBottom = pageHeight - margins.bottom;
   const pages: LaidPage[] = [];
 
-  const startPage = (kind: "cover" | "body"): LaidPage => {
-    const page: LaidPage = { index: pages.length, kind, lines: [], images: [], rules: [] };
+  const startPage = (kind: "cover" | "body", openedByBlock: number | null): LaidPage => {
+    const page: LaidPage = { index: pages.length, kind, lines: [], images: [], rules: [], placedBlockIds: [], openedByBlock };
     pages.push(page);
     return page;
   };
 
-  const cover = startPage("cover");
+  const cover = startPage("cover", null);
   let cursor = margins.top;
   const coverBottom = Math.min(contentBottom, 252);
   if (report.cover.logoSrc) {
@@ -231,21 +248,27 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
   placeCoverRow(`Department: ${report.cover.department || "—"}`, 11, "normal", 1.5);
   placeCoverRow(`Academic year: ${report.cover.academicYear || "—"}`, 11, "normal", 1.5);
 
-  let page = startPage("body");
+  let page = startPage("body", null);
   cursor = margins.top;
   let bodyHasContent = false;
 
-  const newBodyPage = () => {
-    page = startPage("body");
+  const noteBlock = (blockId: string) => {
+    if (!blockId || blockId === "page-number" || blockId === "cover") return;
+    if (!page.placedBlockIds.includes(blockId)) page.placedBlockIds.push(blockId);
+  };
+
+  const newBodyPage = (openedByBlock: number | null) => {
+    page = startPage("body", openedByBlock);
     cursor = margins.top;
     bodyHasContent = false;
   };
 
   const placeLine = (line: LaidLine, height: number) => {
     if (cursor + height > contentBottom && bodyHasContent) {
-      newBodyPage();
+      newBodyPage(null);
     }
     line.y = cursor + line.fontSizePt * PT_TO_MM;
+    noteBlock(line.blockId);
     page.lines.push(line);
     cursor += height;
     bodyHasContent = true;
@@ -253,14 +276,14 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
 
   report.blocks.forEach((block, blockIndex) => {
     if (block.kind === "pageBreak") {
-      if (bodyHasContent) newBodyPage();
+      newBodyPage(blockIndex);
       return;
     }
     if (block.kind === "image" && block.image?.src) {
       const scale = Math.min(1, contentWidth / block.image.widthMm, (contentBottom - margins.top) / block.image.heightMm);
       const width = block.image.widthMm * scale;
       const height = block.image.heightMm * scale;
-      if (cursor + height > contentBottom && bodyHasContent) newBodyPage();
+      if (cursor + height > contentBottom && bodyHasContent) newBodyPage(null);
       const image: LaidImage = {
         blockId: block.id,
         src: block.image.src,
@@ -270,6 +293,7 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
         widthMm: width,
         heightMm: height,
       };
+      noteBlock(block.id);
       page.images.push(image);
       cursor += height + 3;
       bodyHasContent = true;
@@ -284,10 +308,10 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
     if (block.kind === "heading" && bodyHasContent) {
       if (cursor + 3 + height <= contentBottom) cursor += 3;
     }
-    const items = block.kind === "list" ? block.text.split(/\n/).filter((item) => item.length > 0) : [block.text];
-    const listItems = items.length ? items : [""];
-    listItems.forEach((item, itemIndex) => {
-      const prefix = block.kind === "list" ? (block.listKind === "number" ? `${itemIndex + 1}. ` : "• ") : "";
+    const items = block.kind === "list" ? listItems(block.text) : [block.text];
+    const numberStart = block.listStart && block.listStart > 0 ? block.listStart : 1;
+    items.forEach((item, itemIndex) => {
+      const prefix = block.kind === "list" ? (block.listKind === "number" ? `${numberStart + itemIndex}. ` : "• ") : "";
       const indent = block.kind === "list" ? 8 : 0;
       const available = Math.max(10, contentWidth - indent);
       const wrapped = wrapSource(item, available, size, style, measure, font);
@@ -308,6 +332,9 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
           widthMm: width,
           align,
           fontFamily: font,
+          itemIndex,
+          from: piece.start,
+          to: piece.next,
         });
         if (lineIndex > 0 && (align === "left" || align === "justify")) line.x = margins.left + indent;
         if (align === "justify" && !last && drawn.length > 1) {

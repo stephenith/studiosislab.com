@@ -1,0 +1,207 @@
+import { layoutReport, listItems, type LaidLine, type ReportLayout } from "./layout";
+import { newBlockId, type InstitutionReport, type ReportBlock } from "./types";
+
+function breakBlock(): ReportBlock {
+  return { id: newBlockId(), kind: "pageBreak", text: "" };
+}
+
+function cloneBlock(block: ReportBlock): ReportBlock {
+  return { ...block, id: newBlockId(), image: block.image ? { ...block.image } : undefined };
+}
+
+function insertBlocks(report: InstitutionReport, index: number, blocks: ReportBlock[]): InstitutionReport {
+  const next = [...report.blocks];
+  next.splice(Math.max(0, Math.min(index, next.length)), 0, ...blocks);
+  return { ...report, blocks: next };
+}
+
+function isBlank(layout: ReportLayout, pageIndex: number): boolean {
+  const page = layout.pages[pageIndex];
+  return Boolean(page && page.placedBlockIds.length === 0 && page.images.length === 0);
+}
+
+function listStartOf(block: ReportBlock): number {
+  return block.listStart && block.listStart > 0 ? block.listStart : 1;
+}
+
+function joinedSlices(source: string, lines: LaidLine[]): string {
+  const sorted = [...lines].sort((left, right) => left.from - right.from || left.to - right.to);
+  return sorted.map((line) => source.slice(line.from, line.to)).join("");
+}
+
+function linesFor(layout: ReportLayout, blockId: string, pageIndex?: number): Array<LaidLine & { page: number }> {
+  return layout.pages.flatMap((page, index) => {
+    if (pageIndex !== undefined && index !== pageIndex) return [];
+    return page.lines.filter((line) => line.blockId === blockId).map((line) => ({ ...line, page: index }));
+  });
+}
+
+function sliceList(block: ReportBlock, lines: LaidLine[], reuseId: string | null): ReportBlock[] {
+  const items = listItems(block.text);
+  const start = listStartOf(block);
+  const grouped = new Map<number, LaidLine[]>();
+  for (const line of lines) {
+    const bucket = grouped.get(line.itemIndex) || [];
+    bucket.push(line);
+    grouped.set(line.itemIndex, bucket);
+  }
+  const indexes = [...grouped.keys()].sort((left, right) => left - right);
+  const blocks: ReportBlock[] = [];
+  let pending: string[] = [];
+  let pendingStart = start;
+  const flush = () => {
+    if (!pending.length) return;
+    blocks.push({ ...block, id: blocks.length === 0 && reuseId ? reuseId : newBlockId(), text: pending.join("\n"), listStart: pendingStart });
+    pending = [];
+  };
+  for (const index of indexes) {
+    const item = items[index] || "";
+    const itemLines = grouped.get(index) || [];
+    const text = joinedSlices(item, itemLines);
+    const first = [...itemLines].sort((left, right) => left.from - right.from)[0];
+    if (first && first.from > 0) {
+      flush();
+      blocks.push({
+        ...block,
+        id: blocks.length === 0 && reuseId ? reuseId : newBlockId(),
+        kind: "paragraph",
+        text,
+        listKind: undefined,
+        listStart: undefined,
+      });
+      continue;
+    }
+    if (!pending.length) pendingStart = start + index;
+    pending.push(text);
+  }
+  flush();
+  return blocks;
+}
+
+function splitContinuingBlock(block: ReportBlock, layout: ReportLayout, pageIndex: number): ReportBlock[] | null {
+  const pageLines = layout.pages[pageIndex]?.lines.filter((line) => line.blockId === block.id) || [];
+  if (!pageLines.length) return null;
+  const last = pageLines[pageLines.length - 1];
+  if (!last) return null;
+  if (block.kind === "list") {
+    const items = listItems(block.text);
+    const item = items[last.itemIndex] || "";
+    const head = item.slice(0, last.to);
+    const tail = item.slice(last.to);
+    const kept = [...items.slice(0, last.itemIndex), ...(head ? [head] : [])];
+    const later = items.slice(last.itemIndex + 1);
+    const rest: ReportBlock[] = [];
+    if (tail) {
+      rest.push({ ...block, id: newBlockId(), kind: "paragraph", text: tail, listKind: undefined, listStart: undefined });
+    }
+    if (later.length) {
+      rest.push({ ...block, id: newBlockId(), text: later.join("\n"), listStart: listStartOf(block) + last.itemIndex + 1 });
+    }
+    if (!kept.length || !rest.length) return null;
+    const visible = [...kept, tail, ...later].join("");
+    if (visible.replace(/\s+/g, "") !== items.join("").replace(/\s+/g, "")) return null;
+    return [{ ...block, text: kept.join("\n") }, ...rest];
+  }
+  const kept = block.text.slice(0, last.to);
+  const rest = block.text.slice(last.to);
+  if (!kept || !rest) return null;
+  if (`${kept}${rest}` !== block.text) return null;
+  return [{ ...block, text: kept }, { ...block, id: newBlockId(), text: rest }];
+}
+
+function splitPageTail(report: InstitutionReport, pageIndex: number): { report: InstitutionReport; insertAt: number } | null {
+  const layout = layoutReport(report);
+  const page = layout.pages[pageIndex];
+  if (!page) return null;
+  if (page.kind === "cover") return { report, insertAt: 0 };
+  if (!page.placedBlockIds.length) {
+    const next = layout.pages[pageIndex + 1];
+    if (next?.openedByBlock != null) return { report, insertAt: next.openedByBlock };
+    return { report, insertAt: report.blocks.length };
+  }
+  const lastId = page.placedBlockIds[page.placedBlockIds.length - 1];
+  const blockIndex = report.blocks.findIndex((block) => block.id === lastId);
+  if (blockIndex < 0) return null;
+  const continues = layout.pages.some((candidate, index) => index > pageIndex && candidate.placedBlockIds.includes(lastId || ""));
+  if (!continues) return { report, insertAt: blockIndex + 1 };
+  const parts = splitContinuingBlock(report.blocks[blockIndex]!, layout, pageIndex);
+  if (!parts) return null;
+  const blocks = [...report.blocks];
+  blocks.splice(blockIndex, 1, ...parts);
+  return { report: { ...report, blocks }, insertAt: blockIndex + 1 };
+}
+
+export function addBlankPageAfter(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
+  const prepared = splitPageTail(report, pageIndex);
+  if (!prepared) return null;
+  const before = layoutReport(prepared.report).pages.length;
+  const once = insertBlocks(prepared.report, prepared.insertAt, [breakBlock()]);
+  const onceLayout = layoutReport(once);
+  if (isBlank(onceLayout, pageIndex + 1) && onceLayout.pages.length === before + 1) return once;
+  const twice = insertBlocks(once, prepared.insertAt, [breakBlock()]);
+  const twiceLayout = layoutReport(twice);
+  if (isBlank(twiceLayout, pageIndex + 1) && twiceLayout.pages.length === before + 1) return twice;
+  return null;
+}
+
+export function duplicateReportPage(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
+  if (pageIndex <= 0) return null;
+  const prepared = splitPageTail(report, pageIndex);
+  if (!prepared) return null;
+  const layout = layoutReport(prepared.report);
+  const ids = layout.pages[pageIndex]?.placedBlockIds || [];
+  if (!ids.length) return addBlankPageAfter(report, pageIndex);
+  const clones = ids.flatMap((id) => {
+    const block = prepared.report.blocks.find((item) => item.id === id);
+    return block ? [cloneBlock(block)] : [];
+  });
+  if (!clones.length) return null;
+  const cloneIds = new Set(clones.map((block) => block.id));
+  let next = insertBlocks(prepared.report, prepared.insertAt, [breakBlock(), ...clones]);
+  const duplicatePage = layoutReport(next).pages[pageIndex + 1];
+  const leaked = Boolean(
+    duplicatePage &&
+      (duplicatePage.placedBlockIds.some((id) => !cloneIds.has(id)) || duplicatePage.images.some((image) => !cloneIds.has(image.blockId))),
+  );
+  if (leaked) next = insertBlocks(next, prepared.insertAt + 1 + clones.length, [breakBlock()]);
+  return next;
+}
+
+export function deleteReportPage(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
+  if (pageIndex < 2) return null;
+  const layout = layoutReport(report);
+  const page = layout.pages[pageIndex];
+  if (!page || page.kind !== "body") return null;
+  const blocks: ReportBlock[] = [];
+  report.blocks.forEach((block, index) => {
+    if (index === page.openedByBlock) return;
+    if (block.kind === "pageBreak") {
+      blocks.push(block);
+      return;
+    }
+    if (block.kind === "image") {
+      if (page.images.some((image) => image.blockId === block.id)) return;
+      blocks.push(block);
+      return;
+    }
+    const owned = linesFor(layout, block.id);
+    if (!owned.length) {
+      blocks.push(block);
+      return;
+    }
+    const onPage = owned.some((line) => line.page === pageIndex);
+    if (!onPage) {
+      blocks.push(block);
+      return;
+    }
+    const kept = owned.filter((line) => line.page !== pageIndex);
+    if (!kept.length) return;
+    if (block.kind === "list") {
+      const pieces = sliceList(block, kept, block.id);
+      blocks.push(...pieces);
+      return;
+    }
+    blocks.push({ ...block, text: joinedSlices(block.text, kept) });
+  });
+  return { ...report, blocks };
+}

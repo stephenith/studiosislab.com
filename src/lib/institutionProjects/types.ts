@@ -42,6 +42,8 @@ export type ReportBlock = {
   text: string;
   level?: 1 | 2;
   listKind?: "bullet" | "number";
+  /** First visible number for a numbered list. Omitted lists start at 1. */
+  listStart?: number;
   align?: TextAlign;
   fontFamily?: ReportFont;
   bold?: boolean;

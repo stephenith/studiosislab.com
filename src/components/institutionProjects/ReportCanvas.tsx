@@ -1,5 +1,6 @@
 "use client";
 
+import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { coverWaves, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
 
@@ -34,28 +35,46 @@ function fontStyle(style: string) {
   return style === "italic" || style === "bolditalic" ? "italic" : "normal";
 }
 
+const pageButton =
+  "inline-flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-sm hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-40";
+
 export default function ReportCanvas({
   layout,
   activeBlockId,
+  selectedPage,
+  canEdit,
   onSelectBlock,
   onSelectPage,
+  onAddPage,
+  onDeletePage,
+  onDuplicatePage,
   activeEditor,
 }: {
   layout: ReportLayout;
   activeBlockId: string | null;
+  selectedPage: number;
+  canEdit: boolean;
   onSelectBlock: (blockId: string, pageIndex: number) => void;
   onSelectPage: (pageIndex: number) => void;
+  onAddPage: () => void;
+  onDeletePage: () => void;
+  onDuplicatePage: () => void;
   activeEditor?: { pageIndex: number; node: ReactNode } | null;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-[920px] flex-col gap-10 px-4 py-8">
+    <div className="mx-auto flex w-full max-w-[920px] flex-col gap-4 px-4 py-8">
       {layout.pages.map((page) => (
         <ScaledPage
           key={page.index}
           page={page}
+          selected={page.index === selectedPage}
+          canEdit={canEdit}
           activeBlockId={activeBlockId}
           onSelectBlock={onSelectBlock}
           onSelectPage={onSelectPage}
+          onAddPage={onAddPage}
+          onDeletePage={onDeletePage}
+          onDuplicatePage={onDuplicatePage}
           activeEditor={activeEditor?.pageIndex === page.index ? activeEditor.node : null}
         />
       ))}
@@ -65,15 +84,25 @@ export default function ReportCanvas({
 
 function ScaledPage({
   page,
+  selected,
+  canEdit,
   activeBlockId,
   onSelectBlock,
   onSelectPage,
+  onAddPage,
+  onDeletePage,
+  onDuplicatePage,
   activeEditor,
 }: {
   page: LaidPage;
+  selected: boolean;
+  canEdit: boolean;
   activeBlockId: string | null;
   onSelectBlock: (blockId: string, pageIndex: number) => void;
   onSelectPage: (pageIndex: number) => void;
+  onAddPage: () => void;
+  onDeletePage: () => void;
+  onDuplicatePage: () => void;
   activeEditor?: ReactNode;
 }) {
   const [scale, setScale] = useState(1);
@@ -102,7 +131,8 @@ function ScaledPage({
       <article
         id={`report-page-${page.index}`}
         aria-label={page.kind === "cover" ? "Cover page" : `Page ${page.index + 1}`}
-        className="relative mx-auto overflow-hidden bg-white shadow-md ring-1 ring-zinc-200"
+        aria-current={selected ? "page" : undefined}
+        className={`relative mx-auto overflow-hidden bg-white shadow-md ${selected ? "ring-2 ring-[#86EFAC]" : "ring-1 ring-zinc-200"}`}
         style={{ width: width ? Math.min(width, pagePx) : "100%", height: pageHeight || undefined }}
       >
         <div
@@ -178,6 +208,49 @@ function ScaledPage({
           })}
         </div>
       </article>
+      <div className="flex h-14 items-center justify-center gap-3">
+        {selected ? (
+          <PageControls
+            page={page}
+            canEdit={canEdit}
+            onAddPage={onAddPage}
+            onDeletePage={onDeletePage}
+            onDuplicatePage={onDuplicatePage}
+          />
+        ) : null}
+      </div>
     </div>
+  );
+}
+
+function PageControls({
+  page,
+  canEdit,
+  onAddPage,
+  onDeletePage,
+  onDuplicatePage,
+}: {
+  page: LaidPage;
+  canEdit: boolean;
+  onAddPage: () => void;
+  onDeletePage: () => void;
+  onDuplicatePage: () => void;
+}) {
+  const cover = page.kind === "cover";
+  const firstBody = page.index === 1;
+  const deleteTitle = !canEdit ? "Viewers cannot edit pages" : cover ? "The cover stays with the report." : firstBody ? "The first report page stays with the report." : "Delete page";
+  const duplicateTitle = !canEdit ? "Viewers cannot edit pages" : cover ? "A report has one cover." : "Duplicate page";
+  return (
+    <>
+      <button type="button" className={pageButton} title={canEdit ? "Add page" : "Viewers cannot edit pages"} aria-label="Add page" disabled={!canEdit} onClick={onAddPage}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button type="button" className={pageButton} title={deleteTitle} aria-label="Delete page" disabled={!canEdit || cover || firstBody} onClick={onDeletePage}>
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button type="button" className={pageButton} title={duplicateTitle} aria-label="Duplicate page" disabled={!canEdit || cover} onClick={onDuplicatePage}>
+        <Copy className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </>
   );
 }

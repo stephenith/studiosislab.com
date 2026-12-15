@@ -7,7 +7,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { exportReportPdfBytes } from "./exportPdf";
 import { layoutReport, sourceTextOfBlock } from "./layout";
-import { addBlankPageAfter, deleteReportPage, duplicateReportPage } from "./pageActions";
+import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "./pageActions";
+import { pixabayImageUrl } from "./pixabay";
 import { createReportFromTemplate } from "./templates";
 import { DEFAULT_MARGINS_MM, emptyCover, newBlockId, type InstitutionReport, type ReportBlock } from "./types";
 
@@ -330,20 +331,75 @@ function verifyBlankAndTemplates() {
   assert.equal(blank.coverHidden, true);
   assert.equal(blank.cover.projectTitle, "");
   assert.equal(blank.blocks.length, 1);
-  assert.equal(blank.blocks[0]?.kind, "paragraph");
-  assert.equal(blank.blocks[0]?.text, "");
+  assert.equal(blank.blocks[0]?.kind, "heading");
+  assert.equal(blank.blocks[0]?.level, 1);
+  assert.equal(blank.blocks[0]?.text, "New project");
+  assert.equal(blank.blocks[0]?.fontSizePt, 22);
+  assert.equal(blank.blocks[0]?.bold, true);
+  assert.equal(blank.blocks[0]?.align, "left");
   const blankLayout = layoutReport(blank);
   assert.equal(blankLayout.pages.length, 1, "a new blank project is one page");
   assert.equal(blankLayout.pages[0]?.kind, "body");
   assert.equal(blankLayout.pages[0]?.rules.length, 0, "a blank page has no cover rules");
+  const titleLine = blankLayout.pages[0]?.lines.find((line) => line.text.includes("New project"));
+  assert.equal(titleLine?.fontSizePt, 22, "the default title is 22pt");
+  assert.equal(titleLine?.fontStyle, "bold", "the default title is bold");
   const blankPainted = blankLayout.pages.flatMap((page) => page.lines).map((line) => line.text).join("\n");
   for (const label of ["Institution", "Project Report", "Student name", "Supervisor", "Student ID", "Course", "Department", "Academic year", "Untitled project"]) {
     assert.equal(blankPainted.includes(label), false, `blank page must not paint ${label}`);
   }
+  assert.ok(blankPainted.includes("New project"), "a blank page shows the editable title");
   assert.ok(blankPainted.includes("Page 1"), "a blank page keeps the page number");
   const blankPdf = Buffer.from(exportReportPdfBytes(blank)).toString("latin1");
   assert.equal(blankPdf.includes("Project Report"), false, "a blank pdf must not contain the cover subtitle");
   assert.equal(blankPdf.includes("Untitled project"), false, "the header title must not be written into a blank pdf");
+  assert.ok(blankPdf.includes("New project"), "the default title is included in the pdf");
+  const afterTitle = insertReportBlock(blank, 0, { id: "body-added", kind: "paragraph", text: "Body text", align: "left", fontSizePt: 11 }, blank.blocks[0]?.id || null);
+  assert.deepEqual(afterTitle.blocks.map((block) => block.text), ["New project", "Body text"], "a selected title inserts the next block after it");
+  const atPageEnd = insertReportBlock(blank, 0, { id: "end-added", kind: "heading", text: "Heading 2", level: 2, bold: true, fontSizePt: 14 }, null);
+  assert.equal(atPageEnd.blocks.at(-1)?.text, "Heading 2", "an empty selection inserts at the end of the page");
+  const sizes = layoutReport({
+    title: "Heading sizes",
+    pageSize: "A4",
+    marginsMm: { ...DEFAULT_MARGINS_MM },
+    cover: emptyCover(),
+    coverHidden: true,
+    blocks: [
+      { id: "h1", kind: "heading", text: "Heading 1", level: 1 },
+      { id: "h2", kind: "heading", text: "Heading 2", level: 2 },
+      { id: "h3", kind: "heading", text: "Heading 3", level: 3 },
+      { id: "legacy", kind: "heading", text: "Legacy heading" },
+      { id: "body", kind: "paragraph", text: "Body text", fontSizePt: 11 },
+    ],
+  });
+  const sizeOf = (text: string) => sizes.pages.flatMap((page) => page.lines).find((line) => line.text === text);
+  assert.equal(sizeOf("Heading 1")?.fontSizePt, 16);
+  assert.equal(sizeOf("Heading 2")?.fontSizePt, 14);
+  assert.equal(sizeOf("Heading 3")?.fontSizePt, 12);
+  assert.equal(sizeOf("Heading 3")?.fontStyle, "bold");
+  assert.equal(sizeOf("Legacy heading")?.fontSizePt, 16, "a saved heading without a level stays 16pt");
+  assert.equal(sizeOf("Body text")?.fontSizePt, 11);
+  const long = Array.from({ length: 220 }, () => "Fictional observation sentence for pagination.").join(" ");
+  const spanning: InstitutionReport = {
+    title: "Spanning",
+    pageSize: "A4",
+    marginsMm: { ...DEFAULT_MARGINS_MM },
+    cover: emptyCover(),
+    coverHidden: true,
+    blocks: [{ id: "long", kind: "paragraph", text: long, fontSizePt: 11 }],
+  };
+  assert.ok(layoutReport(spanning).pages.length > 1, "the fixture paragraph spans pages");
+  const splitInsert = insertReportBlock(spanning, 0, { id: "added", kind: "paragraph", text: "Inserted heading line", fontSizePt: 11 }, null);
+  const addedAt = splitInsert.blocks.findIndex((block) => block.id === "added");
+  assert.ok(addedAt > 0 && addedAt < splitInsert.blocks.length - 1, "a full page inserts before the text that continues");
+  assert.equal(splitInsert.blocks.filter((block) => block.id !== "added").map((block) => block.text).join(""), long);
+  const wholeBlock = insertReportBlock(spanning, 0, { id: "after-all", kind: "paragraph", text: "After the paragraph", fontSizePt: 11 }, "long");
+  assert.deepEqual(wholeBlock.blocks.map((block) => block.id), ["long", "after-all"]);
+  assert.equal(pixabayImageUrl("https://cdn.pixabay.com/photo/example.jpg")?.hostname, "cdn.pixabay.com");
+  assert.equal(pixabayImageUrl("https://pixabay.com/get/example.jpg")?.hostname, "pixabay.com");
+  assert.equal(pixabayImageUrl("https://example.com/a.jpg"), null);
+  assert.equal(pixabayImageUrl("http://cdn.pixabay.com/a.jpg"), null);
+  assert.equal(pixabayImageUrl("https://user:pass@cdn.pixabay.com/a.jpg"), null);
   for (const id of ["college-project", "academic-assignment", "laboratory-record", "research-report", "internship-report"]) {
     const laid = layoutReport(createReportFromTemplate(id));
     assert.equal(laid.pages[0]?.kind, "cover", `${id} keeps its cover`);

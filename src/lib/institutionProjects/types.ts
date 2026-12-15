@@ -69,6 +69,8 @@ export type ReportImage = {
   widthMm: number;
   heightMm: number;
   alt: string;
+  /** Photographer or source credit. Omitted from the printed page. */
+  attribution?: string;
   opacity?: number;
 };
 
@@ -76,7 +78,7 @@ export type ReportBlock = {
   id: string;
   kind: BlockKind;
   text: string;
-  level?: 1 | 2;
+  level?: 1 | 2 | 3;
   listKind?: "bullet" | "number";
   /** First visible number for a numbered list. Omitted lists start at 1. */
   listStart?: number;

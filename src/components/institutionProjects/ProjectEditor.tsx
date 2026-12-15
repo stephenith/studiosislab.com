@@ -10,7 +10,7 @@ import { projectApi } from "@/lib/institutionProjects/clientApi";
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
 import { layoutReport, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
-import { addBlankPageAfter, deleteReportPage, duplicateReportPage } from "@/lib/institutionProjects/pageActions";
+import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { roleAllows } from "@/lib/institutionProjects/permissions";
 import {
   createInstitutionProject,
@@ -34,6 +34,7 @@ import {
   type ReportFont,
   type TextAlign,
 } from "@/lib/institutionProjects/types";
+import { ImageInsertMenu, TextInsertMenu, textBlockForFormat, type TextFormatId } from "./InsertMenus";
 import ProjectShell from "./ProjectShell";
 import ReportCanvas from "./ReportCanvas";
 import ShareDialog from "./ShareDialog";
@@ -101,6 +102,9 @@ export default function ProjectEditor({
   const [saveState, setSaveState] = useState<"local" | "saving" | "saved" | "error" | "conflict">("local");
   const [conflict, setConflict] = useState<StoredProject | null>(null);
   const [message, setMessage] = useState("");
+  const [insertMenu, setInsertMenu] = useState<null | "text" | "image">(null);
+  const [dropPage, setDropPage] = useState<number | null>(null);
+  const insertMenuRef = useRef<HTMLDivElement>(null);
   const [loadError, setLoadError] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [drawer, setDrawer] = useState<"pages" | "properties" | null>(null);
@@ -152,10 +156,42 @@ export default function ProjectEditor({
   useEffect(() => {
     if (!initialTextId || window.matchMedia("(max-width: 1023px)").matches) return;
     const timer = window.setTimeout(() => {
-      scrollerRef.current?.querySelector<HTMLTextAreaElement>(`[data-fragment="${CSS.escape(`block:${initialTextId}:0`)}"]`)?.focus();
+      const node = scrollerRef.current?.querySelector<HTMLTextAreaElement>(`[data-fragment="${CSS.escape(`block:${initialTextId}:0`)}"]`);
+      node?.focus();
+      if (node) node.setSelectionRange(0, node.value.length);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [initialTextId]);
+
+  useEffect(() => {
+    const prevent = (event: globalThis.DragEvent) => {
+      const items = event.dataTransfer?.items;
+      if (!items || ![...items].some((item) => item.kind === "file")) return;
+      event.preventDefault();
+    };
+    window.addEventListener("dragover", prevent);
+    window.addEventListener("drop", prevent);
+    return () => {
+      window.removeEventListener("dragover", prevent);
+      window.removeEventListener("drop", prevent);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!insertMenu) return;
+    const close = (event: globalThis.MouseEvent) => {
+      if (!insertMenuRef.current?.contains(event.target as Node)) setInsertMenu(null);
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setInsertMenu(null);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [insertMenu]);
 
   const layout = useMemo(() => (report ? layoutReport(report) : null), [report]);
   const active = report?.blocks.find((block) => block.id === activeId) || null;
@@ -281,36 +317,126 @@ export default function ProjectEditor({
     setAnchorId(next.id);
   }
 
+  function contentAnchor(): string | null {
+    if (!active) return null;
+    if (active.kind === "paragraph" || active.kind === "heading" || active.kind === "list" || active.kind === "image") return active.id;
+    return null;
+  }
+
+  function placeBlock(block: ReportBlock, pageIndex: number, afterSelection: boolean) {
+    if (!report) return;
+    const next = insertReportBlock(report, pageIndex, block, afterSelection ? contentAnchor() : null);
+    const laid = layoutReport(next);
+    const found = laid.pages.findIndex((page) => page.placedBlockIds.includes(block.id) || page.images.some((image) => image.blockId === block.id));
+    const page = found >= 0 ? found : pageIndex;
+    mark(() => next);
+    setAnchorId(block.id);
+    setActiveId(block.id);
+    setCoverKey(null);
+    setSelectedPage(page);
+    setPanel(block.kind === "image" ? "image" : "text");
+    setInsertMenu(null);
+    scrollToPage(page);
+    if (block.kind !== "image") focusFragment(`block:${block.id}:${page}`, true);
+  }
+
+  function addTextFormat(id: TextFormatId) {
+    if (!canEdit) return;
+    placeBlock(textBlockForFormat(id), selectedPage, true);
+  }
+
+  function isReportImage(file: File): boolean {
+    const type = file.type.toLowerCase();
+    if (type === "image/jpeg" || type === "image/jpg" || type === "image/png" || type === "image/webp" || type === "image/gif") return true;
+    return /\.(png|jpe?g|webp|gif)$/i.test(file.name);
+  }
+
+  async function addImageFiles(files: File[], pageIndex: number, afterSelection: boolean) {
+    if (!report || !canEdit || !files.length) return;
+    let current = report;
+    let last: ReportBlock | null = null;
+    let page = pageIndex;
+    let rejected = false;
+    for (const file of files) {
+      if (!isReportImage(file)) {
+        rejected = true;
+        continue;
+      }
+      try {
+        const src = await readFile(file);
+        if (!src.startsWith("data:image/")) {
+          rejected = true;
+          continue;
+        }
+        const size = await imageSize(src);
+        const block: ReportBlock = {
+          id: newBlockId(),
+          kind: "image",
+          text: "",
+          image: { src, storagePath: null, widthMm: size.widthMm, heightMm: size.heightMm, alt: file.name || "Report image" },
+        };
+        const afterId = afterSelection ? last?.id || contentAnchor() : null;
+        current = insertReportBlock(current, pageIndex, block, afterId);
+        last = block;
+        const laid = layoutReport(current);
+        const found = laid.pages.findIndex((item) => item.images.some((image) => image.blockId === block.id));
+        if (found >= 0) page = found;
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Could not add that image.");
+        rejected = false;
+      }
+    }
+    if (rejected) setMessage("Use a JPEG, PNG, WebP, or GIF image.");
+    if (!last) return;
+    mark(() => current);
+    setAnchorId(last.id);
+    setActiveId(last.id);
+    setCoverKey(null);
+    setSelectedPage(page);
+    setPanel("image");
+    setInsertMenu(null);
+    scrollToPage(page);
+  }
+
+  async function addCopiedImage(src: string, credit: string) {
+    if (!canEdit || !src.startsWith("data:image/")) return;
+    const size = await imageSize(src);
+    placeBlock(
+      {
+        id: newBlockId(),
+        kind: "image",
+        text: "",
+        image: { src, storagePath: null, widthMm: size.widthMm, heightMm: size.heightMm, alt: credit, attribution: credit },
+      },
+      selectedPage,
+      true,
+    );
+  }
+
   async function addImage(file: File | undefined, target: "logo" | "page") {
     if (!file || !canEdit) return;
+    if (target === "page") {
+      await addImageFiles([file], selectedPage, true);
+      return;
+    }
     try {
       const src = await readFile(file);
       if (!src.startsWith("data:image/")) {
         setMessage("Use a JPEG, PNG, WebP, or GIF image.");
         return;
       }
-      if (target === "logo") {
-        const copyIndex = selectedCoverIndex();
-        if (copyIndex == null) {
-          mark((current) => ({ ...current, cover: { ...current.cover, logoSrc: src, logoStoragePath: null } }));
-        } else {
-          mark((current) => {
-            const blocks = current.blocks.slice();
-            const block = blocks[copyIndex];
-            if (!block || block.kind !== "coverPage" || !block.cover) return current;
-            blocks[copyIndex] = { ...block, cover: { ...block.cover, logoSrc: src, logoStoragePath: null } };
-            return { ...current, blocks };
-          });
-        }
-        return;
+      const copyIndex = selectedCoverIndex();
+      if (copyIndex == null) {
+        mark((current) => ({ ...current, cover: { ...current.cover, logoSrc: src, logoStoragePath: null } }));
+      } else {
+        mark((current) => {
+          const blocks = current.blocks.slice();
+          const block = blocks[copyIndex];
+          if (!block || block.kind !== "coverPage" || !block.cover) return current;
+          blocks[copyIndex] = { ...block, cover: { ...block.cover, logoSrc: src, logoStoragePath: null } };
+          return { ...current, blocks };
+        });
       }
-      const size = await imageSize(src);
-      insertAfter({
-        id: newBlockId(),
-        kind: "image",
-        text: "",
-        image: { src, storagePath: null, widthMm: size.widthMm, heightMm: size.heightMm, alt: file.name || "Report image" },
-      });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not add that image.");
     }
@@ -768,12 +894,18 @@ export default function ProjectEditor({
     setPanel("page");
   }
 
-  function focusFragment(fragment: string) {
+  function focusFragment(fragment: string, selectAll = false) {
     if (window.matchMedia("(max-width: 1023px)").matches) setDrawer("properties");
-    window.setTimeout(() => {
+    const focus = (attempt: number) => {
       const node = scrollerRef.current?.querySelector<HTMLTextAreaElement | HTMLInputElement>(`[data-fragment="${CSS.escape(fragment)}"]`);
-      node?.focus();
-    }, 0);
+      if (!node) {
+        if (attempt < 4) window.setTimeout(() => focus(attempt + 1), 30);
+        return;
+      }
+      node.focus();
+      if (selectAll && node instanceof HTMLTextAreaElement) node.setSelectionRange(0, node.value.length);
+    };
+    window.setTimeout(() => focus(0), 0);
   }
 
   function selectLine(line: LaidLine, pageIndex: number) {
@@ -1019,6 +1151,7 @@ export default function ProjectEditor({
               Width
               <input type="range" min={20} max={170} disabled={!canEdit} value={Math.round(active.image.widthMm)} aria-label="Image width" onChange={(event) => resizeImage(Number(event.target.value))} className="mt-2 w-full" />
               <span className="mt-1 block text-zinc-500">{Math.round(active.image.widthMm)} × {Math.round(active.image.heightMm)} mm</span>
+              {active.image.attribution ? <span className="mt-1 block font-normal text-zinc-500">{active.image.attribution}</span> : null}
             </label>
             <label className="block text-xs font-medium text-zinc-700">
               Opacity
@@ -1109,7 +1242,7 @@ export default function ProjectEditor({
   const toolbarItalic = bodyTarget ? Boolean(bodyTarget.italic) : textLine?.fontStyle === "italic" || textLine?.fontStyle === "bolditalic";
   const toolbarUnderline = Boolean(bodyTarget?.underline || textLine?.underline);
   const toolbarFont = bodyTarget?.fontFamily || textLine?.fontFamily || "helvetica";
-  const toolbarSize = bodyTarget?.fontSizePt || textLine?.fontSizePt || (bodyTarget?.kind === "heading" ? 16 : 11);
+  const toolbarSize = bodyTarget?.fontSizePt || textLine?.fontSizePt || (bodyTarget?.kind === "heading" ? (bodyTarget.level === 3 ? 12 : bodyTarget.level === 2 ? 14 : 16) : 11);
   const toolbarAlign = bodyTarget?.align || textLine?.align || "left";
   const toolbarSizes = [10, 11, 12, 14, 16, 18, 22].includes(toolbarSize) ? [10, 11, 12, 14, 16, 18, 22] : [toolbarSize, 10, 11, 12, 14, 16, 18, 22];
   const activeKey = !canEdit ? null : coverKey || (active?.kind === "image" ? `image:${active.id || ""}` : bodyTarget ? `block:${bodyTarget.id}` : null);
@@ -1187,6 +1320,19 @@ export default function ProjectEditor({
         {report && layout ? (
           <>
             <div className="mt-2 flex shrink-0 flex-wrap items-center gap-1 border-b border-zinc-200 pb-2" role="toolbar" aria-label="Formatting">
+              <div ref={insertMenuRef} className="relative flex flex-wrap items-center gap-1">
+                <button type="button" className={quiet} disabled={!canEdit} aria-expanded={insertMenu === "text"} aria-haspopup="menu" onClick={() => setInsertMenu((current) => (current === "text" ? null : "text"))}>
+                  Add Text
+                </button>
+                <button type="button" className={quiet} disabled={!canEdit} aria-expanded={insertMenu === "image"} aria-haspopup="dialog" onClick={() => setInsertMenu((current) => (current === "image" ? null : "image"))}>
+                  Add Image
+                </button>
+                {insertMenu === "text" ? <TextInsertMenu onChoose={addTextFormat} /> : null}
+                {insertMenu === "image" ? (
+                  <ImageInsertMenu onFile={(file) => void addImageFiles([file], selectedPage, true)} onCopied={addCopiedImage} />
+                ) : null}
+              </div>
+              <span className="mx-1 hidden h-5 w-px bg-zinc-200 sm:block" aria-hidden="true" />
               <button type="button" title="Bold" className={toolbarBold ? iconOn : icon} aria-pressed={Boolean(toolbarBold)} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ bold: !toolbarBold }, true)}>
                 <span className="font-bold">B</span>
               </button>
@@ -1270,6 +1416,28 @@ export default function ProjectEditor({
                   onDeleteSelection={deleteSelection}
                   onCoverValue={coverValueChange}
                   renderEditor={renderEditor}
+                  dropPage={dropPage}
+                  onDragOverPage={(pageIndex, event) => {
+                    if (!canEdit) return;
+                    const transfer = event.dataTransfer;
+                    const fileDrag = [...transfer.items].some((item) => item.kind === "file") || transfer.files.length > 0;
+                    if (!fileDrag) return;
+                    event.preventDefault();
+                    transfer.dropEffect = "copy";
+                    setDropPage(pageIndex);
+                  }}
+                  onDragLeavePage={(pageIndex, event) => {
+                    const next = event.relatedTarget;
+                    if (next instanceof Node && event.currentTarget.contains(next)) return;
+                    setDropPage((current) => (current === pageIndex ? null : current));
+                  }}
+                  onDropPage={(pageIndex, event) => {
+                    event.preventDefault();
+                    setDropPage(null);
+                    if (!canEdit) return;
+                    const files = [...event.dataTransfer.files];
+                    if (files.length) void addImageFiles(files, pageIndex, false);
+                  }}
                 />
               </div>
               <aside className="hidden min-h-0 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-3 lg:block">{propertiesPanel()}</aside>

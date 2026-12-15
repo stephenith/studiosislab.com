@@ -144,7 +144,17 @@ export const INSTITUTION_TEMPLATES: InstitutionTemplate[] = [
       marginsMm: { ...DEFAULT_MARGINS_MM },
       cover: emptyCover(),
       coverHidden: true,
-      blocks: [paragraph("")],
+      blocks: [
+        {
+          id: newBlockId(),
+          kind: "heading",
+          text: "New project",
+          level: 1,
+          align: "left",
+          bold: true,
+          fontSizePt: 22,
+        },
+      ],
     }),
   },
 ];

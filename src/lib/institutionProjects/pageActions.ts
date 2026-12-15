@@ -151,6 +151,22 @@ function splitPageTail(report: InstitutionReport, pageIndex: number): { report: 
   return { report: { ...report, blocks }, insertAt: blockIndex + 1 };
 }
 
+/** Insert a block after the selected block, or at the end of the selected page. */
+export function insertReportBlock(
+  report: InstitutionReport,
+  pageIndex: number,
+  block: ReportBlock,
+  afterBlockId: string | null,
+): InstitutionReport {
+  if (afterBlockId) {
+    const index = report.blocks.findIndex((item) => item.id === afterBlockId);
+    if (index >= 0) return insertBlocks(report, index + 1, [block]);
+  }
+  const prepared = splitPageTail(report, Math.max(0, pageIndex));
+  if (!prepared) return insertBlocks(report, report.blocks.length, [block]);
+  return insertBlocks(prepared.report, prepared.insertAt, [block]);
+}
+
 export function addBlankPageAfter(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
   const prepared = splitPageTail(report, pageIndex);
   if (!prepared) return null;

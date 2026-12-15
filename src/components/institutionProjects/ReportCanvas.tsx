@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { coverWaves, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
 
 const PT_TO_MM = 25.4 / 72;
@@ -77,6 +77,10 @@ export default function ReportCanvas({
   onDeleteSelection,
   onCoverValue,
   renderEditor,
+  dropPage,
+  onDragOverPage,
+  onDragLeavePage,
+  onDropPage,
 }: {
   layout: ReportLayout;
   activeKey: string | null;
@@ -92,6 +96,10 @@ export default function ReportCanvas({
   onDeleteSelection: () => void;
   onCoverValue: (selectKey: string, value: string) => void;
   renderEditor?: (pageIndex: number) => ReactNode;
+  dropPage?: number | null;
+  onDragOverPage?: (pageIndex: number, event: DragEvent<HTMLElement>) => void;
+  onDragLeavePage?: (pageIndex: number, event: DragEvent<HTMLElement>) => void;
+  onDropPage?: (pageIndex: number, event: DragEvent<HTMLElement>) => void;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[920px] flex-col gap-4 px-4 py-8">
@@ -115,6 +123,10 @@ export default function ReportCanvas({
             onDeleteSelection={onDeleteSelection}
             onCoverValue={onCoverValue}
             activeEditor={editor}
+            dropTarget={dropPage === page.index}
+            onDragOverPage={onDragOverPage}
+            onDragLeavePage={onDragLeavePage}
+            onDropPage={onDropPage}
           />
         );
       })}
@@ -138,6 +150,10 @@ function ScaledPage({
   onDeleteSelection,
   onCoverValue,
   activeEditor,
+  dropTarget,
+  onDragOverPage,
+  onDragLeavePage,
+  onDropPage,
 }: {
   page: LaidPage;
   selected: boolean;
@@ -154,6 +170,10 @@ function ScaledPage({
   onDeleteSelection: () => void;
   onCoverValue: (selectKey: string, value: string) => void;
   activeEditor?: ReactNode;
+  dropTarget?: boolean;
+  onDragOverPage?: (pageIndex: number, event: DragEvent<HTMLElement>) => void;
+  onDragLeavePage?: (pageIndex: number, event: DragEvent<HTMLElement>) => void;
+  onDropPage?: (pageIndex: number, event: DragEvent<HTMLElement>) => void;
 }) {
   const [scale, setScale] = useState(1);
   const [width, setWidth] = useState(0);
@@ -183,8 +203,11 @@ function ScaledPage({
         data-page-index={page.index}
         aria-label={page.kind === "cover" ? "Cover page" : `Page ${page.index + 1}`}
         aria-current={selected ? "page" : undefined}
-        className={`relative mx-auto overflow-hidden bg-white shadow-md ${selected ? "ring-2 ring-[#3B82F6]" : "ring-1 ring-zinc-200"}`}
+        className={`relative mx-auto overflow-hidden bg-white shadow-md ${selected || dropTarget ? "ring-2 ring-[#3B82F6]" : "ring-1 ring-zinc-200"}`}
         style={{ width: width ? Math.min(width, pagePx) : "100%", height: pageHeight || undefined }}
+        onDragOver={(event) => onDragOverPage?.(page.index, event)}
+        onDragLeave={(event) => onDragLeavePage?.(page.index, event)}
+        onDrop={(event) => onDropPage?.(page.index, event)}
       >
         <div
           className="absolute left-0 top-0 bg-white"
@@ -196,6 +219,7 @@ function ScaledPage({
           }}
           onClick={() => onSelectPage(page.index)}
         >
+          {dropTarget ? <div className="pointer-events-none absolute inset-3 z-40 rounded-sm border-2 border-dashed border-[#3B82F6]" /> : null}
           {page.kind === "cover" ? <CoverWaves /> : null}
           {page.rules.map((rule) => (
             <span

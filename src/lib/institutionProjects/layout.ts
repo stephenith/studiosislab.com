@@ -106,6 +106,7 @@ function fontStyleOf(block: ReportBlock): FontStyleName {
 
 function fontSizeOf(block: ReportBlock): number {
   if (block.fontSizePt && block.fontSizePt > 0) return block.fontSizePt;
+  if (block.kind === "heading" && block.level === 3) return 12;
   if (block.kind === "heading" && block.level === 2) return 14;
   if (block.kind === "heading") return 16;
   return 11;

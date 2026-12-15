@@ -11,7 +11,6 @@ import {
   type ProjectInvite,
   type StoredProject,
 } from "@/lib/institutionProjects/store";
-import { INSTITUTION_LISTINGS, templatesForListing } from "@/lib/institutionProjects/templates";
 import type { ProjectRole } from "@/lib/institutionProjects/types";
 import ProjectShell from "./ProjectShell";
 
@@ -60,7 +59,6 @@ export default function ProjectsDashboard() {
   const [projects, setProjects] = useState<StoredProject[]>([]);
   const [incoming, setIncoming] = useState<ProjectInvite[]>([]);
   const [outgoing, setOutgoing] = useState<ProjectInvite[]>([]);
-  const [institutionId, setInstitutionId] = useState(INSTITUTION_LISTINGS[0]?.id || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -126,8 +124,6 @@ export default function ProjectsDashboard() {
   const sharedWithMe = projects.filter((project) => project.role !== "owner");
   const sharedByMe = recent.filter((project) => project.memberUids.length > 1);
   const pendingOutgoing = outgoing.filter((invite) => invite.status === "pending");
-  const listing = INSTITUTION_LISTINGS.find((item) => item.id === institutionId) || INSTITUTION_LISTINGS[0];
-  const templates = templatesForListing(listing?.id);
 
   return (
     <ProjectShell>
@@ -275,54 +271,7 @@ export default function ProjectsDashboard() {
           <h2 id="institution-templates" className="text-lg font-semibold text-zinc-900">
             Institution Project Templates
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-zinc-600">
-            Select a school or college, then choose a template. A new project opens for you to edit. The template itself does not change.
-          </p>
-          <label className="mt-4 block max-w-md text-sm font-medium text-zinc-800" htmlFor="institution-select">
-            School or college
-            <select
-              id="institution-select"
-              value={listing?.id || ""}
-              onChange={(event) => setInstitutionId(event.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-normal text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-            >
-              {INSTITUTION_LISTINGS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.sample ? `${item.name} — sample, not an official listing` : item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {listing?.sample ? <p className="mt-2 max-w-2xl text-sm text-zinc-600">{listing.note}</p> : null}
-          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {templates.map((template) => (
-              <li key={template.id}>
-                <Link
-                  href={`/projects/new?template=${template.id}`}
-                  className="block rounded-2xl border border-zinc-200 bg-white p-4 hover:border-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-                >
-                  <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{template.category}</p>
-                  <h3 className="mt-1 text-base font-semibold text-zinc-900">{template.title}</h3>
-                  <p className="mt-1 text-sm text-zinc-600">{template.description}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="mt-10 border-t border-zinc-300 pt-8" aria-labelledby="list-institution">
-          <h2 id="list-institution" className="text-lg font-semibold text-zinc-900">
-            Want your institution&apos;s project templates listed?
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
-            Schools and colleges can request free template listings on StudiosisLab. Contact our team and we’ll get back to you.
-          </p>
-          <a
-            href="mailto:business@studiosis.in"
-            className="mt-3 inline-flex text-sm font-medium text-[#14532d] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-          >
-            business@studiosis.in
-          </a>
+          <div className="mt-4 h-28 max-w-sm rounded-2xl border border-zinc-200 bg-white shadow-sm" aria-hidden="true" />
         </section>
       </div>
     </ProjectShell>

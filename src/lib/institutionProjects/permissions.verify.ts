@@ -65,7 +65,12 @@ const dashboard = read("src/components/institutionProjects/ProjectsDashboard.tsx
 assert.equal(dashboard.includes("Let classmates find you"), false);
 assert.match(dashboard, /No recent projects yet\. Create your first project\./);
 assert.match(dashboard, /No projects have been shared with you yet\./);
-assert.match(dashboard, /mailto:business@studiosis\.in/);
+assert.match(dashboard, /Institution Project Templates/);
+assert.equal(dashboard.includes("Sample institution"), false);
+assert.equal(dashboard.includes("College Project Report"), false);
+assert.equal(dashboard.includes("School or college"), false);
+assert.equal(dashboard.includes("mailto:business@studiosis.in"), false);
+assert.equal(dashboard.includes("/projects/new?template=college-project"), false);
 const share = read("src/components/institutionProjects/ShareDialog.tsx");
 assert.match(share, /Let classmates find you/);
 assert.match(share, /discoverable/);

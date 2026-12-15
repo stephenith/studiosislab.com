@@ -185,9 +185,51 @@ const originalPageText = letters(actionLayout.pages[1]!.lines.filter((line) => l
 const duplicatePageText = letters(copiedLayout.pages[2]!.lines.filter((line) => line.blockId !== "page-number").map((line) => line.sourceText).join(""));
 assert.equal(duplicatePageText, originalPageText, "duplicate should copy only the selected page");
 assert.ok(copiedLayout.pages.length >= actionLayout.pages.length + 1, "duplicate should add a page");
-assert.equal(deleteReportPage(actions, 0), null, "the cover cannot be deleted");
-assert.equal(deleteReportPage(actions, 1), null, "the first body page cannot be deleted");
-assert.equal(duplicateReportPage(actions, 0), null, "the cover cannot be duplicated");
+const hiddenCover = deleteReportPage(actions, 0);
+assert.ok(hiddenCover?.coverHidden, "the original cover can be hidden");
+assert.equal(hiddenCover?.cover.institution, actions.cover.institution, "hiding the cover keeps its fields");
+assert.equal(layoutReport(hiddenCover!).pages.some((page) => page.kind === "cover"), false, "a hidden cover leaves the document");
+assert.equal(reportLetters(hiddenCover!), reportLetters(actions), "hiding the cover keeps the body text");
+
+const firstBody = deleteReportPage(actions, 1);
+assert.ok(firstBody, "the first body page can be deleted");
+assert.equal(reportLetters(firstBody!).includes(reportLetters(actions)), false, "deleting the first body page removes some of its text");
+assert.ok(reportLetters(firstBody!).length > 0, "deleting the first body page keeps the remaining text");
+
+const coverCopy = duplicateReportPage(actions, 0);
+assert.ok(coverCopy, "the cover can be duplicated");
+const editedCopy: InstitutionReport = {
+  ...coverCopy!,
+  blocks: coverCopy!.blocks.map((block) => (block.kind === "coverPage" && block.cover ? { ...block, cover: { ...block.cover, institution: "Copy College" } } : block)),
+};
+const coverPages = layoutReport(editedCopy).pages.filter((page) => page.kind === "cover");
+assert.equal(coverPages.length, 2, "a duplicated cover is its own page");
+const coverText = coverPages.map((page) => page.lines.map((line) => line.sourceText).join(" "));
+assert.ok(coverText.some((text) => text.includes("Northwind College")), "the original cover stays unchanged");
+assert.ok(coverText.some((text) => text.includes("Copy College")), "the copied cover can change on its own");
+assert.equal(editedCopy.cover.institution, "Northwind College", "editing a copied cover does not change the stored original");
+
+const leadingBlank = addBlankPageAfter(actions, 0);
+assert.ok(leadingBlank, "a blank page can be added after the cover");
+const leadingLayout = layoutReport(leadingBlank!);
+const leadingIndex = leadingLayout.pages.findIndex((page, index) => index > 0 && page.placedBlockIds.length === 0 && page.images.length === 0);
+assert.ok(leadingIndex > 0, "the blank page after the cover should be visible");
+const restoredLeading = deleteReportPage(leadingBlank!, leadingIndex);
+assert.ok(restoredLeading, "a leading blank page can be deleted");
+assert.equal(layoutReport(restoredLeading!).pages.length, actionLayout.pages.length, "deleting the leading blank page restores the page count");
+assert.equal(reportLetters(restoredLeading!), reportLetters(actions), "deleting the leading blank page keeps the text");
+
+const lone: InstitutionReport = {
+  ...actions,
+  coverHidden: true,
+  blocks: [{ id: "only", kind: "paragraph", text: "ONLYTHISPAGE stays until that page is deleted." }],
+};
+const lonePage = layoutReport(lone).pages.findIndex((page) => page.lines.some((line) => line.sourceText.includes("ONLYTHISPAGE")));
+const emptied = deleteReportPage(lone, lonePage);
+assert.ok(emptied, "the last page can be deleted");
+assert.equal(reportLetters(emptied!).includes("ONLYTHISPAGE"), false, "the last page's text is removed");
+assert.ok(layoutReport(emptied!).pages.length >= 1, "deleting the last page keeps a page");
+assert.ok(emptied!.blocks.some((block) => block.kind === "paragraph"), "the remaining page has an editable paragraph");
 
 const removed = deleteReportPage(added!, 2);
 assert.ok(removed, "a blank page can be deleted");

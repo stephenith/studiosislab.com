@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebaseAuth";
 import { useAuth } from "@/lib/useAuth";
@@ -97,6 +97,10 @@ export default function ProjectEditor({
   const [drawer, setDrawer] = useState<"pages" | "properties" | null>(null);
   const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">("page");
   const [clipboard, setClipboard] = useState<ReportBlock | null>(null);
+  const [pageUndo, setPageUndo] = useState<{ report: InstitutionReport; page: number } | null>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const suppressScrollRef = useRef(false);
+  const typingRef = useRef(false);
 
   const canEdit = role === "owner" || role === "editor";
 
@@ -117,6 +121,7 @@ export default function ProjectEditor({
           pageSize: "A4",
           marginsMm: project.marginsMm,
           cover: project.cover,
+          coverHidden: project.coverHidden === true,
           blocks: project.blocks,
         });
         setRevision(project.revision);
@@ -138,7 +143,8 @@ export default function ProjectEditor({
   const layout = useMemo(() => (report ? layoutReport(report) : null), [report]);
   const active = report?.blocks.find((block) => block.id === activeId) || null;
 
-  const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport) => {
+  const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport, undo?: { report: InstitutionReport; page: number } | null) => {
+    setPageUndo(undo === undefined ? null : undo);
     setReport((current) => (current ? recipe(current) : current));
     setDirty(true);
     setSaveState((current) => (current === "conflict" ? current : "local"));
@@ -260,7 +266,18 @@ export default function ProjectEditor({
         return;
       }
       if (target === "logo") {
-        mark((current) => ({ ...current, cover: { ...current.cover, logoSrc: src, logoStoragePath: null } }));
+        const copyIndex = selectedCoverIndex();
+        if (copyIndex == null) {
+          mark((current) => ({ ...current, cover: { ...current.cover, logoSrc: src, logoStoragePath: null } }));
+        } else {
+          mark((current) => {
+            const blocks = current.blocks.slice();
+            const block = blocks[copyIndex];
+            if (!block || block.kind !== "coverPage" || !block.cover) return current;
+            blocks[copyIndex] = { ...block, cover: { ...block.cover, logoSrc: src, logoStoragePath: null } };
+            return { ...current, blocks };
+          });
+        }
         return;
       }
       const size = await imageSize(src);
@@ -373,9 +390,35 @@ export default function ProjectEditor({
   }
 
   function scrollToPage(index: number) {
+    suppressScrollRef.current = true;
     requestAnimationFrame(() => {
-      document.getElementById(`report-page-${index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      requestAnimationFrame(() => {
+        const root = scrollerRef.current;
+        const page = document.getElementById(`report-page-${index}`);
+        if (!root || !page) {
+          suppressScrollRef.current = false;
+          return;
+        }
+        const top = root.scrollTop + page.getBoundingClientRect().top - root.getBoundingClientRect().top - 16;
+        root.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        const release = () => {
+          suppressScrollRef.current = false;
+          root.removeEventListener("scrollend", release);
+        };
+        root.addEventListener("scrollend", release);
+        window.setTimeout(release, 700);
+      });
     });
+  }
+
+  function revealThumbnail(index: number) {
+    const button = [...document.querySelectorAll<HTMLElement>(`[data-page-thumb="${index}"]`)].find((item) => item.getClientRects().length > 0);
+    const scroller = button?.closest<HTMLElement>("[data-page-scroller]");
+    if (!button || !scroller) return;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const buttonRect = button.getBoundingClientRect();
+    if (buttonRect.top < scrollerRect.top) scroller.scrollTop -= scrollerRect.top - buttonRect.top;
+    else if (buttonRect.bottom > scrollerRect.bottom) scroller.scrollTop += buttonRect.bottom - scrollerRect.bottom;
   }
 
   function addSelectedPage() {
@@ -385,7 +428,7 @@ export default function ProjectEditor({
       setMessage("A blank page could not be added there without changing the other pages.");
       return;
     }
-    mark(() => next);
+    mark(() => next, { report, page: selectedPage });
     const nextPage = selectedPage + 1;
     setSelectedPage(nextPage);
     setPanel("page");
@@ -394,12 +437,22 @@ export default function ProjectEditor({
   }
 
   function deleteSelectedPage() {
-    if (!report || !canEdit || selectedPage < 2) return;
-    if (!window.confirm("Delete this page? The text and images on it will be removed. Other pages stay.")) return;
+    if (!report || !canEdit || !layout) return;
+    const page = layout.pages[selectedPage];
+    if (!page) return;
+    const prompt = page.kind === "cover"
+      ? "Delete this cover? The rest of the report stays. You can undo this."
+      : layout.pages.length === 1
+        ? "Delete this page? This is the last page, so the report will keep one blank page."
+        : "Delete this page? The text and images on it will be removed. Other pages stay.";
+    if (!window.confirm(prompt)) return;
     const next = deleteReportPage(report, selectedPage);
-    if (!next) return;
+    if (!next) {
+      setMessage("That page could not be deleted without losing text on another page.");
+      return;
+    }
     const count = layoutReport(next).pages.length;
-    mark(() => next);
+    mark(() => next, { report, page: selectedPage });
     const nearby = Math.min(selectedPage, Math.max(0, count - 1));
     setSelectedPage(nearby);
     setPanel("page");
@@ -408,18 +461,30 @@ export default function ProjectEditor({
   }
 
   function duplicateSelectedPage() {
-    if (!report || !canEdit || selectedPage <= 0) return;
+    if (!report || !canEdit) return;
     const next = duplicateReportPage(report, selectedPage);
     if (!next) {
       setMessage("That page could not be duplicated without copying the following pages.");
       return;
     }
-    mark(() => next);
+    mark(() => next, { report, page: selectedPage });
     const nextPage = selectedPage + 1;
     setSelectedPage(nextPage);
-    setPanel("page");
+    setPanel(layout?.pages[selectedPage]?.kind === "cover" ? "cover" : "page");
     setActiveId(null);
     scrollToPage(nextPage);
+  }
+
+  function undoPageAction() {
+    if (!pageUndo || !canEdit) return;
+    const point = pageUndo;
+    const count = layoutReport(point.report).pages.length;
+    const page = Math.min(point.page, Math.max(0, count - 1));
+    mark(() => point.report, null);
+    setSelectedPage(page);
+    setPanel("page");
+    setActiveId(null);
+    scrollToPage(page);
   }
 
   function deleteImage() {
@@ -433,7 +498,7 @@ export default function ProjectEditor({
   function pagesPanel() {
     if (!layout) return null;
     return (
-      <nav aria-label="Pages" className="max-h-[calc(100dvh-14rem)] space-y-3 overflow-y-auto pr-1">
+      <nav aria-label="Pages" className="space-y-3 pr-1">
         <h2 className="text-sm font-semibold text-zinc-900">Pages</h2>
         {layout.pages.map((page) => {
           const preview = page.lines.filter((line) => line.blockId !== "page-number").slice(0, 5);
@@ -442,12 +507,15 @@ export default function ProjectEditor({
             <button
               key={page.index}
               type="button"
+              data-page-thumb={page.index}
               aria-current={selected ? "page" : undefined}
               title={page.kind === "cover" ? "Cover" : `Page ${page.index + 1}`}
               className={`block w-full rounded-xl p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${selected ? "bg-green-50" : "bg-transparent"}`}
               onClick={() => {
                 setSelectedPage(page.index);
-                document.getElementById(`report-page-${page.index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                setPanel(page.kind === "cover" ? "cover" : "page");
+                setActiveId(null);
+                scrollToPage(page.index);
               }}
             >
               <span className={`block aspect-[210/297] overflow-hidden rounded-md border bg-white p-1.5 shadow-sm ${selected ? "border-[#86efac]" : "border-zinc-200"}`}>
@@ -468,17 +536,36 @@ export default function ProjectEditor({
     );
   }
 
+  function selectedCoverIndex(): number | null {
+    const laid = layout?.pages[selectedPage];
+    if (!report || !laid || laid.kind !== "cover" || laid.openedByBlock == null) return null;
+    return report.blocks[laid.openedByBlock]?.kind === "coverPage" ? laid.openedByBlock : null;
+  }
+
   function coverFields() {
     if (!report) return null;
+    const copyIndex = selectedCoverIndex();
+    const fields = copyIndex == null ? report.cover : report.blocks[copyIndex]?.cover || report.cover;
     const field = (key: keyof CoverFields, label: string) => (
       <label key={key} className="block text-xs font-medium text-zinc-700">
         {label}
         <input
-          value={String(report.cover[key] || "")}
+          value={String(fields[key] || "")}
           disabled={!canEdit}
-          onChange={(event) =>
-            mark((current) => ({ ...current, cover: { ...current.cover, [key]: event.target.value } }))
-          }
+          onChange={(event) => {
+            const value = event.target.value;
+            if (copyIndex == null) {
+              mark((current) => ({ ...current, cover: { ...current.cover, [key]: value } }));
+              return;
+            }
+            mark((current) => {
+              const blocks = current.blocks.slice();
+              const block = blocks[copyIndex];
+              if (!block || block.kind !== "coverPage" || !block.cover) return current;
+              blocks[copyIndex] = { ...block, cover: { ...block.cover, [key]: value } };
+              return { ...current, blocks };
+            });
+          }}
           className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm disabled:bg-zinc-50"
         />
       </label>
@@ -672,15 +759,72 @@ export default function ProjectEditor({
     return pageSettings();
   }
 
+  useEffect(() => {
+    revealThumbnail(selectedPage);
+  }, [selectedPage, layout?.pages.length]);
+
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root || !layout) return;
+    const nodes = [...root.querySelectorAll<HTMLElement>("[data-page-index]")];
+    if (!nodes.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (suppressScrollRef.current || typingRef.current) return;
+      let best: { index: number; ratio: number } | null = null;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const index = Number((entry.target as HTMLElement).dataset.pageIndex);
+        if (!Number.isInteger(index)) continue;
+        if (!best || entry.intersectionRatio > best.ratio) best = { index, ratio: entry.intersectionRatio };
+      }
+      if (!best) return;
+      const nextIndex = best.index;
+      setSelectedPage((current) => (current === nextIndex ? current : nextIndex));
+    }, { root, rootMargin: "-40% 0px -45% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] });
+    for (const node of nodes) observer.observe(node);
+    return () => observer.disconnect();
+  }, [layout]);
+
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root) return;
+    const enter = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) typingRef.current = true;
+    };
+    const leave = () => {
+      typingRef.current = false;
+    };
+    root.addEventListener("focusin", enter);
+    root.addEventListener("focusout", leave);
+    return () => {
+      root.removeEventListener("focusin", enter);
+      root.removeEventListener("focusout", leave);
+    };
+  }, [layout]);
+
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (!pageUndo || !canEdit) return;
+      event.preventDefault();
+      undoPageAction();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const pressed = (on: boolean) => (on ? `${quiet} border-[#338D11]` : quiet);
 
   const icon = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-40";
   const iconOn = `${icon} bg-green-50 text-[#14532d]`;
 
   return (
-    <ProjectShell wide>
-      <div className="flex min-h-0 flex-1 flex-col pb-6">
-        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-3">
+    <ProjectShell wide viewportLock>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-zinc-200 pb-3">
           <Link href="/projects" className={quiet}>
             ← Back to Projects
           </Link>
@@ -698,6 +842,11 @@ export default function ProjectEditor({
           {status !== "Saved" ? (
             <button type="button" className={quiet} disabled={!canEdit || Boolean(conflict)} onClick={() => void persist()}>
               Save
+            </button>
+          ) : null}
+          {pageUndo ? (
+            <button type="button" className={quiet} disabled={!canEdit} onClick={undoPageAction}>
+              Undo
             </button>
           ) : null}
           <button type="button" className={quiet} disabled={!projectId || role !== "owner"} onClick={() => setShareOpen(true)}>
@@ -737,7 +886,7 @@ export default function ProjectEditor({
 
         {report && layout ? (
           <>
-            <div className="mt-2 flex flex-wrap items-center gap-1 border-b border-zinc-200 pb-2" role="toolbar" aria-label="Formatting">
+            <div className="mt-2 flex shrink-0 flex-wrap items-center gap-1 border-b border-zinc-200 pb-2" role="toolbar" aria-label="Formatting">
               <button type="button" title="Bold" className={active?.bold ? iconOn : icon} aria-pressed={Boolean(active?.bold)} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { bold: !active.bold })}>
                 <span className="font-bold">B</span>
               </button>
@@ -789,7 +938,7 @@ export default function ProjectEditor({
                 1.
               </button>
             </div>
-            <div className="mt-3 flex gap-2 lg:hidden">
+            <div className="mt-3 flex shrink-0 gap-2 lg:hidden">
               <button type="button" className={quiet} aria-expanded={drawer === "pages"} onClick={() => setDrawer((current) => (current === "pages" ? null : "pages"))}>
                 Pages
               </button>
@@ -797,11 +946,9 @@ export default function ProjectEditor({
                 Properties
               </button>
             </div>
-            {drawer === "pages" ? <div className="mt-3 lg:hidden">{pagesPanel()}</div> : null}
-            {drawer === "properties" ? <div className="mt-3 rounded-2xl border border-zinc-200 bg-white p-3 lg:hidden">{propertiesPanel()}</div> : null}
-            <div className="mt-3 grid min-h-0 flex-1 gap-3 lg:grid-cols-[9.5rem_minmax(0,1fr)_16rem]">
-              <aside className="hidden lg:block">{pagesPanel()}</aside>
-              <div className="overflow-x-hidden rounded-2xl bg-zinc-100">
+            <div className="relative mt-3 grid min-h-0 flex-1 gap-3 overflow-hidden lg:grid-cols-[9.5rem_minmax(0,1fr)_16rem]">
+              <aside data-page-scroller="true" className="hidden min-h-0 overflow-y-auto overscroll-contain lg:block">{pagesPanel()}</aside>
+              <div ref={scrollerRef} className="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl bg-zinc-100">
                 <ReportCanvas
                   layout={layout}
                   activeBlockId={canEdit ? activeId : null}
@@ -812,25 +959,30 @@ export default function ProjectEditor({
                   onDuplicatePage={duplicateSelectedPage}
                   onSelectBlock={(blockId, pageIndex) => {
                     setSelectedPage(pageIndex);
-                    if (blockId === "cover") {
+                    const block = report.blocks.find((item) => item.id === blockId);
+                    if (blockId === "cover" || blockId === "cover-logo" || block?.kind === "coverPage") {
                       setPanel("cover");
                       setActiveId(null);
                       return;
                     }
-                    const block = report.blocks.find((item) => item.id === blockId);
                     setAnchorId(blockId);
                     setActiveId(blockId);
                     setPanel(block?.kind === "image" ? "image" : "text");
                   }}
                   onSelectPage={(pageIndex) => {
                     setSelectedPage(pageIndex);
-                    setPanel("page");
+                    setPanel(layout.pages[pageIndex]?.kind === "cover" ? "cover" : "page");
                     setActiveId(null);
                   }}
                   activeEditor={editorNode ? { pageIndex: firstLine?.pageIndex || 0, node: editorNode } : null}
                 />
               </div>
-              <aside className="hidden max-h-[calc(100dvh-14rem)] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3 lg:block">{propertiesPanel()}</aside>
+              <aside className="hidden min-h-0 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-3 lg:block">{propertiesPanel()}</aside>
+              {drawer ? (
+                <div data-page-scroller="true" className="absolute inset-x-0 top-0 z-20 max-h-[70%] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-3 shadow-lg lg:hidden">
+                  {drawer === "pages" ? pagesPanel() : propertiesPanel()}
+                </div>
+              ) : null}
             </div>
           </>
         ) : initialProjectId && user ? (

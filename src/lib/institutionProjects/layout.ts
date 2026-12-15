@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import {
   A4_MM,
+  type CoverFields,
   type FontStyleName,
   type InstitutionReport,
   type ReportBlock,
@@ -190,70 +191,76 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
     return page;
   };
 
-  const cover = startPage("cover", null);
-  let cursor = margins.top;
-  const coverBottom = Math.min(contentBottom, 252);
-  if (report.cover.logoSrc) {
-    const logoH = 24;
-    const logoW = 24;
-    cover.images.push({
-      blockId: "cover-logo",
-      src: report.cover.logoSrc,
-      alt: "Institution logo",
-      x: margins.left + (contentWidth - logoW) / 2,
-      y: cursor,
-      widthMm: logoW,
-      heightMm: logoH,
-    });
-    cursor += logoH + 5;
-  }
-  const placeCoverRow = (text: string, size: number, style: FontStyleName, gap: number) => {
-    const wrapped = wrapSource(text, contentWidth, size, style, measure);
-    for (const piece of wrapped) {
-      const height = lineHeightMm(size);
-      if (cursor + height > coverBottom) return;
-      const width = measure.width(piece.sourceText, size, style);
-      cover.lines.push(
-        laidLine({
-          blockId: "cover",
-          text: piece.sourceText,
-          sourceText: piece.sourceText,
-          x: alignX("center", margins.left, contentWidth, width, 0),
-          y: cursor + size * PT_TO_MM,
-          fontSizePt: size,
-          fontStyle: style,
-          underline: false,
-          widthMm: width,
-          align: "center",
-        }),
-      );
-      cursor += height;
+  const paintCover = (target: LaidPage, fields: CoverFields, lineBlockId: string, logoBlockId: string) => {
+    let coverCursor = margins.top;
+    const coverBottom = Math.min(contentBottom, 252);
+    if (fields.logoSrc) {
+      const logoH = 24;
+      const logoW = 24;
+      target.images.push({
+        blockId: logoBlockId,
+        src: fields.logoSrc,
+        alt: "Institution logo",
+        x: margins.left + (contentWidth - logoW) / 2,
+        y: coverCursor,
+        widthMm: logoW,
+        heightMm: logoH,
+      });
+      coverCursor += logoH + 5;
     }
-    cursor += gap;
+    const placeCoverRow = (text: string, size: number, style: FontStyleName, gap: number) => {
+      const wrapped = wrapSource(text, contentWidth, size, style, measure);
+      for (const piece of wrapped) {
+        const height = lineHeightMm(size);
+        if (coverCursor + height > coverBottom) return;
+        const width = measure.width(piece.sourceText, size, style);
+        target.lines.push(
+          laidLine({
+            blockId: lineBlockId,
+            text: piece.sourceText,
+            sourceText: piece.sourceText,
+            x: alignX("center", margins.left, contentWidth, width, 0),
+            y: coverCursor + size * PT_TO_MM,
+            fontSizePt: size,
+            fontStyle: style,
+            underline: false,
+            widthMm: width,
+            align: "center",
+          }),
+        );
+        coverCursor += height;
+      }
+      coverCursor += gap;
+    };
+    const placeRule = () => {
+      coverCursor += 1.5;
+      target.rules.push({ x: margins.left + contentWidth * 0.18, y: coverCursor, widthMm: contentWidth * 0.64 });
+      coverCursor += 4;
+    };
+    placeCoverRow(fields.institution || "Institution", 13, "bold", 3);
+    placeRule();
+    placeCoverRow(fields.projectTitle || report.title || "Project title", 22, "bold", 2);
+    placeCoverRow("Project Report", 12, "normal", 2);
+    placeRule();
+    placeCoverRow(`Student name: ${fields.studentName || "—"}`, 12, "bold", 2);
+    placeCoverRow(`Supervisor: ${fields.supervisor || "—"}`, 12, "bold", 3);
+    placeCoverRow(`Student ID: ${fields.studentId || "—"}`, 11, "normal", 1.5);
+    placeCoverRow(`Course: ${fields.course || "—"}`, 11, "normal", 1.5);
+    placeCoverRow(`Department: ${fields.department || "—"}`, 11, "normal", 1.5);
+    placeCoverRow(`Academic year: ${fields.academicYear || "—"}`, 11, "normal", 1.5);
+    if (lineBlockId !== "cover" && !target.placedBlockIds.includes(lineBlockId)) target.placedBlockIds.push(lineBlockId);
   };
-  const placeRule = () => {
-    cursor += 1.5;
-    cover.rules.push({ x: margins.left + contentWidth * 0.18, y: cursor, widthMm: contentWidth * 0.64 });
-    cursor += 4;
-  };
-  placeCoverRow(report.cover.institution || "Institution", 13, "bold", 3);
-  placeRule();
-  placeCoverRow(report.cover.projectTitle || report.title || "Project title", 22, "bold", 2);
-  placeCoverRow("Project Report", 12, "normal", 2);
-  placeRule();
-  placeCoverRow(`Student name: ${report.cover.studentName || "—"}`, 12, "bold", 2);
-  placeCoverRow(`Supervisor: ${report.cover.supervisor || "—"}`, 12, "bold", 3);
-  placeCoverRow(`Student ID: ${report.cover.studentId || "—"}`, 11, "normal", 1.5);
-  placeCoverRow(`Course: ${report.cover.course || "—"}`, 11, "normal", 1.5);
-  placeCoverRow(`Department: ${report.cover.department || "—"}`, 11, "normal", 1.5);
-  placeCoverRow(`Academic year: ${report.cover.academicYear || "—"}`, 11, "normal", 1.5);
 
-  let page = startPage("body", null);
-  cursor = margins.top;
+  if (!report.coverHidden) {
+    paintCover(startPage("cover", null), report.cover, "cover", "cover-logo");
+  }
+
+  let page: LaidPage | null = startPage("body", null);
+  let cursor = margins.top;
   let bodyHasContent = false;
 
   const noteBlock = (blockId: string) => {
-    if (!blockId || blockId === "page-number" || blockId === "cover") return;
+    if (!page || !blockId || blockId === "page-number" || blockId === "cover") return;
     if (!page.placedBlockIds.includes(blockId)) page.placedBlockIds.push(blockId);
   };
 
@@ -264,21 +271,40 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
   };
 
   const placeLine = (line: LaidLine, height: number) => {
+    if (!page) newBodyPage(null);
     if (cursor + height > contentBottom && bodyHasContent) {
       newBodyPage(null);
     }
     line.y = cursor + line.fontSizePt * PT_TO_MM;
     noteBlock(line.blockId);
-    page.lines.push(line);
+    page!.lines.push(line);
     cursor += height;
     bodyHasContent = true;
   };
 
+  const emptyBody = (candidate: LaidPage | null) =>
+    Boolean(candidate && candidate.kind === "body" && candidate.lines.length === 0 && candidate.images.length === 0 && candidate.placedBlockIds.length === 0);
+
   report.blocks.forEach((block, blockIndex) => {
+    if (block.kind === "coverPage" && block.cover) {
+      if (emptyBody(page)) pages.pop();
+      paintCover(startPage("cover", blockIndex), block.cover, block.id, block.id);
+      page = null;
+      bodyHasContent = false;
+      return;
+    }
     if (block.kind === "pageBreak") {
+      if (!page) {
+        startPage("body", blockIndex);
+        page = startPage("body", null);
+        cursor = margins.top;
+        bodyHasContent = false;
+        return;
+      }
       newBodyPage(blockIndex);
       return;
     }
+    if (!page) newBodyPage(null);
     if (block.kind === "image" && block.image?.src) {
       const scale = Math.min(1, contentWidth / block.image.widthMm, (contentBottom - margins.top) / block.image.heightMm);
       const width = block.image.widthMm * scale;
@@ -294,6 +320,7 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
         heightMm: height,
       };
       noteBlock(block.id);
+      if (!page) return;
       page.images.push(image);
       cursor += height + 3;
       bodyHasContent = true;
@@ -351,6 +378,10 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
       cursor += block.kind === "heading" ? 2 : 1.5;
     }
   });
+
+  const last = pages[pages.length - 1];
+  const previous = pages[pages.length - 2];
+  if (emptyBody(last) && last?.openedByBlock == null && emptyBody(previous) && previous?.openedByBlock != null) pages.pop();
 
   for (const laid of pages) {
     if (laid.kind === "cover") continue;

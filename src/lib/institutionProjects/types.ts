@@ -6,7 +6,7 @@ export type ReportFont = "helvetica" | "times" | "courier";
 
 export type FontStyleName = "normal" | "bold" | "italic" | "bolditalic";
 
-export type BlockKind = "heading" | "paragraph" | "list" | "image" | "pageBreak";
+export type BlockKind = "heading" | "paragraph" | "list" | "image" | "pageBreak" | "coverPage";
 
 export type PageMarginsMm = {
   top: number;
@@ -51,6 +51,8 @@ export type ReportBlock = {
   underline?: boolean;
   fontSizePt?: number;
   image?: ReportImage;
+  /** Independent cover copy. Present only on coverPage blocks. */
+  cover?: CoverFields;
 };
 
 export type InstitutionReport = {
@@ -58,6 +60,8 @@ export type InstitutionReport = {
   pageSize: "A4";
   marginsMm: PageMarginsMm;
   cover: CoverFields;
+  /** When true, the original cover is kept in the file but omitted from the document and PDF. */
+  coverHidden?: boolean;
   blocks: ReportBlock[];
 };
 

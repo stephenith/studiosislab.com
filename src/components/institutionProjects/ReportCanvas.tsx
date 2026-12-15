@@ -130,6 +130,7 @@ function ScaledPage({
     <div id={`report-page-slot-${page.index}`} className="w-full">
       <article
         id={`report-page-${page.index}`}
+        data-page-index={page.index}
         aria-label={page.kind === "cover" ? "Cover page" : `Page ${page.index + 1}`}
         aria-current={selected ? "page" : undefined}
         className={`relative mx-auto overflow-hidden bg-white shadow-md ${selected ? "ring-2 ring-[#86EFAC]" : "ring-1 ring-zinc-200"}`}
@@ -211,7 +212,6 @@ function ScaledPage({
       <div className="flex h-14 items-center justify-center gap-3">
         {selected ? (
           <PageControls
-            page={page}
             canEdit={canEdit}
             onAddPage={onAddPage}
             onDeletePage={onDeletePage}
@@ -224,31 +224,26 @@ function ScaledPage({
 }
 
 function PageControls({
-  page,
   canEdit,
   onAddPage,
   onDeletePage,
   onDuplicatePage,
 }: {
-  page: LaidPage;
   canEdit: boolean;
   onAddPage: () => void;
   onDeletePage: () => void;
   onDuplicatePage: () => void;
 }) {
-  const cover = page.kind === "cover";
-  const firstBody = page.index === 1;
-  const deleteTitle = !canEdit ? "Viewers cannot edit pages" : cover ? "The cover stays with the report." : firstBody ? "The first report page stays with the report." : "Delete page";
-  const duplicateTitle = !canEdit ? "Viewers cannot edit pages" : cover ? "A report has one cover." : "Duplicate page";
+  const title = canEdit ? undefined : "Viewers cannot edit pages";
   return (
     <>
-      <button type="button" className={pageButton} title={canEdit ? "Add page" : "Viewers cannot edit pages"} aria-label="Add page" disabled={!canEdit} onClick={onAddPage}>
+      <button type="button" className={pageButton} title={title || "Add page"} aria-label="Add page" disabled={!canEdit} onClick={onAddPage}>
         <Plus className="h-4 w-4" aria-hidden="true" />
       </button>
-      <button type="button" className={pageButton} title={deleteTitle} aria-label="Delete page" disabled={!canEdit || cover || firstBody} onClick={onDeletePage}>
+      <button type="button" className={pageButton} title={title || "Delete page"} aria-label="Delete page" disabled={!canEdit} onClick={onDeletePage}>
         <Trash2 className="h-4 w-4" aria-hidden="true" />
       </button>
-      <button type="button" className={pageButton} title={duplicateTitle} aria-label="Duplicate page" disabled={!canEdit || cover} onClick={onDuplicatePage}>
+      <button type="button" className={pageButton} title={title || "Duplicate page"} aria-label="Duplicate page" disabled={!canEdit} onClick={onDuplicatePage}>
         <Copy className="h-4 w-4" aria-hidden="true" />
       </button>
     </>

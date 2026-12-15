@@ -1,12 +1,25 @@
-import { layoutReport, listItems, type LaidLine, type ReportLayout } from "./layout";
-import { newBlockId, type InstitutionReport, type ReportBlock } from "./types";
+import { layoutReport, listItems, type LaidLine, type LaidPage, type ReportLayout } from "./layout";
+import { newBlockId, paragraphBlock, type CoverFields, type InstitutionReport, type ReportBlock } from "./types";
 
 function breakBlock(): ReportBlock {
   return { id: newBlockId(), kind: "pageBreak", text: "" };
 }
 
+function cloneCover(fields: CoverFields): CoverFields {
+  return { ...fields };
+}
+
 function cloneBlock(block: ReportBlock): ReportBlock {
-  return { ...block, id: newBlockId(), image: block.image ? { ...block.image } : undefined };
+  return {
+    ...block,
+    id: newBlockId(),
+    image: block.image ? { ...block.image } : undefined,
+    cover: block.cover ? cloneCover(block.cover) : undefined,
+  };
+}
+
+function coverPageBlock(fields: CoverFields): ReportBlock {
+  return { id: newBlockId(), kind: "coverPage", text: "", cover: cloneCover(fields) };
 }
 
 function insertBlocks(report: InstitutionReport, index: number, blocks: ReportBlock[]): InstitutionReport {
@@ -113,7 +126,7 @@ function splitPageTail(report: InstitutionReport, pageIndex: number): { report: 
   const layout = layoutReport(report);
   const page = layout.pages[pageIndex];
   if (!page) return null;
-  if (page.kind === "cover") return { report, insertAt: 0 };
+  if (page.kind === "cover") return { report, insertAt: page.openedByBlock == null ? 0 : page.openedByBlock + 1 };
   if (!page.placedBlockIds.length) {
     const next = layout.pages[pageIndex + 1];
     if (next?.openedByBlock != null) return { report, insertAt: next.openedByBlock };
@@ -144,8 +157,28 @@ export function addBlankPageAfter(report: InstitutionReport, pageIndex: number):
   return null;
 }
 
+function withEditableBlank(report: InstitutionReport): InstitutionReport {
+  const hasBody = report.blocks.some((block) => block.kind === "paragraph" || block.kind === "heading" || block.kind === "list" || block.kind === "image");
+  if (hasBody) return report;
+  return { ...report, blocks: [...report.blocks, paragraphBlock("")] };
+}
+
+function blankPage(page: LaidPage): boolean {
+  return page.placedBlockIds.length === 0 && page.images.length === 0 && page.lines.every((line) => line.blockId === "page-number");
+}
+
 export function duplicateReportPage(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
-  if (pageIndex <= 0) return null;
+  const laid = layoutReport(report);
+  const source = laid.pages[pageIndex];
+  if (!source) return null;
+  if (source.kind === "cover" && source.openedByBlock == null) {
+    return insertBlocks(report, 0, [coverPageBlock(report.cover)]);
+  }
+  if (source.kind === "cover" && source.openedByBlock != null) {
+    const block = report.blocks[source.openedByBlock];
+    if (!block || block.kind !== "coverPage" || !block.cover) return null;
+    return insertBlocks(report, source.openedByBlock + 1, [cloneBlock(block)]);
+  }
   const prepared = splitPageTail(report, pageIndex);
   if (!prepared) return null;
   const layout = layoutReport(prepared.report);
@@ -168,10 +201,19 @@ export function duplicateReportPage(report: InstitutionReport, pageIndex: number
 }
 
 export function deleteReportPage(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
-  if (pageIndex < 2) return null;
   const layout = layoutReport(report);
   const page = layout.pages[pageIndex];
-  if (!page || page.kind !== "body") return null;
+  if (!page) return null;
+  if (page.kind === "cover" && page.openedByBlock == null) return withEditableBlank({ ...report, coverHidden: true });
+  if (page.kind === "cover" && page.openedByBlock != null) {
+    return withEditableBlank({ ...report, blocks: report.blocks.filter((_, index) => index !== page.openedByBlock) });
+  }
+  if (blankPage(page) && page.openedByBlock == null) {
+    const next = layout.pages[pageIndex + 1];
+    if (next?.openedByBlock != null && report.blocks[next.openedByBlock]?.kind === "pageBreak") {
+      return withEditableBlank({ ...report, blocks: report.blocks.filter((_, index) => index !== next.openedByBlock) });
+    }
+  }
   const blocks: ReportBlock[] = [];
   report.blocks.forEach((block, index) => {
     if (index === page.openedByBlock) return;
@@ -203,5 +245,5 @@ export function deleteReportPage(report: InstitutionReport, pageIndex: number): 
     }
     blocks.push({ ...block, text: joinedSlices(block.text, kept) });
   });
-  return { ...report, blocks };
+  return withEditableBlank({ ...report, blocks });
 }

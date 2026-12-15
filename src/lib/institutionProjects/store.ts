@@ -71,6 +71,7 @@ export function storedFromSnapshot(id: string, uid: string, data: Record<string,
       logoSrc: null,
       logoStoragePath: null,
     },
+    coverHidden: data.coverHidden === true,
     blocks: Array.isArray(data.blocks) ? (data.blocks as ReportBlock[]) : [],
     ownerUid: String(data.ownerUid || ""),
     revision: Number(data.revision) || 0,
@@ -91,6 +92,7 @@ function contentPayload(report: InstitutionReport) {
     pageSize: "A4" as const,
     marginsMm: report.marginsMm,
     cover: report.cover,
+    coverHidden: report.coverHidden === true,
     blocks: report.blocks,
   };
 }
@@ -205,7 +207,7 @@ function dataUrlToBlob(dataUrl: string): { blob: Blob; contentType: string } {
 
 export function reportHasLocalImages(report: InstitutionReport): boolean {
   if (report.cover.logoSrc?.startsWith("data:")) return true;
-  return report.blocks.some((block) => block.image?.src?.startsWith("data:"));
+  return report.blocks.some((block) => block.image?.src?.startsWith("data:") || block.cover?.logoSrc?.startsWith("data:"));
 }
 
 export function reportWithoutLocalImages(report: InstitutionReport): InstitutionReport {
@@ -217,8 +219,12 @@ export function reportWithoutLocalImages(report: InstitutionReport): Institution
       logoStoragePath: report.cover.logoSrc?.startsWith("data:") ? null : report.cover.logoStoragePath,
     },
     blocks: report.blocks.map((block) => {
-      if (!block.image?.src?.startsWith("data:")) return block;
-      return { ...block, image: { ...block.image, src: "", storagePath: null } };
+      let next = block;
+      if (block.image?.src?.startsWith("data:")) next = { ...next, image: { ...block.image, src: "", storagePath: null } };
+      if (block.cover?.logoSrc?.startsWith("data:")) {
+        next = { ...next, cover: { ...block.cover, logoSrc: null, logoStoragePath: null } };
+      }
+      return next;
     }),
   };
 }
@@ -232,16 +238,18 @@ export async function materializeReportAssets(projectId: string, report: Institu
   }
   const blocks: ReportBlock[] = [];
   for (const block of report.blocks) {
+    let next = block;
     if (block.image?.src?.startsWith("data:")) {
       const file = dataUrlToBlob(block.image.src);
       const uploaded = await uploadProjectImage({ projectId, file: file.blob, contentType: file.contentType });
-      blocks.push({
-        ...block,
-        image: { ...block.image, src: uploaded.downloadURL, storagePath: uploaded.storagePath },
-      });
-    } else {
-      blocks.push(block);
+      next = { ...next, image: { ...block.image, src: uploaded.downloadURL, storagePath: uploaded.storagePath } };
     }
+    if (block.cover?.logoSrc?.startsWith("data:")) {
+      const file = dataUrlToBlob(block.cover.logoSrc);
+      const uploaded = await uploadProjectImage({ projectId, file: file.blob, contentType: file.contentType });
+      next = { ...next, cover: { ...block.cover, logoSrc: uploaded.downloadURL, logoStoragePath: uploaded.storagePath } };
+    }
+    blocks.push(next);
   }
   return { ...report, cover, blocks };
 }

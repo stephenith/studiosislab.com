@@ -440,12 +440,6 @@ export default function ProjectEditor({
     if (!report || !canEdit || !layout) return;
     const page = layout.pages[selectedPage];
     if (!page) return;
-    const prompt = page.kind === "cover"
-      ? "Delete this cover? The rest of the report stays. You can undo this."
-      : layout.pages.length === 1
-        ? "Delete this page? This is the last page, so the report will keep one blank page."
-        : "Delete this page? The text and images on it will be removed. Other pages stay.";
-    if (!window.confirm(prompt)) return;
     const next = deleteReportPage(report, selectedPage);
     if (!next) {
       setMessage("That page could not be deleted without losing text on another page.");

@@ -8,7 +8,7 @@ const APPS = [
     title: "Resume",
     description: "80+ ATS-conscious layouts templates. Select > Edit > Download.",
     icon: "/dock/resume.svg",
-    tint: "border-black/5 bg-violet-50",
+    tint: "bg-violet-50",
   },
   {
     href: "/tools",
@@ -16,7 +16,7 @@ const APPS = [
     title: "E-sign",
     description: "Sign a PDF, then share it to countersign.",
     icon: "/dock/esign.svg",
-    tint: "border-black/5 bg-sky-50",
+    tint: "bg-sky-50",
   },
   {
     href: "/dashboard/login",
@@ -24,7 +24,7 @@ const APPS = [
     title: "Publisher",
     description: "Invite-only ad-tech partners.",
     icon: "/dock/docs.svg",
-    tint: "border-black/5 bg-amber-50",
+    tint: "bg-amber-50",
   },
   {
     href: "/games",
@@ -32,7 +32,7 @@ const APPS = [
     title: "Games",
     description: "Four browser games, so you never get bored.",
     icon: "/dock/games.svg",
-    tint: "border-black/5 bg-emerald-50",
+    tint: "bg-emerald-50",
   },
   {
     href: "/tools/invoice",
@@ -40,7 +40,7 @@ const APPS = [
     title: "Invoice",
     description: "Create & Manage, customised Invoice for your enterprise.",
     icon: "/dock/invoice.svg",
-    tint: "border-black/5 bg-rose-50",
+    tint: "bg-rose-50",
   },
   {
     href: "/prompts",
@@ -48,7 +48,7 @@ const APPS = [
     title: "AI Prompt Library",
     description: "Ready AI prompts for all your needs.",
     icon: "/dock/prompts.svg",
-    tint: "border-black/5 bg-indigo-50",
+    tint: "bg-indigo-50",
   },
   {
     href: "/projects",
@@ -56,7 +56,7 @@ const APPS = [
     title: "Institution Projects",
     description: "Create and share academic project reports.",
     icon: "/dock/projects.webp",
-    tint: "border-[#F6B26B] bg-[#FFF1E6]",
+    tint: "bg-[#FFF1E6]",
     titleClass: "text-[#1F2937]",
   },
 ] as const;
@@ -73,7 +73,7 @@ export default function HomeApps() {
             key={app.href}
             href={app.href}
             surface={app.surface}
-            className={`relative flex min-h-[8.5rem] flex-col rounded-2xl border p-4 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${app.tint}`}
+            className={`relative flex min-h-[8.5rem] flex-col rounded-2xl border border-black/5 p-4 text-left shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${app.tint}`}
           >
             <Image
               src={app.icon}

@@ -4,6 +4,7 @@ import {
   type FontStyleName,
   type InstitutionReport,
   type ReportBlock,
+  type ReportFont,
   type TextAlign,
 } from "./types";
 
@@ -20,7 +21,13 @@ export type LaidLine = {
   underline: boolean;
   widthMm: number;
   align: TextAlign;
+  fontFamily: ReportFont;
+  charSpaceMm: number;
 };
+
+export type LaidMark = { x: number; y: number; widthMm: number };
+
+export type CoverWave = { rgb: [number, number, number]; points: Array<[number, number]> };
 
 export type LaidImage = {
   blockId: string;
@@ -37,6 +44,7 @@ export type LaidPage = {
   kind: "cover" | "body";
   lines: LaidLine[];
   images: LaidImage[];
+  rules: LaidMark[];
 };
 
 export type ReportLayout = {
@@ -46,8 +54,27 @@ export type ReportLayout = {
 };
 
 type Measure = {
-  width: (text: string, sizePt: number, style: FontStyleName) => number;
+  width: (text: string, sizePt: number, style: FontStyleName, font?: ReportFont) => number;
 };
+
+export function blockFont(block: ReportBlock): ReportFont {
+  return block.fontFamily || "helvetica";
+}
+
+export function coverWaves(): CoverWave[] {
+  const wave = (base: number, amplitude: number, phase: number): Array<[number, number]> => {
+    const points: Array<[number, number]> = [];
+    for (let x = 0; x <= A4_MM.width; x += 6) {
+      points.push([x, base + Math.sin((x / A4_MM.width) * Math.PI * 2 + phase) * amplitude]);
+    }
+    points.push([A4_MM.width, A4_MM.height], [0, A4_MM.height]);
+    return points;
+  };
+  return [
+    { rgb: [217, 240, 200], points: wave(262, 7, 0.4) },
+    { rgb: [51, 141, 17], points: wave(278, 8, 1.1) },
+  ];
+}
 
 function fontStyleOf(block: ReportBlock): FontStyleName {
   const bold = Boolean(block.bold) || block.kind === "heading";
@@ -72,8 +99,8 @@ function lineHeightMm(fontSizePt: number): number {
 export function createJsPdfMeasure(): { pdf: jsPDF; measure: Measure } {
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: false });
   const measure: Measure = {
-    width(text, sizePt, style) {
-      pdf.setFont("helvetica", style);
+    width(text, sizePt, style, font = "helvetica") {
+      pdf.setFont(font, style);
       pdf.setFontSize(sizePt);
       return pdf.getTextWidth(text || "");
     },
@@ -83,7 +110,7 @@ export function createJsPdfMeasure(): { pdf: jsPDF; measure: Measure } {
 
 type Wrapped = { sourceText: string; start: number; end: number };
 
-function wrapSource(text: string, maxWidth: number, sizePt: number, style: FontStyleName, measure: Measure): Wrapped[] {
+function wrapSource(text: string, maxWidth: number, sizePt: number, style: FontStyleName, measure: Measure, font: ReportFont = "helvetica"): Wrapped[] {
   if (!text) return [{ sourceText: "", start: 0, end: 0 }];
   const lines: Wrapped[] = [];
   let index = 0;
@@ -98,7 +125,7 @@ function wrapSource(text: string, maxWidth: number, sizePt: number, style: FontS
     while (end < text.length && text[end] !== "\n") {
       const next = end + 1;
       const slice = text.slice(index, next);
-      if (next > index + 1 && measure.width(slice, sizePt, style) > maxWidth) break;
+      if (next > index + 1 && measure.width(slice, sizePt, style, font) > maxWidth) break;
       if (text[end] === " ") lastBreak = end;
       end = next;
     }
@@ -128,6 +155,10 @@ function alignX(align: TextAlign, marginLeft: number, contentWidth: number, text
   return marginLeft + indent;
 }
 
+function laidLine(partial: Omit<LaidLine, "fontFamily" | "charSpaceMm"> & { fontFamily?: ReportFont; charSpaceMm?: number }): LaidLine {
+  return { fontFamily: partial.fontFamily || "helvetica", charSpaceMm: partial.charSpaceMm || 0, ...partial };
+}
+
 export function layoutReport(report: InstitutionReport, measure: Measure = createJsPdfMeasure().measure): ReportLayout {
   const pageWidth = A4_MM.width;
   const pageHeight = A4_MM.height;
@@ -137,17 +168,17 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
   const pages: LaidPage[] = [];
 
   const startPage = (kind: "cover" | "body"): LaidPage => {
-    const page: LaidPage = { index: pages.length, kind, lines: [], images: [] };
+    const page: LaidPage = { index: pages.length, kind, lines: [], images: [], rules: [] };
     pages.push(page);
     return page;
   };
 
   const cover = startPage("cover");
   let cursor = margins.top;
-  const coverLines: Array<{ text: string; size: number; style: FontStyleName; gap: number }> = [];
+  const coverBottom = Math.min(contentBottom, 252);
   if (report.cover.logoSrc) {
-    const logoH = 28;
-    const logoW = 28;
+    const logoH = 24;
+    const logoW = 24;
     cover.images.push({
       blockId: "cover-logo",
       src: report.cover.logoSrc,
@@ -157,46 +188,48 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
       widthMm: logoW,
       heightMm: logoH,
     });
-    cursor += logoH + 6;
+    cursor += logoH + 5;
   }
-  coverLines.push(
-    { text: report.cover.institution || "Institution", size: 14, style: "bold", gap: 4 },
-    { text: report.cover.projectTitle || report.title || "Project title", size: 22, style: "bold", gap: 8 },
-    { text: "Academic project report", size: 11, style: "italic", gap: 8 }
-  );
-  const rows = [
-    ["Student", report.cover.studentName],
-    ["Student ID", report.cover.studentId],
-    ["Course", report.cover.course],
-    ["Department", report.cover.department],
-    ["Supervisor", report.cover.supervisor],
-    ["Academic year", report.cover.academicYear],
-  ];
-  for (const [label, value] of rows) {
-    coverLines.push({ text: `${label}: ${value || "—"}`, size: 12, style: "normal", gap: 3 });
-  }
-  for (const row of coverLines) {
-    const wrapped = wrapSource(row.text, contentWidth, row.size, row.style, measure);
+  const placeCoverRow = (text: string, size: number, style: FontStyleName, gap: number) => {
+    const wrapped = wrapSource(text, contentWidth, size, style, measure);
     for (const piece of wrapped) {
-      const height = lineHeightMm(row.size);
-      if (cursor + height > contentBottom) break;
-      const width = measure.width(piece.sourceText, row.size, row.style);
-      cover.lines.push({
-        blockId: "cover",
-        text: piece.sourceText,
-        sourceText: piece.sourceText,
-        x: alignX("center", margins.left, contentWidth, width, 0),
-        y: cursor + row.size * PT_TO_MM,
-        fontSizePt: row.size,
-        fontStyle: row.style,
-        underline: false,
-        widthMm: width,
-        align: "center",
-      });
+      const height = lineHeightMm(size);
+      if (cursor + height > coverBottom) return;
+      const width = measure.width(piece.sourceText, size, style);
+      cover.lines.push(
+        laidLine({
+          blockId: "cover",
+          text: piece.sourceText,
+          sourceText: piece.sourceText,
+          x: alignX("center", margins.left, contentWidth, width, 0),
+          y: cursor + size * PT_TO_MM,
+          fontSizePt: size,
+          fontStyle: style,
+          underline: false,
+          widthMm: width,
+          align: "center",
+        }),
+      );
       cursor += height;
     }
-    cursor += row.gap;
-  }
+    cursor += gap;
+  };
+  const placeRule = () => {
+    cursor += 1.5;
+    cover.rules.push({ x: margins.left + contentWidth * 0.18, y: cursor, widthMm: contentWidth * 0.64 });
+    cursor += 4;
+  };
+  placeCoverRow(report.cover.institution || "Institution", 13, "bold", 3);
+  placeRule();
+  placeCoverRow(report.cover.projectTitle || report.title || "Project title", 22, "bold", 2);
+  placeCoverRow("Project Report", 12, "normal", 2);
+  placeRule();
+  placeCoverRow(`Student name: ${report.cover.studentName || "—"}`, 12, "bold", 2);
+  placeCoverRow(`Supervisor: ${report.cover.supervisor || "—"}`, 12, "bold", 3);
+  placeCoverRow(`Student ID: ${report.cover.studentId || "—"}`, 11, "normal", 1.5);
+  placeCoverRow(`Course: ${report.cover.course || "—"}`, 11, "normal", 1.5);
+  placeCoverRow(`Department: ${report.cover.department || "—"}`, 11, "normal", 1.5);
+  placeCoverRow(`Academic year: ${report.cover.academicYear || "—"}`, 11, "normal", 1.5);
 
   let page = startPage("body");
   cursor = margins.top;
@@ -245,6 +278,7 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
     if (block.kind !== "heading" && block.kind !== "paragraph" && block.kind !== "list") return;
     const size = fontSizeOf(block);
     const style = fontStyleOf(block);
+    const font = blockFont(block);
     const align = block.align || "left";
     const height = lineHeightMm(size);
     if (block.kind === "heading" && bodyHasContent) {
@@ -256,12 +290,13 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
       const prefix = block.kind === "list" ? (block.listKind === "number" ? `${itemIndex + 1}. ` : "• ") : "";
       const indent = block.kind === "list" ? 8 : 0;
       const available = Math.max(10, contentWidth - indent);
-      const wrapped = wrapSource(item, available, size, style, measure);
+      const wrapped = wrapSource(item, available, size, style, measure, font);
       wrapped.forEach((piece, lineIndex) => {
         const drawnPrefix = lineIndex === 0 ? prefix : "";
         const drawn = `${drawnPrefix}${piece.sourceText}`;
-        const width = measure.width(drawn, size, style);
-        const line: LaidLine = {
+        const width = measure.width(drawn, size, style, font);
+        const last = lineIndex === wrapped.length - 1;
+        const line = laidLine({
           blockId: block.id,
           text: drawn,
           sourceText: piece.sourceText,
@@ -272,8 +307,16 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
           underline: Boolean(block.underline),
           widthMm: width,
           align,
-        };
-        if (lineIndex > 0 && align === "left") line.x = margins.left + indent;
+          fontFamily: font,
+        });
+        if (lineIndex > 0 && (align === "left" || align === "justify")) line.x = margins.left + indent;
+        if (align === "justify" && !last && drawn.length > 1) {
+          const target = contentWidth;
+          const extra = Math.max(0, target - width);
+          line.x = margins.left;
+          line.charSpaceMm = extra / (drawn.length - 1);
+          line.widthMm = target;
+        }
         placeLine(line, height);
       });
     });
@@ -283,21 +326,24 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
   });
 
   for (const laid of pages) {
+    if (laid.kind === "cover") continue;
     const label = `Page ${laid.index + 1}`;
     const size = 9;
     const width = measure.width(label, size, "normal");
-    laid.lines.push({
-      blockId: "page-number",
-      text: label,
-      sourceText: "",
-      x: (pageWidth - width) / 2,
-      y: pageHeight - 8,
-      fontSizePt: size,
-      fontStyle: "normal",
-      underline: false,
-      widthMm: width,
-      align: "center",
-    });
+    laid.lines.push(
+      laidLine({
+        blockId: "page-number",
+        text: label,
+        sourceText: "",
+        x: (pageWidth - width) / 2,
+        y: pageHeight - 8,
+        fontSizePt: size,
+        fontStyle: "normal",
+        underline: false,
+        widthMm: width,
+        align: "center",
+      }),
+    );
   }
 
   return { pages, pageWidthMm: pageWidth, pageHeightMm: pageHeight };

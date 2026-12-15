@@ -1,6 +1,8 @@
 export type ProjectRole = "owner" | "editor" | "viewer";
 
-export type TextAlign = "left" | "center" | "right";
+export type TextAlign = "left" | "center" | "right" | "justify";
+
+export type ReportFont = "helvetica" | "times" | "courier";
 
 export type FontStyleName = "normal" | "bold" | "italic" | "bolditalic";
 
@@ -41,6 +43,7 @@ export type ReportBlock = {
   level?: 1 | 2;
   listKind?: "bullet" | "number";
   align?: TextAlign;
+  fontFamily?: ReportFont;
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;

@@ -27,6 +27,7 @@ import {
   type PageMarginsMm,
   type ProjectRole,
   type ReportBlock,
+  type ReportFont,
   type TextAlign,
 } from "@/lib/institutionProjects/types";
 import ProjectShell from "./ProjectShell";
@@ -83,7 +84,8 @@ export default function ProjectEditor({
   const [revision, setRevision] = useState<number | null>(initialProjectId ? null : null);
   const [role, setRole] = useState<ProjectRole | null>(initialProjectId ? null : "owner");
   const [members, setMembers] = useState<Record<string, { role: ProjectRole; name: string }>>({});
-  const [activeId, setActiveId] = useState<string | null>(initialReport?.blocks.find((block) => block.kind !== "pageBreak")?.id || null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [anchorId, setAnchorId] = useState<string | null>(initialReport?.blocks.find((block) => block.kind !== "pageBreak")?.id || null);
   const [selectedPage, setSelectedPage] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<"local" | "saving" | "saved" | "error" | "conflict">("local");
@@ -91,7 +93,9 @@ export default function ProjectEditor({
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
-  const [drawer, setDrawer] = useState<"pages" | "setup" | null>(null);
+  const [drawer, setDrawer] = useState<"pages" | "properties" | null>(null);
+  const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">("page");
+  const [clipboard, setClipboard] = useState<ReportBlock | null>(null);
 
   const canEdit = role === "owner" || role === "editor";
 
@@ -117,7 +121,8 @@ export default function ProjectEditor({
         setRevision(project.revision);
         setRole(project.role);
         setMembers(project.memberProfiles || {});
-        setActiveId(project.blocks.find((block) => block.kind !== "pageBreak")?.id || null);
+        setActiveId(null);
+        setAnchorId(project.blocks.find((block) => block.kind !== "pageBreak")?.id || null);
         setDirty(false);
         setSaveState("saved");
       })
@@ -216,12 +221,16 @@ export default function ProjectEditor({
 
   function insertAfter(block: ReportBlock) {
     mark((current) => {
-      const index = current.blocks.findIndex((item) => item.id === activeId);
+      const index = current.blocks.findIndex((item) => item.id === (activeId || anchorId));
       const blocks = [...current.blocks];
       blocks.splice(index >= 0 ? index + 1 : blocks.length, 0, block);
       return { ...current, blocks };
     });
-    setActiveId(block.id);
+    setAnchorId(block.id);
+    if (block.kind === "image") {
+      setActiveId(block.id);
+      setPanel("image");
+    }
   }
 
   function onEnter(event: KeyboardEvent<HTMLTextAreaElement>, block: ReportBlock) {
@@ -238,6 +247,7 @@ export default function ProjectEditor({
       return { ...current, blocks };
     });
     setActiveId(next.id);
+    setAnchorId(next.id);
   }
 
   async function addImage(file: File | undefined, target: "logo" | "page") {
@@ -316,39 +326,28 @@ export default function ProjectEditor({
     router.push("/projects");
   }
 
-  const status = !user
-    ? "Sign in to save"
-    : conflict
-      ? "Someone else saved this project"
-      : saveState === "saving"
-        ? "Saving…"
-        : saveState === "error"
-          ? "Could not save"
-          : !projectId
-            ? "Not saved yet"
-            : dirty
-              ? "Unsaved changes"
-              : "Saved";
+  const status = saveState === "saving" ? "Saving" : saveState === "error" || conflict ? "Save failed" : !projectId || dirty || !user ? "Not saved yet" : "Saved";
 
   const firstLine = layout?.pages
     .flatMap((page) => page.lines.filter((line) => line.blockId === activeId).map((line) => ({ pageIndex: page.index, line })))
     .at(0);
 
   const editorNode =
-    canEdit && active && firstLine && (active.kind === "paragraph" || active.kind === "heading" || active.kind === "list") && report ? (
+    panel === "text" && canEdit && active && firstLine && (active.kind === "paragraph" || active.kind === "heading" || active.kind === "list") && report ? (
       <textarea
         aria-label="Edit selected text"
         value={active.text}
         onChange={(event) => updateBlock(active.id, { text: event.target.value })}
         onKeyDown={(event) => onEnter(event, active)}
-        className="absolute resize-none overflow-hidden bg-white/80 text-zinc-900 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600"
+        onClick={(event) => event.stopPropagation()}
+        className="absolute resize-none overflow-hidden bg-transparent text-zinc-900 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600"
         style={{
           left: `${report.marginsMm.left}mm`,
           top: `${firstLine.line.y - firstLine.line.fontSizePt * PT_TO_MM}mm`,
           width: `${210 - report.marginsMm.left - report.marginsMm.right}mm`,
           minHeight: "8mm",
           fontSize: `${firstLine.line.fontSizePt}pt`,
-          fontFamily: "Helvetica, Arial, sans-serif",
+          fontFamily: active.fontFamily === "times" ? '"Times New Roman", Times, serif' : active.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif",
           fontWeight: active.bold || active.kind === "heading" ? 700 : 400,
           fontStyle: active.italic ? "italic" : "normal",
           textDecoration: active.underline ? "underline" : "none",
@@ -358,26 +357,59 @@ export default function ProjectEditor({
       />
     ) : null;
 
+  function duplicateImage() {
+    if (!active || active.kind !== "image" || !active.image) return;
+    const copy: ReportBlock = { ...active, id: newBlockId(), image: { ...active.image } };
+    insertAfter(copy);
+    setPanel("image");
+  }
+
+  function resizeImage(widthMm: number) {
+    if (!active?.image) return;
+    const ratio = active.image.heightMm / Math.max(0.1, active.image.widthMm);
+    const width = Math.min(170, Math.max(20, widthMm));
+    updateBlock(active.id, { image: { ...active.image, widthMm: width, heightMm: Math.round(width * ratio * 10) / 10 } });
+  }
+
+  function deleteImage() {
+    if (!active || active.kind !== "image") return;
+    const id = active.id;
+    mark((current) => ({ ...current, blocks: current.blocks.filter((block) => block.id !== id) }));
+    setActiveId(null);
+    setPanel("page");
+  }
+
   function pagesPanel() {
     if (!layout) return null;
     return (
-      <nav aria-label="Pages" className="space-y-2">
+      <nav aria-label="Pages" className="max-h-[calc(100dvh-14rem)] space-y-3 overflow-y-auto pr-1">
+        <h2 className="text-sm font-semibold text-zinc-900">Pages</h2>
         {layout.pages.map((page) => {
-          const preview = page.lines.find((line) => line.blockId !== "page-number")?.text || (page.kind === "cover" ? "Cover" : "Blank page");
+          const preview = page.lines.filter((line) => line.blockId !== "page-number").slice(0, 5);
           const selected = page.index === selectedPage;
           return (
             <button
               key={page.index}
               type="button"
               aria-current={selected ? "page" : undefined}
-              className={`block w-full rounded-xl border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${selected ? "border-[#338D11] bg-green-50" : "border-zinc-200 bg-white"}`}
+              title={page.kind === "cover" ? "Cover" : `Page ${page.index + 1}`}
+              className={`block w-full rounded-xl p-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${selected ? "bg-green-50" : "bg-transparent"}`}
               onClick={() => {
                 setSelectedPage(page.index);
-                document.getElementById(`report-page-${page.index}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                document.getElementById(`report-page-${page.index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
               }}
             >
-              <span className="block text-xs font-semibold text-zinc-800">{page.kind === "cover" ? "Cover" : `Page ${page.index + 1}`}</span>
-              <span className="mt-1 line-clamp-2 block text-xs text-zinc-500">{preview}</span>
+              <span className={`block aspect-[210/297] overflow-hidden rounded-md border bg-white p-1.5 shadow-sm ${selected ? "border-[#86efac]" : "border-zinc-200"}`}>
+                <span className="block text-center text-[7px] font-semibold leading-tight text-zinc-800">
+                  {page.kind === "cover" ? report?.cover.institution || "Cover" : preview[0]?.text || "Blank page"}
+                </span>
+                {preview.slice(page.kind === "cover" ? 0 : 1, 4).map((line, index) => (
+                  <span key={`${line.blockId}-${index}`} className="mt-0.5 block truncate text-[6px] leading-tight text-zinc-500">
+                    {line.text}
+                  </span>
+                ))}
+              </span>
+              <span className="mt-1 block text-center text-[11px] text-zinc-600">{page.kind === "cover" ? "Cover" : `Page ${page.index + 1}`}</span>
             </button>
           );
         })}
@@ -385,7 +417,7 @@ export default function ProjectEditor({
     );
   }
 
-  function setupPanel() {
+  function coverFields() {
     if (!report) return null;
     const field = (key: keyof CoverFields, label: string) => (
       <label key={key} className="block text-xs font-medium text-zinc-700">
@@ -401,92 +433,229 @@ export default function ProjectEditor({
       </label>
     );
     return (
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-zinc-900">Cover</h2>
-          <div className="mt-2 space-y-2">
-            {field("institution", "Institution name")}
-            {field("projectTitle", "Project title")}
-            {field("studentName", "Student name")}
-            {field("studentId", "Student ID or roll number")}
-            {field("course", "Course")}
-            {field("department", "Department")}
-            {field("supervisor", "Supervisor or guide")}
-            {field("academicYear", "Academic year")}
-          </div>
-          <label className={`${quiet} mt-3 w-full`}>
-            Institution logo
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="sr-only"
-              disabled={!canEdit}
-              onChange={(event) => void addImage(event.target.files?.[0], "logo")}
-            />
-          </label>
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-zinc-900">Page</h2>
-          <p className="mt-1 text-xs text-zinc-500">A4, 210 × 297 mm</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(["top", "right", "bottom", "left"] as const).map((side) => (
-              <label key={side} className="text-xs font-medium capitalize text-zinc-700">
-                {side} margin
-                <input
-                  type="number"
-                  min={8}
-                  max={40}
-                  disabled={!canEdit}
-                  value={report.marginsMm[side]}
-                  aria-label={`${side} margin in millimetres`}
-                  onChange={(event) => {
-                    const value = Math.min(40, Math.max(8, Number(event.target.value) || 8));
-                    mark((current) => ({ ...current, marginsMm: { ...current.marginsMm, [side]: value } satisfies PageMarginsMm }));
-                  }}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm"
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-        {role === "owner" && projectId ? (
-          <button type="button" className={quiet} onClick={() => void removeProject()}>
-            Delete project
-          </button>
-        ) : null}
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-zinc-900">Cover</h2>
+        {field("institution", "Institution name")}
+        {field("projectTitle", "Project title")}
+        {field("studentName", "Student name")}
+        {field("studentId", "Student ID or roll number")}
+        {field("course", "Course")}
+        {field("department", "Department")}
+        {field("supervisor", "Supervisor or guide")}
+        {field("academicYear", "Academic year")}
+        <label className={`${quiet} mt-2 w-full`}>
+          Institution logo
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "logo")} />
+        </label>
       </div>
     );
   }
 
+  function pageSettings() {
+    if (!report) return null;
+    const choices = [10, 15, 20, 25, 30, 35];
+    return (
+      <div>
+        <h2 className="text-sm font-semibold text-zinc-900">Page settings</h2>
+        <label className="mt-3 block text-xs font-medium text-zinc-700">
+          Page size
+          <select aria-label="Page size" disabled className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm" value="A4">
+            <option value="A4">A4 (210 × 297 mm)</option>
+          </select>
+        </label>
+        <p className="mt-3 text-xs font-medium text-zinc-700">Margins</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {(["top", "bottom", "left", "right"] as const).map((side) => {
+            const current = report.marginsMm[side];
+            const options = choices.includes(current) ? choices : [...choices, current].sort((a, b) => a - b);
+            return (
+              <label key={side} className="text-xs font-medium capitalize text-zinc-700">
+                {side}
+                <select
+                  aria-label={`${side} margin`}
+                  disabled={!canEdit}
+                  value={current}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    mark((item) => ({ ...item, marginsMm: { ...item.marginsMm, [side]: value } satisfies PageMarginsMm }));
+                  }}
+                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
+                >
+                  {options.map((option) => (
+                    <option key={option} value={option}>
+                      {option} mm
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        </div>
+        <div className="mt-4 space-y-2">
+          <label className={`${quiet} w-full`}>
+            Add image
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "page")} />
+          </label>
+          <button type="button" className={`${quiet} w-full`} disabled={!canEdit} onClick={() => insertAfter({ id: newBlockId(), kind: "pageBreak", text: "" })}>
+            Insert page break
+          </button>
+          {role === "owner" && projectId ? (
+            <button type="button" className={`${quiet} w-full`} onClick={() => void removeProject()}>
+              Delete project
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  function textSettings() {
+    if (!active) return null;
+    return (
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-900">Text</h2>
+        <label className="block text-xs font-medium text-zinc-700">
+          Font
+          <select
+            aria-label="Font family"
+            disabled={!canEdit}
+            value={active.fontFamily || "helvetica"}
+            onChange={(event) => updateBlock(active.id, { fontFamily: event.target.value as ReportFont })}
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
+          >
+            <option value="helvetica">Helvetica</option>
+            <option value="times">Times</option>
+            <option value="courier">Courier</option>
+          </select>
+        </label>
+        <label className="block text-xs font-medium text-zinc-700">
+          Size
+          <select
+            aria-label="Font size"
+            disabled={!canEdit}
+            value={active.fontSizePt || (active.kind === "heading" ? 16 : 11)}
+            onChange={(event) => updateBlock(active.id, { fontSizePt: Number(event.target.value) })}
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
+          >
+            {[10, 11, 12, 14, 16, 18, 22].map((size) => (
+              <option key={size} value={size}>
+                {size} pt
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={pressed(Boolean(active.bold))} aria-pressed={Boolean(active.bold)} disabled={!canEdit} onClick={() => updateBlock(active.id, { bold: !active.bold })}>
+            Bold
+          </button>
+          <button type="button" className={pressed(Boolean(active.italic))} aria-pressed={Boolean(active.italic)} disabled={!canEdit} onClick={() => updateBlock(active.id, { italic: !active.italic })}>
+            Italic
+          </button>
+          <button type="button" className={pressed(Boolean(active.underline))} aria-pressed={Boolean(active.underline)} disabled={!canEdit} onClick={() => updateBlock(active.id, { underline: !active.underline })}>
+            Underline
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(["left", "center", "right", "justify"] as TextAlign[]).map((align) => (
+            <button key={align} type="button" title={align} className={pressed(active.align === align)} aria-pressed={active.align === align} disabled={!canEdit} onClick={() => updateBlock(active.id, { align })}>
+              {align}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={pressed(active.kind === "list" && active.listKind !== "number")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "list", listKind: "bullet" })}>
+            Bullets
+          </button>
+          <button type="button" className={pressed(active.kind === "list" && active.listKind === "number")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "list", listKind: "number" })}>
+            Numbered
+          </button>
+          <button type="button" className={pressed(active.kind === "heading")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "heading", level: 1 })}>
+            Heading
+          </button>
+          <button type="button" className={pressed(active.kind === "paragraph")} disabled={!canEdit} onClick={() => updateBlock(active.id, { kind: "paragraph" })}>
+            Paragraph
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  function imageSettings() {
+    if (!active?.image) return null;
+    return (
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-900">Image</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={quiet} disabled={!canEdit} onClick={duplicateImage}>
+            Duplicate
+          </button>
+          <button type="button" className={quiet} disabled={!canEdit} onClick={() => setClipboard(structuredClone(active))}>
+            Copy
+          </button>
+          <button type="button" className={quiet} disabled={!canEdit || !clipboard || clipboard.kind !== "image"} onClick={() => clipboard && insertAfter({ ...clipboard, id: newBlockId(), image: clipboard.image ? { ...clipboard.image } : undefined })}>
+            Paste
+          </button>
+          <button type="button" className={quiet} disabled={!canEdit} onClick={deleteImage}>
+            Delete
+          </button>
+        </div>
+        <label className="block text-xs font-medium text-zinc-700">
+          Width
+          <input
+            type="range"
+            min={20}
+            max={170}
+            disabled={!canEdit}
+            value={Math.round(active.image.widthMm)}
+            aria-label="Image width"
+            onChange={(event) => resizeImage(Number(event.target.value))}
+            className="mt-2 w-full"
+          />
+          <span className="mt-1 block text-zinc-500">{Math.round(active.image.widthMm)} × {Math.round(active.image.heightMm)} mm</span>
+        </label>
+      </div>
+    );
+  }
+
+  function propertiesPanel() {
+    if (panel === "cover") return coverFields();
+    if (panel === "text" && active && active.kind !== "image") return textSettings();
+    if (panel === "image" && active?.kind === "image") return imageSettings();
+    return pageSettings();
+  }
+
   const pressed = (on: boolean) => (on ? `${quiet} border-[#338D11]` : quiet);
 
+  const icon = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-40";
+  const iconOn = `${icon} bg-green-50 text-[#14532d]`;
+
   return (
-    <ProjectShell>
-      <div className="flex min-h-0 flex-1 flex-col pb-8">
+    <ProjectShell wide>
+      <div className="flex min-h-0 flex-1 flex-col pb-6">
         <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-3">
           <Link href="/projects" className={quiet}>
-            Back to Projects
+            ← Back to Projects
           </Link>
-          <label className="min-w-[12rem] flex-1 text-xs font-medium text-zinc-600">
-            Project title
-            <input
-              value={report?.title || ""}
-              disabled={!report || !canEdit}
-              aria-label="Project title"
-              onChange={(event) => mark((current) => ({ ...current, title: event.target.value.slice(0, 180) }))}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm font-semibold text-zinc-900"
-            />
-          </label>
-          <p className="text-sm text-zinc-600" role="status">
+          <input
+            value={report?.title || ""}
+            disabled={!report || !canEdit}
+            aria-label="Project title"
+            onChange={(event) => mark((current) => ({ ...current, title: event.target.value.slice(0, 180) }))}
+            className="min-w-[10rem] flex-1 rounded-lg border border-transparent px-2 py-1.5 text-base font-semibold text-zinc-900 hover:border-zinc-200 focus:border-zinc-300 focus:outline-none disabled:bg-transparent"
+          />
+          <p className="inline-flex items-center gap-1.5 text-sm text-zinc-600" role="status">
+            <span className={`h-2 w-2 rounded-full ${status === "Saved" ? "bg-[#338D11]" : status === "Save failed" ? "bg-red-600" : "bg-zinc-400"}`} aria-hidden="true" />
             {status}
           </p>
-          <button type="button" className={primary} disabled={!canEdit || Boolean(conflict)} onClick={() => void persist()}>
-            Save
-          </button>
+          {status !== "Saved" ? (
+            <button type="button" className={quiet} disabled={!canEdit || Boolean(conflict)} onClick={() => void persist()}>
+              Save
+            </button>
+          ) : null}
           <button type="button" className={quiet} disabled={!projectId || role !== "owner"} onClick={() => setShareOpen(true)}>
             Share
           </button>
-          <button type="button" className={quiet} disabled={!report || !roleAllows(role, "export")} onClick={() => void exportPdf()}>
+          <button type="button" className={primary} disabled={!report || !roleAllows(role, "export")} onClick={() => void exportPdf()}>
             Export PDF
           </button>
         </div>
@@ -520,86 +689,95 @@ export default function ProjectEditor({
 
         {report && layout ? (
           <>
-            <div className="mt-3 flex flex-wrap gap-2" role="toolbar" aria-label="Formatting">
-              <button type="button" className={pressed(Boolean(active?.bold))} aria-pressed={Boolean(active?.bold)} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { bold: !active.bold })}>
-                Bold
+            <div className="mt-2 flex flex-wrap items-center gap-1 border-b border-zinc-200 pb-2" role="toolbar" aria-label="Formatting">
+              <button type="button" title="Bold" className={active?.bold ? iconOn : icon} aria-pressed={Boolean(active?.bold)} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { bold: !active.bold })}>
+                <span className="font-bold">B</span>
               </button>
-              <button type="button" className={pressed(Boolean(active?.italic))} aria-pressed={Boolean(active?.italic)} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { italic: !active.italic })}>
-                Italic
+              <button type="button" title="Italic" className={active?.italic ? iconOn : icon} aria-pressed={Boolean(active?.italic)} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { italic: !active.italic })}>
+                <span className="italic">I</span>
               </button>
-              <button type="button" className={pressed(Boolean(active?.underline))} aria-pressed={Boolean(active?.underline)} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { underline: !active.underline })}>
-                Underline
+              <button type="button" title="Underline" className={active?.underline ? iconOn : icon} aria-pressed={Boolean(active?.underline)} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { underline: !active.underline })}>
+                <span className="underline">U</span>
               </button>
-              <label className="text-xs text-zinc-600">
-                Font size
-                <select
-                  aria-label="Font size"
-                  disabled={!canEdit || !active}
-                  value={active?.fontSizePt || (active?.kind === "heading" ? 16 : 11)}
-                  onChange={(event) => active && updateBlock(active.id, { fontSizePt: Number(event.target.value) })}
-                  className="ml-1 rounded-lg border border-zinc-300 px-2 py-1 text-sm"
-                >
-                  {[10, 11, 12, 14, 16, 18, 22].map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="button" className={quiet} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { kind: "heading", level: 1 })}>
-                Heading
-              </button>
-              <button type="button" className={quiet} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { kind: "paragraph" })}>
-                Paragraph
-              </button>
-              {(["left", "center", "right"] as TextAlign[]).map((align) => (
-                <button key={align} type="button" className={pressed(active?.align === align)} aria-pressed={active?.align === align} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { align })}>
-                  {align}
+              <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
+              <select
+                aria-label="Font family"
+                title="Font family"
+                disabled={!canEdit || !active || active.kind === "image"}
+                value={active?.fontFamily || "helvetica"}
+                onChange={(event) => active && updateBlock(active.id, { fontFamily: event.target.value as ReportFont })}
+                className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm"
+              >
+                <option value="helvetica">Helvetica</option>
+                <option value="times">Times</option>
+                <option value="courier">Courier</option>
+              </select>
+              <select
+                aria-label="Font size"
+                title="Font size"
+                disabled={!canEdit || !active || active.kind === "image"}
+                value={active?.fontSizePt || (active?.kind === "heading" ? 16 : 11)}
+                onChange={(event) => active && updateBlock(active.id, { fontSizePt: Number(event.target.value) })}
+                className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm"
+              >
+                {[10, 11, 12, 14, 16, 18, 22].map((size) => (
+                  <option key={size} value={size}>
+                    {size} pt
+                  </option>
+                ))}
+              </select>
+              <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
+              {(["left", "center", "right", "justify"] as TextAlign[]).map((align) => (
+                <button key={align} type="button" title={`Align ${align}`} className={active?.align === align ? iconOn : icon} aria-pressed={active?.align === align} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { align })}>
+                  {align === "left" ? "L" : align === "center" ? "C" : align === "right" ? "R" : "J"}
+                  <span className="sr-only">{align}</span>
                 </button>
               ))}
-              <button type="button" className={quiet} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { kind: "list", listKind: "bullet" })}>
-                Bullets
+              <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
+              <button type="button" title="Bulleted list" className={active?.kind === "list" && active.listKind !== "number" ? iconOn : icon} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { kind: "list", listKind: "bullet" })}>
+                •
               </button>
-              <button type="button" className={quiet} disabled={!canEdit || !active} onClick={() => active && updateBlock(active.id, { kind: "list", listKind: "number" })}>
-                Numbered
-              </button>
-              <label className={quiet}>
-                Insert image
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "page")} />
-              </label>
-              <button
-                type="button"
-                className={quiet}
-                disabled={!canEdit}
-                onClick={() => insertAfter({ id: newBlockId(), kind: "pageBreak", text: "" })}
-              >
-                Page break
+              <button type="button" title="Numbered list" className={active?.kind === "list" && active.listKind === "number" ? iconOn : icon} disabled={!canEdit || !active || active.kind === "image"} onClick={() => active && updateBlock(active.id, { kind: "list", listKind: "number" })}>
+                1.
               </button>
             </div>
             <div className="mt-3 flex gap-2 lg:hidden">
               <button type="button" className={quiet} aria-expanded={drawer === "pages"} onClick={() => setDrawer((current) => (current === "pages" ? null : "pages"))}>
                 Pages
               </button>
-              <button type="button" className={quiet} aria-expanded={drawer === "setup"} onClick={() => setDrawer((current) => (current === "setup" ? null : "setup"))}>
-                Page setup
+              <button type="button" className={quiet} aria-expanded={drawer === "properties"} onClick={() => setDrawer((current) => (current === "properties" ? null : "properties"))}>
+                Properties
               </button>
             </div>
             {drawer === "pages" ? <div className="mt-3 lg:hidden">{pagesPanel()}</div> : null}
-            {drawer === "setup" ? <div className="mt-3 rounded-2xl border border-zinc-200 bg-white p-3 lg:hidden">{setupPanel()}</div> : null}
-            <div className="mt-4 grid min-h-0 flex-1 gap-4 lg:grid-cols-[11rem_minmax(0,1fr)_16rem]">
+            {drawer === "properties" ? <div className="mt-3 rounded-2xl border border-zinc-200 bg-white p-3 lg:hidden">{propertiesPanel()}</div> : null}
+            <div className="mt-3 grid min-h-0 flex-1 gap-3 lg:grid-cols-[9.5rem_minmax(0,1fr)_16rem]">
               <aside className="hidden lg:block">{pagesPanel()}</aside>
               <div className="overflow-x-hidden rounded-2xl bg-zinc-100">
                 <ReportCanvas
                   layout={layout}
                   activeBlockId={canEdit ? activeId : null}
                   onSelectBlock={(blockId, pageIndex) => {
-                    setActiveId(blockId);
                     setSelectedPage(pageIndex);
+                    if (blockId === "cover") {
+                      setPanel("cover");
+                      setActiveId(null);
+                      return;
+                    }
+                    const block = report.blocks.find((item) => item.id === blockId);
+                    setAnchorId(blockId);
+                    setActiveId(blockId);
+                    setPanel(block?.kind === "image" ? "image" : "text");
+                  }}
+                  onSelectPage={(pageIndex) => {
+                    setSelectedPage(pageIndex);
+                    setPanel("page");
+                    setActiveId(null);
                   }}
                   activeEditor={editorNode ? { pageIndex: firstLine?.pageIndex || 0, node: editorNode } : null}
                 />
               </div>
-              <aside className="hidden rounded-2xl border border-zinc-200 bg-white p-3 lg:block">{setupPanel()}</aside>
+              <aside className="hidden max-h-[calc(100dvh-14rem)] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3 lg:block">{propertiesPanel()}</aside>
             </div>
           </>
         ) : initialProjectId && user ? (

@@ -80,7 +80,7 @@ export default async function BlogArticlePage({ params }: BlogArticlePageProps) 
       return {
         ...item,
         excerpt:
-          "Why structured e-sign document workflows outperform scattered email based signing processes.",
+          "A signed-in user can upload a PDF, follow the agreement and download the finished file. StudiosisLab has not measured a time saving.",
       };
     }
     if (

@@ -46,6 +46,9 @@ const primary =
   "inline-flex items-center justify-center rounded-xl bg-[#338D11] px-3 py-2 text-sm font-medium text-white hover:bg-[#2C7A0E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50";
 const quiet =
   "inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50";
+const icon =
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-40";
+const iconOn = `${icon} bg-green-50 text-[#14532d]`;
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -1069,7 +1072,6 @@ export default function ProjectEditor({
     const fontFamily = body?.fontFamily || line?.fontFamily || "helvetica";
     const bold = body ? (body.bold != null ? body.bold : body.kind === "heading") : line?.fontStyle === "bold" || line?.fontStyle === "bolditalic";
     const italic = body ? Boolean(body.italic) : line?.fontStyle === "italic" || line?.fontStyle === "bolditalic";
-    const styleName = bold && italic ? "bolditalic" : bold ? "bold" : italic ? "italic" : "regular";
     const size = body?.fontSizePt || line?.fontSizePt || 11;
     const align = body?.align || line?.align || "left";
     const color = body?.color || line?.color || "#141414";
@@ -1092,25 +1094,6 @@ export default function ProjectEditor({
             <option value="courier">Courier</option>
           </select>
         </label>
-        <label className="block text-xs font-medium text-zinc-700">
-          Font style
-          <select
-            aria-label="Font style"
-            disabled={!canEdit}
-            value={styleName}
-            onMouseDown={rememberCaret}
-            onChange={(event) => {
-              const next = event.target.value;
-              applyPaint({ bold: next === "bold" || next === "bolditalic", italic: next === "italic" || next === "bolditalic" }, true);
-            }}
-            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
-          >
-            <option value="regular">Regular</option>
-            <option value="bold">Bold</option>
-            <option value="italic">Italic</option>
-            <option value="bolditalic">Bold Italic</option>
-          </select>
-        </label>
         <div>
           <p className="text-xs font-medium text-zinc-700">Size</p>
           <div className="mt-1 flex items-center gap-1">
@@ -1126,8 +1109,14 @@ export default function ProjectEditor({
             <input aria-label="Hex color" key={color} defaultValue={color} disabled={!canEdit} onBlur={(event) => { const next = event.target.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(next)) applyPaint({ color: next }); else event.target.value = color; }} className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={`${pressed(Boolean(body?.underline || line?.underline))} h-8 w-8 px-0`} aria-label="Underline" title="Underline" aria-pressed={Boolean(body?.underline || line?.underline)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ underline: !(body?.underline || line?.underline) }, true)}>
+        <div className="flex flex-wrap gap-1">
+          <button type="button" title="Bold" className={bold ? iconOn : icon} aria-pressed={Boolean(bold)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ bold: !bold }, true)}>
+            <span className="font-bold">B</span>
+          </button>
+          <button type="button" title="Italic" className={italic ? iconOn : icon} aria-pressed={Boolean(italic)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ italic: !italic }, true)}>
+            <span className="italic">I</span>
+          </button>
+          <button type="button" className={Boolean(body?.underline || line?.underline) ? iconOn : icon} aria-label="Underline" title="Underline" aria-pressed={Boolean(body?.underline || line?.underline)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ underline: !(body?.underline || line?.underline) }, true)}>
             <Underline size={16} aria-hidden="true" />
           </button>
           {([
@@ -1136,15 +1125,15 @@ export default function ProjectEditor({
             ["right", AlignRight],
             ["justify", AlignJustify],
           ] as const).map(([item, Icon]) => (
-            <button key={item} type="button" className={`${pressed(align === item)} h-8 w-8 px-0`} aria-label={`Align ${item}`} title={`Align ${item}`} aria-pressed={align === item} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ align: item }, true)}>
+            <button key={item} type="button" className={align === item ? iconOn : icon} aria-label={`Align ${item}`} title={`Align ${item}`} aria-pressed={align === item} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ align: item }, true)}>
               <Icon size={16} aria-hidden="true" />
             </button>
           ))}
         </div>
         {body ? (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={pressed(body.kind === "list" && body.listKind !== "number")} disabled={!canEdit} onMouseDown={hold} onClick={() => { rememberCaret(); updateBlock(body.id, { kind: "list", listKind: "bullet" }); restoreCaret(); }}>Bullets</button>
-            <button type="button" className={pressed(body.kind === "list" && body.listKind === "number")} disabled={!canEdit} onMouseDown={hold} onClick={() => { rememberCaret(); updateBlock(body.id, { kind: "list", listKind: "number" }); restoreCaret(); }}>Numbered</button>
+          <div className="flex flex-wrap gap-1">
+            <button type="button" title="Bulleted list" className={body.kind === "list" && body.listKind !== "number" ? iconOn : icon} disabled={!canEdit} onMouseDown={hold} onClick={() => { rememberCaret(); updateBlock(body.id, { kind: "list", listKind: "bullet" }); restoreCaret(); }}>•</button>
+            <button type="button" title="Numbered list" className={body.kind === "list" && body.listKind === "number" ? iconOn : icon} disabled={!canEdit} onMouseDown={hold} onClick={() => { rememberCaret(); updateBlock(body.id, { kind: "list", listKind: "number" }); restoreCaret(); }}>1.</button>
           </div>
         ) : null}
         <label className="block text-xs font-medium text-zinc-700">
@@ -1292,25 +1281,8 @@ export default function ProjectEditor({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const pressed = (on: boolean) => (on ? `${quiet} border-[#338D11]` : quiet);
-  const textLine = layout?.pages.flatMap((page) => page.lines).find((item) => item.selectKey === (coverKey || (active && active.kind !== "image" ? `block:${active.id}` : "")));
   const bodyTarget = active && active.kind !== "image" && active.kind !== "coverPage" && active.kind !== "pageBreak" ? active : null;
-  const textTarget = Boolean(bodyTarget || coverKey?.startsWith("field:") || coverKey?.startsWith("extra:"));
-  const toolbarBold = bodyTarget ? (bodyTarget.bold != null ? bodyTarget.bold : bodyTarget.kind === "heading") : textLine?.fontStyle === "bold" || textLine?.fontStyle === "bolditalic";
-  const toolbarItalic = bodyTarget ? Boolean(bodyTarget.italic) : textLine?.fontStyle === "italic" || textLine?.fontStyle === "bolditalic";
-  const toolbarUnderline = Boolean(bodyTarget?.underline || textLine?.underline);
-  const toolbarFont = bodyTarget?.fontFamily || textLine?.fontFamily || "helvetica";
-  const toolbarSize = bodyTarget?.fontSizePt || textLine?.fontSizePt || (bodyTarget?.kind === "heading" ? (bodyTarget.level === 3 ? 12 : bodyTarget.level === 2 ? 14 : 16) : 11);
-  const toolbarAlign = bodyTarget?.align || textLine?.align || "left";
-  const toolbarSizes = [10, 11, 12, 14, 16, 18, 22].includes(toolbarSize) ? [10, 11, 12, 14, 16, 18, 22] : [toolbarSize, 10, 11, 12, 14, 16, 18, 22];
   const activeKey = !canEdit ? null : coverKey || (active?.kind === "image" ? `image:${active.id || ""}` : bodyTarget ? `block:${bodyTarget.id}` : null);
-  const holdToolbar = (event: MouseEvent) => {
-    rememberCaret();
-    event.preventDefault();
-  };
-
-  const icon = "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-40";
-  const iconOn = `${icon} bg-green-50 text-[#14532d]`;
 
   return (
     <ProjectShell wide viewportLock>
@@ -1390,63 +1362,6 @@ export default function ProjectEditor({
                   <ImageInsertMenu onFile={(file) => void addImageFiles([file], selectedPage, true)} onCopied={addCopiedImage} />
                 ) : null}
               </div>
-              <span className="mx-1 hidden h-5 w-px bg-zinc-200 sm:block" aria-hidden="true" />
-              <button type="button" title="Bold" className={toolbarBold ? iconOn : icon} aria-pressed={Boolean(toolbarBold)} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ bold: !toolbarBold }, true)}>
-                <span className="font-bold">B</span>
-              </button>
-              <button type="button" title="Italic" className={toolbarItalic ? iconOn : icon} aria-pressed={Boolean(toolbarItalic)} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ italic: !toolbarItalic }, true)}>
-                <span className="italic">I</span>
-              </button>
-              <button type="button" title="Underline" aria-label="Underline" className={toolbarUnderline ? iconOn : icon} aria-pressed={toolbarUnderline} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ underline: !toolbarUnderline }, true)}>
-                <Underline size={16} aria-hidden="true" />
-              </button>
-              <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
-              <select
-                aria-label="Font family"
-                title="Font family"
-                disabled={!canEdit || !textTarget}
-                value={toolbarFont}
-                onMouseDown={rememberCaret}
-                onChange={(event) => applyPaint({ fontFamily: event.target.value as ReportFont }, true)}
-                className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm"
-              >
-                <option value="helvetica">Helvetica</option>
-                <option value="times">Times</option>
-                <option value="courier">Courier</option>
-              </select>
-              <select
-                aria-label="Font size"
-                title="Font size"
-                disabled={!canEdit || !textTarget}
-                value={toolbarSize}
-                onMouseDown={rememberCaret}
-                onChange={(event) => applyPaint({ fontSizePt: Number(event.target.value) }, true)}
-                className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm"
-              >
-                {toolbarSizes.map((size) => (
-                  <option key={size} value={size}>
-                    {size} pt
-                  </option>
-                ))}
-              </select>
-              <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
-              {([
-                ["left", AlignLeft],
-                ["center", AlignCenter],
-                ["right", AlignRight],
-                ["justify", AlignJustify],
-              ] as const).map(([align, Icon]) => (
-                <button key={align} type="button" title={`Align ${align}`} aria-label={`Align ${align}`} className={toolbarAlign === align ? iconOn : icon} aria-pressed={toolbarAlign === align} disabled={!canEdit || !textTarget} onMouseDown={holdToolbar} onClick={() => applyPaint({ align }, true)}>
-                  <Icon size={16} aria-hidden="true" />
-                </button>
-              ))}
-              <span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden="true" />
-              <button type="button" title="Bulleted list" className={bodyTarget?.kind === "list" && bodyTarget.listKind !== "number" ? iconOn : icon} disabled={!canEdit || !bodyTarget} onMouseDown={holdToolbar} onClick={() => { if (!bodyTarget) return; updateBlock(bodyTarget.id, { kind: "list", listKind: "bullet" }); restoreCaret(); }}>
-                •
-              </button>
-              <button type="button" title="Numbered list" className={bodyTarget?.kind === "list" && bodyTarget.listKind === "number" ? iconOn : icon} disabled={!canEdit || !bodyTarget} onMouseDown={holdToolbar} onClick={() => { if (!bodyTarget) return; updateBlock(bodyTarget.id, { kind: "list", listKind: "number" }); restoreCaret(); }}>
-                1.
-              </button>
             </div>
             <div className="mt-3 flex shrink-0 gap-2 lg:hidden">
               <button type="button" className={quiet} aria-expanded={drawer === "pages"} onClick={() => setDrawer((current) => (current === "pages" ? null : "pages"))}>

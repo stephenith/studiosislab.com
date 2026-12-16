@@ -44,6 +44,9 @@ import {
   FIT_RESIZE_DEBOUNCE_MS,
 } from "@/types/editor";
 import { initFabricCanvas, applyCanvasBackground as applyCanvasBackgroundModule } from "@/lib/editor/canvasInitializer";
+import { mountSelectionSession } from "@/lib/selection/session";
+import type { SelectionSession } from "@/lib/selection/contract";
+import type { CropSessionState } from "@/lib/selection/cropController";
 import { normalizeToFabricJson } from "@/lib/editor/fabricJson";
 import { rewriteTemplateImageSrc } from "@/lib/editor/templateImageSrc";
 import { clampEffectiveZoom as clampEffectiveZoomFn } from "@/lib/editor/zoomController";
@@ -69,14 +72,7 @@ import {
 import { generateQrDataUrl } from "@/lib/editor/qrGenerator";
 import { getLayers as getLayersFromModule } from "@/lib/editor/layerManager";
 import { exportToDataURL as exportToDataURLModule } from "@/lib/editor/exportCanvas";
-import {
-  IMAGE_CROP_DIM_ROLE,
-  IMAGE_CROP_RECT_ROLE,
-  computeAxisAlignedImageCrop,
-  imageCropBlockedReason,
-  isImageCropChrome,
-  omitImageCropChromeFromSnapshot,
-} from "@/lib/editor/imageCrop";
+import { isImageCropChrome, omitImageCropChromeFromSnapshot } from "@/lib/editor/imageCrop";
 import {
   deleteAutosaveDraft,
   readAutosaveDraft,
@@ -701,22 +697,8 @@ export function useFabricEditor({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const isHydratingFromSelectionRef = useRef(false);
-  const imageCropStateRef = useRef<{
-    image: any;
-    canvas: any;
-    baseCropX: number;
-    baseCropY: number;
-    dimTop: any;
-    dimBottom: any;
-    dimLeft: any;
-    dimRight: any;
-    cropRect: any;
-    handlers: {
-      moving: () => void;
-      scaling: () => void;
-      modified: () => void;
-    };
-  } | null>(null);
+  const imageCropStateRef = useRef<CropSessionState | null>(null);
+  const selectionSessionRef = useRef<SelectionSession | null>(null);
   const exitImageCropRef = useRef<() => void>(() => {});
   const suppressImageHistoryPushRef = useRef(false);
   const prevActivePageIdRef = useRef<string | null>(null);
@@ -3335,6 +3317,8 @@ try {
   } | null>(null);
 
   const unbindActiveCanvasListeners = useCallback(() => {
+    selectionSessionRef.current?.destroy();
+    selectionSessionRef.current = null;
     const current = activeCanvasListenersRef.current;
     if (!current) return;
     const { canvas, handlers } = current;
@@ -3649,11 +3633,21 @@ try {
           }
         },
       };
-      canvas.on("selection:created", handlers.selectionCreated as any);
-      canvas.on("selection:updated", handlers.selectionUpdated as any);
-      canvas.on("selection:cleared", handlers.selectionCleared);
-      canvas.on("object:rotating", handlers.objectRotating);
-      canvas.on("object:modified", handlers.objectModified);
+      selectionSessionRef.current = mountSelectionSession({
+        canvas,
+        canEdit: true,
+        allowTextRotation: true,
+        getPageSize: () => pageSizePxRef.current,
+        setApplying: (value) => {
+          isApplyingRef.current = value;
+        },
+        cropStateRef: imageCropStateRef,
+        onSelectionCreated: handlers.selectionCreated,
+        onSelectionUpdated: handlers.selectionUpdated,
+        onSelectionCleared: handlers.selectionCleared,
+        onModified: handlers.objectModified,
+        onRotating: handlers.objectRotating,
+      });
       canvas.on("object:added", handlers.objectAdded as any);
       canvas.on("object:removed", handlers.objectRemoved as any);
       canvas.on("text:changed", handlers.textChanged);
@@ -5385,226 +5379,23 @@ try {
     updateImageAdjustments({ ...DEFAULT_IMAGE_ADJUSTMENTS }, { commit: true });
   }, [updateImageAdjustments]);
 
-  const normalizeCropRectScale = useCallback((cropRect: any) => {
-    const scaleX = Number(cropRect.scaleX || 1);
-    const scaleY = Number(cropRect.scaleY || 1);
-    if (Math.abs(scaleX - 1) < 0.0001 && Math.abs(scaleY - 1) < 0.0001) return;
-    cropRect.set({
-      width: Math.max(1, Number(cropRect.width || 1) * scaleX),
-      height: Math.max(1, Number(cropRect.height || 1) * scaleY),
-      scaleX: 1,
-      scaleY: 1,
-    });
-  }, []);
-
-  const updateCropDimRects = useCallback(
-    (
-      cropRect: any,
-      dimTop: any,
-      dimBottom: any,
-      dimLeft: any,
-      dimRight: any
-    ) => {
-      const { w: pageW, h: pageH } = pageSizePxRef.current;
-      const left = Math.max(0, Number(cropRect.left || 0));
-      const top = Math.max(0, Number(cropRect.top || 0));
-      const width = Math.max(1, Number(cropRect.width || 1));
-      const height = Math.max(1, Number(cropRect.height || 1));
-      const right = Math.min(pageW, left + width);
-      const bottom = Math.min(pageH, top + height);
-
-      dimTop.set({
-        left: 0,
-        top: 0,
-        width: pageW,
-        height: Math.max(0, top),
-      });
-      dimBottom.set({
-        left: 0,
-        top: Math.max(0, bottom),
-        width: pageW,
-        height: Math.max(0, pageH - bottom),
-      });
-      dimLeft.set({
-        left: 0,
-        top: Math.max(0, top),
-        width: Math.max(0, left),
-        height: Math.max(0, bottom - top),
-      });
-      dimRight.set({
-        left: Math.max(0, right),
-        top: Math.max(0, top),
-        width: Math.max(0, pageW - right),
-        height: Math.max(0, bottom - top),
-      });
-    },
-    []
-  );
-
-  const clampCropRectToImageBounds = useCallback(
-    (cropRect: any, image: any) => {
-      const imageRect = image.getBoundingRect?.(true, true);
-      if (!imageRect) return;
-      normalizeCropRectScale(cropRect);
-      const minSize = 8;
-      const maxW = Math.max(minSize, Number(imageRect.width || minSize));
-      const maxH = Math.max(minSize, Number(imageRect.height || minSize));
-
-      let width = Math.max(minSize, Number(cropRect.width || minSize));
-      let height = Math.max(minSize, Number(cropRect.height || minSize));
-      width = Math.min(width, maxW);
-      height = Math.min(height, maxH);
-
-      let left = Number(cropRect.left || imageRect.left);
-      let top = Number(cropRect.top || imageRect.top);
-      left = Math.max(imageRect.left, Math.min(left, imageRect.left + imageRect.width - width));
-      top = Math.max(imageRect.top, Math.min(top, imageRect.top + imageRect.height - height));
-
-      cropRect.set({
-        left,
-        top,
-        width,
-        height,
-        scaleX: 1,
-        scaleY: 1,
-      });
-      cropRect.setCoords?.();
-    },
-    [normalizeCropRectScale]
-  );
-
   const beginImageCrop = useCallback(() => {
-    const c = getCanvas();
-    if (!c || imageCropStateRef.current) return;
-    const image = getActiveImageObject();
-    if (!image) return;
-    const imageRect = image.getBoundingRect?.(true, true);
-    if (!imageRect) return;
-    const makeDim = () =>
-      new Rect({
-        left: 0,
-        top: 0,
-        width: 0,
-        height: 0,
-        fill: "rgba(15,23,42,0.18)",
-        selectable: false,
-        evented: false,
-        excludeFromExport: true,
-      }) as any;
-    const blocked = imageCropBlockedReason(image);
-    if (blocked) {
-      setImageProps((prev) => ({ ...prev, isCropping: false, cropError: blocked }));
+    const result = selectionSessionRef.current?.beginCrop() || { ok: false as const, error: "Select an image before cropping." };
+    if (!result.ok) {
+      setImageProps((prev) => ({ ...prev, isCropping: false, cropError: result.error }));
       return;
     }
-    const markChrome = (obj: any, role: string) => {
-      obj.role = role;
-      obj.excludeFromExport = true;
-      obj.data = { ...(obj.data || {}), role };
-    };
-    const dimTop = makeDim();
-    const dimBottom = makeDim();
-    const dimLeft = makeDim();
-    const dimRight = makeDim();
-    markChrome(dimTop, IMAGE_CROP_DIM_ROLE);
-    markChrome(dimBottom, IMAGE_CROP_DIM_ROLE);
-    markChrome(dimLeft, IMAGE_CROP_DIM_ROLE);
-    markChrome(dimRight, IMAGE_CROP_DIM_ROLE);
-
-    const cropRect = new Rect({
-      left: imageRect.left,
-      top: imageRect.top,
-      width: imageRect.width,
-      height: imageRect.height,
-      fill: "rgba(59,130,246,0.06)",
-      stroke: "#2563eb",
-      strokeDashArray: [8, 6],
-      strokeWidth: 2,
-      hasRotatingPoint: false,
-      lockRotation: true,
-      transparentCorners: false,
-      cornerColor: "#2563eb",
-      cornerStrokeColor: "#ffffff",
-      borderColor: "#2563eb",
-      cornerSize: 10,
-      originX: "left",
-      originY: "top",
-      excludeFromExport: true,
-    }) as any;
-    markChrome(cropRect, IMAGE_CROP_RECT_ROLE);
-
-    const syncCropUi = () => {
-      clampCropRectToImageBounds(cropRect, image);
-      updateCropDimRects(cropRect, dimTop, dimBottom, dimLeft, dimRight);
-      c.requestRenderAll();
-    };
-
-    const handlers = {
-      moving: syncCropUi,
-      scaling: syncCropUi,
-      modified: syncCropUi,
-    };
-    cropRect.on("moving", handlers.moving);
-    cropRect.on("scaling", handlers.scaling);
-    cropRect.on("modified", handlers.modified);
-
-    isApplyingRef.current = true;
-    try {
-      c.add(dimTop);
-      c.add(dimBottom);
-      c.add(dimLeft);
-      c.add(dimRight);
-      c.add(cropRect);
-      c.setActiveObject(cropRect);
-      syncCropUi();
-      cropRect.moveTo?.(Math.max(0, c.getObjects().length - 1));
-    } finally {
-      isApplyingRef.current = false;
-    }
-
-    imageCropStateRef.current = {
-      image,
-      canvas: c,
-      baseCropX: Math.max(0, Number(image.cropX || 0)),
-      baseCropY: Math.max(0, Number(image.cropY || 0)),
-      dimTop,
-      dimBottom,
-      dimLeft,
-      dimRight,
-      cropRect,
-      handlers,
-    };
     setImageProps((prev) => ({ ...prev, isCropping: true, cropError: null }));
-    c.requestRenderAll();
-  }, [clampCropRectToImageBounds, getActiveImageObject, getCanvas, updateCropDimRects]);
+  }, []);
 
   const dismissImageCrop = useCallback(
     (restoreSelection: boolean) => {
-      const state = imageCropStateRef.current;
-      if (!state) return;
-      const canvas = state.canvas;
-      const { cropRect, dimTop, dimBottom, dimLeft, dimRight, image, handlers } = state;
-      try {
-        cropRect?.off?.("moving", handlers.moving);
-        cropRect?.off?.("scaling", handlers.scaling);
-        cropRect?.off?.("modified", handlers.modified);
-      } catch {
-        /* listener already gone */
-      }
-      isApplyingRef.current = true;
-      try {
-        canvas?.remove?.(dimTop, dimBottom, dimLeft, dimRight, cropRect);
-        if (restoreSelection && canvas && image && getCanvas() === canvas) {
-          canvas.setActiveObject(image);
-        }
-      } finally {
-        isApplyingRef.current = false;
-      }
-      imageCropStateRef.current = null;
+      const image = imageCropStateRef.current?.image;
+      selectionSessionRef.current?.endCrop(restoreSelection);
       setImageProps((prev) => ({ ...prev, isCropping: false, cropError: null }));
-      canvas?.requestRenderAll?.();
       if (restoreSelection && image) hydrateImageUiFromActiveObject(image);
     },
-    [getCanvas, hydrateImageUiFromActiveObject]
+    [hydrateImageUiFromActiveObject]
   );
   exitImageCropRef.current = () => dismissImageCrop(false);
 
@@ -5619,17 +5410,13 @@ try {
   }, [dismissImageCrop]);
 
   const applyImageCrop = useCallback(() => {
-    const state = imageCropStateRef.current;
-    const canvas = state?.canvas;
-    if (!canvas || !state) return;
-    const { image, cropRect } = state;
-    clampCropRectToImageBounds(cropRect, image);
-    const result = computeAxisAlignedImageCrop(image, cropRect);
+    const result = selectionSessionRef.current?.readCrop();
+    if (!result) return;
     if (!result.ok) {
       setImageProps((prev) => ({ ...prev, isCropping: true, cropError: result.error }));
       return;
     }
-
+    const image = result.image as any;
     const assetId = image.slbAssetId;
     const source = image.slbSource;
     image.set(result.patch);
@@ -5637,11 +5424,11 @@ try {
     if (source) image.set("slbSource", source);
     image.setCoords?.();
     image.dirty = true;
-
+    const canvas = imageCropStateRef.current?.canvas;
     dismissImageCrop(true);
-    canvas.requestRenderAll();
+    canvas?.requestRenderAll?.();
     pushHistory("object:update");
-  }, [clampCropRectToImageBounds, dismissImageCrop, pushHistory]);
+  }, [dismissImageCrop, pushHistory]);
 
   const deleteSelected = useCallback(() => {
     const c = getCanvas();

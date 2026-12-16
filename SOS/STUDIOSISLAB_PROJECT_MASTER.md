@@ -230,6 +230,9 @@ System Audit ──must not steal──► Website Department scope
 | Telegram | Notification adapter + Resume failure alerts | `NOTIFY_LIVE` used for failures; do not invent traffic |
 | Git / GitHub | `origin/main` | FF-only production updates |
 | Firebase | Public app auth/docs | No production mutations unless authorized |
+| Selection session | `src/lib/selection/session.ts` | Shared by Resume and Institution Projects |
+
+Resume and Institution Projects call `mountSelectionSession`. The session owns the selection frame, handles, hit testing, drag, text side-resize, proportional image scale, image crop with Apply and Cancel, the Duplicate/Delete placement, and pointer and touch handling. A host passes a canvas or surface, logical dimensions, selectable text and image objects with their visual properties and bounds, permissions, and callbacks for select, transform, crop, duplicate, and delete. The host keeps its own document and export. Resume keeps its Fabric documents, history, crop serialization, and raster PDF. Institution Projects keeps `InstitutionReport`, `layoutReport`, and selectable text in `exportPdf.ts`. The project editor mounts one session surface on the selected editable body page and disposes it when that page changes or the editor unmounts. Future StudiosisLab editors adopt this session instead of copying selection controls. Group, Ungroup, More, and text rotation remain host actions where a product already supports them.
 
 ---
 

@@ -38,6 +38,8 @@ export type LaidLine = {
   /** Painted after flowing content, in block order. */
   positioned?: boolean;
   frameWidthMm?: number;
+  /** Width the line was wrapped to. The selection text box uses this, not the glyph width. */
+  wrapWidthMm?: number;
   coverField?: CoverFieldKey;
   coverExtraId?: string;
   coverLabel?: string;
@@ -559,6 +561,7 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
           lineSpacing: spacing,
           selectKey: `block:${block.id}`,
           charSpaceMm: tracking,
+          wrapWidthMm: available,
         });
         if (lineIndex > 0 && (align === "left" || align === "justify")) line.x = margins.left + indent;
         if (align === "justify" && !last && drawn.length > 1) {
@@ -641,6 +644,7 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
           charSpaceMm: tracking,
           positioned: true,
           frameWidthMm: lineIndex === 0 && itemIndex === 0 ? box.width : undefined,
+          wrapWidthMm: available,
         });
         if (align === "justify" && !last && drawn.length > 1) {
           const extra = Math.max(0, available - width);

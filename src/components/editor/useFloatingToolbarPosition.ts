@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { selectionToolbarAnchor } from "@/lib/selection/toolbarPosition";
 
 export interface ToolbarPosition {
   top: number;
@@ -52,10 +53,21 @@ export function useFloatingToolbarPosition(
     const z = zoom;
     const canvasOffsetTop = canvasElRect.top - viewportRect.top + viewport.scrollTop;
     const canvasOffsetLeft = canvasElRect.left - viewportRect.left + viewport.scrollLeft;
-    const centerX = rect.left + rect.width / 2;
-    const selectionTop = rect.top;
-    const left = canvasOffsetLeft + centerX * z + vpt4;
-    const top = canvasOffsetTop + selectionTop * z + vpt5;
+    const anchor = selectionToolbarAnchor({
+      objectLeft: rect.left,
+      objectTop: rect.top,
+      objectWidth: rect.width,
+      zoom: z,
+      viewportX: vpt4,
+      viewportY: vpt5,
+      canvasLeft: canvasOffsetLeft,
+      canvasTop: canvasOffsetTop,
+      scrollLeft: 0,
+      scrollTop: 0,
+      offsetTop: 0,
+    });
+    const left = anchor.left;
+    const top = anchor.top;
 
     // Avoid tiny numerical jitter causing extra renders
     setPosition((prev) => {

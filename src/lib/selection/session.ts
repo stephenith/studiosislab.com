@@ -1,0 +1,359 @@
+import { Canvas, FabricImage, Textbox } from "fabric";
+import type { SelectionItem, SelectionSession, SelectionSessionOptions, SelectionToolbarChrome } from "./contract";
+import { createCropController, type CropSessionState } from "./cropController";
+import { applySharedImagePolicy, applySharedTextPolicy, selectionCanvasDefaults } from "./policy";
+import { selectionToolbarAnchor } from "./toolbarPosition";
+
+type AnyObject = {
+  selectionId?: string;
+  selectionKind?: "text" | "image";
+  selectionCrop?: { x: number; y: number; width: number; height: number };
+  selectionBox?: { x: number; y: number; width: number; height: number };
+  type?: string;
+  left?: number;
+  top?: number;
+  width?: number;
+  height?: number;
+  scaleX?: number;
+  scaleY?: number;
+  text?: string;
+  isEditing?: boolean;
+  set: (patch: Record<string, unknown>) => void;
+  setCoords?: () => void;
+  getBoundingRect?: (absolute?: boolean, calculate?: boolean) => { left: number; top: number; width: number; height: number };
+  on?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
+  off?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
+};
+
+function clampFraction(value: number) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function sceneBox(obj: AnyObject) {
+  const scaleX = Number(obj.scaleX || 1);
+  const scaleY = Number(obj.scaleY || 1);
+  return {
+    x: Number(obj.left || 0),
+    y: Number(obj.top || 0),
+    width: Math.max(1, Number(obj.width || 1) * scaleX),
+    height: Math.max(1, Number(obj.height || 1) * scaleY),
+  };
+}
+
+function publishChrome(canvas: Canvas, onChrome?: (chrome: SelectionToolbarChrome | null) => void) {
+  if (!onChrome) return;
+  const active = canvas.getActiveObject() as AnyObject | undefined;
+  const id = active?.selectionId;
+  if (!active || !id || !active.selectionKind) {
+    onChrome(null);
+    return;
+  }
+  const box = sceneBox(active);
+  const element = canvas.getElement?.() || (canvas as Canvas & { lowerCanvasEl?: HTMLCanvasElement }).lowerCanvasEl;
+  if (!element) {
+    onChrome(null);
+    return;
+  }
+  const rect = element.getBoundingClientRect();
+  const zoom = canvas.getZoom?.() || 1;
+  const vpt = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
+  const anchor = selectionToolbarAnchor({
+    objectLeft: box.x,
+    objectTop: box.y,
+    objectWidth: box.width,
+    zoom,
+    viewportX: vpt[4] || 0,
+    viewportY: vpt[5] || 0,
+    canvasLeft: rect.left,
+    canvasTop: rect.top,
+    scrollLeft: 0,
+    scrollTop: 0,
+  });
+  onChrome({ left: anchor.left, top: anchor.top, kind: active.selectionKind, id });
+}
+
+/**
+ * One selection implementation for Resume and Institution Projects.
+ * Pass `canvas` to adopt a Resume canvas. Pass `element` to mount the active
+ * project page. Both paths use these listeners, policies, and crop controls.
+ */
+export function mountSelectionSession(options: SelectionSessionOptions): SelectionSession {
+  const owned = !options.canvas;
+  const canvas = options.canvas || new Canvas(options.element as HTMLCanvasElement, {
+    ...selectionCanvasDefaults,
+    width: options.width || 210,
+    height: options.height || 297,
+  });
+  const objects = new Map<string, AnyObject>();
+  let transforming = false;
+  let disposed = false;
+  const loading = new Set<string>();
+  const localCropState: { current: CropSessionState | null } = { current: null };
+  const cropStateRef = options.cropStateRef || localCropState;
+  const crop = createCropController({
+    getCanvas: () => canvas,
+    getPageSize: () => options.getPageSize?.() || { w: options.width || 210, h: options.height || 297 },
+    getActiveImage: () => {
+      const active = canvas.getActiveObject() as AnyObject | undefined;
+      return active?.selectionKind === "image" ? active : null;
+    },
+    setApplying: options.setApplying,
+    stateRef: cropStateRef,
+  });
+
+  const onCreated = () => {
+    options.onSelectionCreated?.();
+    const active = canvas.getActiveObject() as AnyObject | undefined;
+    if (active?.selectionId) options.onSelect?.(active.selectionId);
+    publishChrome(canvas, options.onChrome);
+  };
+  const onUpdated = () => {
+    options.onSelectionUpdated?.();
+    const active = canvas.getActiveObject() as AnyObject | undefined;
+    options.onSelect?.(active?.selectionId || null);
+    publishChrome(canvas, options.onChrome);
+  };
+  let missed: { x: number; y: number } | null = null;
+  const onPointerDown = (event: { target?: unknown; e?: Event }) => {
+    if (event.target || !event.e) {
+      missed = null;
+      return;
+    }
+    const point = canvas.getScenePoint(event.e as never);
+    missed = { x: point.x, y: point.y };
+  };
+  const onCleared = () => {
+    if (owned && crop.active()) {
+      crop.end(false);
+      options.onCropping?.(false);
+    }
+    if (owned && missed && options.onMiss?.(missed)) {
+      missed = null;
+      options.onChrome?.(null);
+      return;
+    }
+    missed = null;
+    options.onSelectionCleared?.();
+    if (owned) {
+      options.onSelect?.(null);
+      options.onChrome?.(null);
+    }
+  };
+  const onRotating = () => options.onRotating?.();
+  const onModified = (event?: { target?: unknown }) => {
+    transforming = false;
+    const target = event?.target as AnyObject | undefined;
+    if (crop.active()) return;
+    options.onModified?.(event || {});
+    if (target?.selectionId && target.selectionKind) {
+      const next = sceneBox(target);
+      const previous = target.selectionBox;
+      const heightMoved = target.selectionKind === "image" && (!previous || Math.abs(previous.height - next.height) > 0.2);
+      const moved = !previous || Math.abs(previous.x - next.x) > 0.2 || Math.abs(previous.y - next.y) > 0.2 || Math.abs(previous.width - next.width) > 0.2 || heightMoved;
+      if (moved) {
+        target.selectionBox = next;
+        options.onTransform?.({ id: target.selectionId, ...next });
+      }
+    }
+    publishChrome(canvas, options.onChrome);
+  };
+  const onMoving = () => {
+    transforming = true;
+    publishChrome(canvas, options.onChrome);
+  };
+  const onTextChanged = () => {
+    const active = canvas.getActiveObject() as AnyObject | undefined;
+    if (!active?.selectionId || active.selectionKind !== "text") return;
+    options.onText?.({ id: active.selectionId, text: String(active.text || "") });
+  };
+
+  canvas.on("mouse:down", onPointerDown as (event: { target?: unknown }) => void);
+  canvas.on("selection:created", onCreated);
+  canvas.on("selection:updated", onUpdated);
+  canvas.on("selection:cleared", onCleared);
+  canvas.on("object:rotating", onRotating);
+  canvas.on("object:modified", onModified as (event: { target?: unknown }) => void);
+  canvas.on("object:moving", onMoving);
+  canvas.on("object:scaling", onMoving);
+  canvas.on("text:changed", onTextChanged);
+
+  function styleText(obj: AnyObject, item: SelectionItem) {
+    const text = item.text;
+    if (!text) return;
+    obj.set({
+      left: item.x,
+      top: item.y,
+      width: Math.max(8, item.width),
+      text: text.value,
+      fontSize: text.fontSize,
+      fontFamily: text.fontFamily,
+      fontWeight: text.fontWeight,
+      fontStyle: text.fontStyle,
+      underline: Boolean(text.underline),
+      textAlign: text.align || "left",
+      fill: text.fill || "#141414",
+      opacity: text.opacity ?? 1,
+      lineHeight: text.lineHeight || 1.35,
+    });
+    applySharedTextPolicy(obj, { rotation: Boolean(item.rotation) && options.allowTextRotation });
+    obj.selectionBox = { x: item.x, y: item.y, width: Math.max(8, item.width), height: item.height };
+    obj.setCoords?.();
+  }
+
+  async function ensure(item: SelectionItem) {
+    let obj = objects.get(item.id);
+    if (item.kind === "text") {
+      if (!obj) {
+        obj = new Textbox(item.text?.value || "", {
+          left: item.x,
+          top: item.y,
+          width: Math.max(8, item.width),
+          originX: "left",
+          originY: "top",
+          editable: options.canEdit,
+          objectCaching: false,
+        }) as unknown as AnyObject;
+        obj.selectionId = item.id;
+        obj.selectionKind = "text";
+        canvas.add(obj as never);
+        objects.set(item.id, obj);
+      }
+      if (!obj.isEditing && !transforming) styleText(obj, item);
+      return;
+    }
+    const source = item.image;
+    if (!source?.src) return;
+    if (!obj) {
+      if (loading.has(item.id)) return;
+      loading.add(item.id);
+      const loaded = await FabricImage.fromURL(source.src, { crossOrigin: "anonymous" });
+      loading.delete(item.id);
+      if (disposed || objects.has(item.id)) return;
+      obj = loaded as unknown as AnyObject;
+      obj.selectionId = item.id;
+      obj.selectionKind = "image";
+      canvas.add(obj as never);
+      objects.set(item.id, obj);
+    }
+    if (transforming || crop.active()) return;
+    const naturalW = Math.max(1, Number(obj.width || 1));
+    const naturalH = Math.max(1, Number(obj.height || 1));
+    const cropBox = source.crop && source.crop.width > 0 && source.crop.height > 0 ? source.crop : { x: 0, y: 0, width: 1, height: 1 };
+    const cropW = Math.max(1, cropBox.width * naturalW);
+    const cropH = Math.max(1, cropBox.height * naturalH);
+    obj.selectionCrop = cropBox;
+    obj.set({
+      left: item.x,
+      top: item.y,
+      originX: "left",
+      originY: "top",
+      cropX: cropBox.x * naturalW,
+      cropY: cropBox.y * naturalH,
+      width: cropW,
+      height: cropH,
+      scaleX: item.width / cropW,
+      scaleY: item.height / cropH,
+      opacity: source.opacity ?? 1,
+      lockRotation: true,
+    });
+    applySharedImagePolicy(obj, { rotation: false });
+    obj.selectionBox = { x: item.x, y: item.y, width: item.width, height: item.height };
+    obj.setCoords?.();
+  }
+
+  function update(items: SelectionItem[]) {
+    if (owned) {
+      const ids = new Set(items.map((item) => item.id));
+      for (const [id, obj] of objects) {
+        if (!ids.has(id)) {
+          canvas.remove(obj as never);
+          objects.delete(id);
+        }
+      }
+      void Promise.all(items.map((item) => ensure(item))).then(() => {
+        if (!transforming) canvas.requestRenderAll();
+        publishChrome(canvas, options.onChrome);
+      });
+    }
+  }
+
+  if (options.items) update(options.items);
+
+  return {
+    update,
+    beginCrop() {
+      const result = crop.begin();
+      options.onCropping?.(result.ok);
+      return result;
+    },
+    readCrop() {
+      return crop.read();
+    },
+    applyFractionCrop() {
+      const measured = crop.bounds();
+      if (!measured) return { ok: false, error: "Crop is not open." };
+      const image = measured.image as AnyObject;
+      const base = image.selectionCrop || { x: 0, y: 0, width: 1, height: 1 };
+      const next = cropFractionsFromRects(base, measured.imageRect, measured.cropRect);
+      crop.end(true);
+      options.onCropping?.(false);
+      if (image.selectionId) options.onCropApply?.({ id: image.selectionId, crop: next });
+      transforming = false;
+      return { ok: true };
+    },
+    endCrop(restoreSelection: boolean) {
+      crop.end(restoreSelection);
+      options.onCropping?.(false);
+      publishChrome(canvas, options.onChrome);
+    },
+    cancelCrop() {
+      crop.end(true);
+      options.onCropping?.(false);
+      publishChrome(canvas, options.onChrome);
+    },
+    resize(width: number, height: number) {
+      const zoom = width / Math.max(1, options.width || 210);
+      canvas.setDimensions({ width, height });
+      canvas.setZoom(zoom);
+      canvas.requestRenderAll();
+      publishChrome(canvas, options.onChrome);
+    },
+    destroy() {
+      disposed = true;
+      crop.end(false);
+      canvas.off("mouse:down", onPointerDown as (event: { target?: unknown }) => void);
+      canvas.off("selection:created", onCreated);
+      canvas.off("selection:updated", onUpdated);
+      canvas.off("selection:cleared", onCleared);
+      canvas.off("object:rotating", onRotating);
+      canvas.off("object:modified", onModified as (event: { target?: unknown }) => void);
+      canvas.off("object:moving", onMoving);
+      canvas.off("object:scaling", onMoving);
+      canvas.off("text:changed", onTextChanged);
+      if (owned) canvas.dispose();
+    },
+  };
+}
+
+export function cropFractionsFromRects(
+  base: { x: number; y: number; width: number; height: number },
+  imageRect: { left: number; top: number; width: number; height: number },
+  cropRect: { left: number; top: number; width: number; height: number }
+) {
+  const width = Math.max(1, imageRect.width);
+  const height = Math.max(1, imageRect.height);
+  const next = {
+    x: base.x + ((cropRect.left - imageRect.left) / width) * base.width,
+    y: base.y + ((cropRect.top - imageRect.top) / height) * base.height,
+    width: base.width * (cropRect.width / width),
+    height: base.height * (cropRect.height / height),
+  };
+  const x = clampFraction(next.x);
+  const y = clampFraction(next.y);
+  return {
+    x,
+    y,
+    width: Math.max(0.05, Math.min(next.width, 1 - x)),
+    height: Math.max(0.05, Math.min(next.height, 1 - y)),
+  };
+}

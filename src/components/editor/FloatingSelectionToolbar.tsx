@@ -1,6 +1,7 @@
 "use client";
 
-import { Copy, Trash2, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
+import { SelectionToolbarActions } from "@/components/selection/SharedSelectionToolbar";
 
 const TOOLBAR_OFFSET_TOP = 50;
 
@@ -72,24 +73,7 @@ export function FloatingSelectionToolbar({
           Ungroup
         </button>
       )}
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onDuplicate(); }}
-        className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100"
-        title="Duplicate"
-      >
-        <Copy size={18} />
-      </button>
-      {canDelete && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onDelete(); }}
-          className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100"
-          title="Delete"
-        >
-          <Trash2 size={18} />
-        </button>
-      )}
+      <SelectionToolbarActions onDuplicate={onDuplicate} onDelete={onDelete} canDelete={canDelete} />
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); onMore(); }}

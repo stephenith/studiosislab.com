@@ -1,0 +1,231 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Crop, X } from "lucide-react";
+import { blockSpansPages, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
+import type { ImageCrop } from "@/lib/institutionProjects/types";
+import { cropFractionsFromRects, mountSelectionSession } from "@/lib/selection/session";
+import type { SelectionItem, SelectionSession, SelectionToolbarChrome } from "@/lib/selection/contract";
+import { SharedSelectionToolbar } from "./SharedSelectionToolbar";
+
+const PT_TO_MM = 25.4 / 72;
+
+function cssFont(font: string | undefined) {
+  if (font === "times") return '"Times New Roman", Times, serif';
+  if (font === "courier") return '"Courier New", Courier, monospace';
+  return "Helvetica, Arial, sans-serif";
+}
+
+export function projectSelectionItems(page: LaidPage, layout: ReportLayout, blockText: Record<string, string>): SelectionItem[] {
+  const items: SelectionItem[] = [];
+  const seen = new Set<string>();
+  for (const line of page.lines) {
+    if (!line.selectKey?.startsWith("block:") || line.coverField || seen.has(line.blockId)) continue;
+    if (blockSpansPages(layout, line.blockId)) continue;
+    seen.add(line.blockId);
+    const lines = page.lines.filter((item) => item.blockId === line.blockId && item.selectKey === line.selectKey);
+    const wrap = Math.max(...lines.map((item) => item.wrapWidthMm || item.frameWidthMm || item.widthMm));
+    const left = Math.min(...lines.map((item) => {
+      if (item.align === "center") return item.x - (wrap - item.widthMm) / 2;
+      if (item.align === "right") return item.x + item.widthMm - wrap;
+      return item.x;
+    }));
+    const top = Math.min(...lines.map((item) => item.y - item.fontSizePt * PT_TO_MM));
+    const width = wrap;
+    const style = line.fontStyle;
+    items.push({
+      id: line.blockId,
+      kind: "text",
+      x: left,
+      y: top,
+      width: Math.max(8, width),
+      height: Math.max(4, lines.reduce((sum, item) => sum + item.fontSizePt * PT_TO_MM * (item.lineSpacing || 1.35), 0)),
+      rotation: false,
+      text: {
+        value: blockText[line.blockId] ?? lines.map((item) => item.text).join("\n"),
+        fontSize: line.fontSizePt * PT_TO_MM,
+        fontFamily: cssFont(line.fontFamily),
+        fontWeight: style === "bold" || style === "bolditalic" ? 700 : 400,
+        fontStyle: style === "italic" || style === "bolditalic" ? "italic" : "normal",
+        underline: line.underline,
+        align: line.align,
+        fill: line.color || "#141414",
+        lineHeight: line.lineSpacing || 1.35,
+        opacity: line.opacity ?? 1,
+      },
+    });
+  }
+  for (const image of page.images) {
+    if (!image.selectKey || seen.has(image.blockId)) continue;
+    seen.add(image.blockId);
+    items.push({
+      id: image.blockId,
+      kind: "image",
+      x: image.x,
+      y: image.y,
+      width: image.widthMm,
+      height: image.heightMm,
+      image: { src: image.src, alt: image.alt, crop: image.crop, opacity: image.opacity },
+    });
+  }
+  return items;
+}
+
+export function ProjectSelectionSurface({
+  page,
+  layout,
+  blockText,
+  onSelectLine,
+  onSelectImage,
+  onSelectPage,
+  onCommitObject,
+  onText,
+  onDuplicate,
+  onDelete,
+}: {
+  page: LaidPage;
+  layout: ReportLayout;
+  blockText: Record<string, string>;
+  onSelectLine: (line: LaidLine, pageIndex: number) => void;
+  onSelectImage: (image: LaidImage, pageIndex: number) => void;
+  onSelectPage: (pageIndex: number) => void;
+  onCommitObject?: (edit: { kind: "text"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number } | { kind: "image"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number; heightMm: number } | { kind: "crop"; blockId: string; crop: ImageCrop }) => void;
+  onText: (blockId: string, text: string) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sessionRef = useRef<SelectionSession | null>(null);
+  const [chrome, setChrome] = useState<SelectionToolbarChrome | null>(null);
+  const [cropping, setCropping] = useState(false);
+  const pageRef = useRef(page);
+  const layoutRef = useRef(layout);
+  pageRef.current = page;
+  layoutRef.current = layout;
+  const commitRef = useRef(onCommitObject);
+  const textRef = useRef(onText);
+  const duplicateRef = useRef(onDuplicate);
+  const deleteRef = useRef(onDelete);
+  const selectLineRef = useRef(onSelectLine);
+  const selectImageRef = useRef(onSelectImage);
+  const selectPageRef = useRef(onSelectPage);
+  commitRef.current = onCommitObject;
+  textRef.current = onText;
+  duplicateRef.current = onDuplicate;
+  deleteRef.current = onDelete;
+  selectLineRef.current = onSelectLine;
+  selectImageRef.current = onSelectImage;
+  selectPageRef.current = onSelectPage;
+
+  useEffect(() => {
+    const element = canvasRef.current;
+    const host = hostRef.current;
+    if (!element || !host) return;
+    let disposed = false;
+    const session = mountSelectionSession({
+      element,
+      width: 210,
+      height: 297,
+      canEdit: true,
+      allowTextRotation: false,
+      onChrome: (next) => { if (!disposed) setChrome(next); },
+      onCropping: (active) => { if (!disposed) setCropping(active); },
+      onSelect: (id) => {
+        const current = pageRef.current;
+        if (!id) {
+          selectPageRef.current(current.index);
+          return;
+        }
+        const image = current.images.find((item) => item.blockId === id);
+        if (image) {
+          selectImageRef.current(image, current.index);
+          return;
+        }
+        const line = current.lines.find((item) => item.blockId === id);
+        if (line) selectLineRef.current(line, current.index);
+      },
+      onMiss: (point) => {
+        const current = pageRef.current;
+        const line = current.lines.find((item) => {
+          if (!item.selectKey?.startsWith("block:") || !blockSpansPages(layoutRef.current, item.blockId)) return false;
+          const top = item.y - item.fontSizePt * PT_TO_MM;
+          const height = item.fontSizePt * PT_TO_MM * (item.lineSpacing || 1.35);
+          return point.x >= item.x && point.x <= item.x + Math.max(item.widthMm, item.frameWidthMm || 0) && point.y >= top && point.y <= top + height;
+        });
+        if (!line) return false;
+        selectLineRef.current(line, current.index);
+        return true;
+      },
+      onTransform: (edit) => {
+        const current = pageRef.current;
+        const image = current.images.find((item) => item.blockId === edit.id);
+        if (image) {
+          commitRef.current?.({ kind: "image", blockId: edit.id, pageIndex: current.index, xMm: edit.x, yMm: edit.y, widthMm: edit.width, heightMm: edit.height });
+          return;
+        }
+        commitRef.current?.({ kind: "text", blockId: edit.id, pageIndex: current.index, xMm: edit.x, yMm: edit.y, widthMm: edit.width });
+      },
+      onCropApply: (edit) => commitRef.current?.({ kind: "crop", blockId: edit.id, crop: edit.crop }),
+      onText: (edit) => textRef.current(edit.id, edit.text),
+      onDuplicate: () => duplicateRef.current(),
+      onDelete: () => deleteRef.current(),
+    });
+    sessionRef.current = session;
+    const fit = () => {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (width > 0 && height > 0) session.resize(width, height);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(host);
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      session.destroy();
+      sessionRef.current = null;
+    };
+    // The session is mounted once per page. Item and callback changes go through update().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.index]);
+
+  useEffect(() => {
+    sessionRef.current?.update(projectSelectionItems(page, layout, blockText));
+  }, [blockText, layout, page]);
+
+  const cropAction = "inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600";
+  return (
+    <div ref={hostRef} className="absolute inset-0 z-30">
+      <canvas ref={canvasRef} className="h-full w-full" />
+      {chrome ? (
+        <SharedSelectionToolbar
+          left={chrome.left}
+          top={chrome.top}
+          duplicateLabel={chrome.kind === "image" ? "Duplicate image" : "Duplicate text"}
+          deleteLabel={chrome.kind === "image" ? "Delete image" : "Delete text"}
+          onDuplicate={onDuplicate}
+          onDelete={onDelete}
+          after={chrome.kind === "image" ? (
+            cropping ? (
+              <>
+                <button type="button" className={cropAction} aria-label="Apply crop" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.applyFractionCrop()}>
+                  <Check size={14} aria-hidden="true" /> Apply
+                </button>
+                <button type="button" className={cropAction} aria-label="Cancel crop" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.cancelCrop()}>
+                  <X size={14} aria-hidden="true" /> Cancel
+                </button>
+              </>
+            ) : (
+              <button type="button" className={cropAction} aria-label="Crop image" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.beginCrop()}>
+                <Crop size={14} aria-hidden="true" /> Crop
+              </button>
+            )
+          ) : null}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export { cropFractionsFromRects };

@@ -1451,6 +1451,8 @@ export default function ProjectEditor({
                   onDeleteSelection={deleteSelection}
                   onCoverValue={coverValueChange}
                   onCommitObject={commitObject}
+                  blockText={Object.fromEntries((report?.blocks || []).map((block) => [block.id, block.text]))}
+                  onSessionText={(blockId, text) => updateBlock(blockId, { text })}
                   renderEditor={renderEditor}
                   dropPage={dropPage}
                   onDragOverPage={(pageIndex, event) => {

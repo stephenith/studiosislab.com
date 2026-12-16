@@ -4,6 +4,7 @@
 
 import type { Canvas } from "fabric";
 import { Textbox } from "fabric";
+import { applySharedTextPolicy } from "@/lib/selection/policy";
 import type { TextProps } from "@/types/editor";
 
 export interface AddTextboxProps {
@@ -47,23 +48,7 @@ export function addTextbox(
  * Apply text lock and controls for no vertical stretch (width-only resize).
  */
 export function applyTextBoxNoStretch(obj: any): void {
-  if (!obj || obj.type !== "textbox") return;
-  obj.lockScalingY = true;
-  obj.lockUniScaling = false;
-  if (typeof obj.setControlsVisibility === "function") {
-    obj.setControlsVisibility({
-      mt: false,
-      mb: false,
-      tl: false,
-      tr: false,
-      bl: false,
-      br: false,
-      ml: true,
-      mr: true,
-      mtr: true,
-    });
-  }
-  obj.setCoords?.();
+  applySharedTextPolicy(obj, { rotation: true });
 }
 
 /**

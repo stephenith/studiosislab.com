@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Crop, X } from "lucide-react";
+import { Crop } from "lucide-react";
 import { blockSpansPages, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
 import type { ImageCrop } from "@/lib/institutionProjects/types";
 import { cropFractionsFromRects, mountSelectionSession } from "@/lib/selection/session";
@@ -71,6 +71,11 @@ export function projectSelectionItems(page: LaidPage, layout: ReportLayout, bloc
   return items;
 }
 
+export type ProjectCropActions = {
+  apply: () => void;
+  cancel: () => void;
+};
+
 export function ProjectSelectionSurface({
   page,
   layout,
@@ -82,6 +87,8 @@ export function ProjectSelectionSurface({
   onText,
   onDuplicate,
   onDelete,
+  cropActionsRef,
+  onCroppingChange,
 }: {
   page: LaidPage;
   layout: ReportLayout;
@@ -93,6 +100,8 @@ export function ProjectSelectionSurface({
   onText: (blockId: string, text: string) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  cropActionsRef?: { current: ProjectCropActions | null };
+  onCroppingChange?: (active: boolean) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -117,6 +126,10 @@ export function ProjectSelectionSurface({
   selectLineRef.current = onSelectLine;
   selectImageRef.current = onSelectImage;
   selectPageRef.current = onSelectPage;
+  const croppingChangeRef = useRef(onCroppingChange);
+  const actionsHolderRef = useRef(cropActionsRef);
+  croppingChangeRef.current = onCroppingChange;
+  actionsHolderRef.current = cropActionsRef;
 
   useEffect(() => {
     const element = canvasRef.current;
@@ -195,6 +208,24 @@ export function ProjectSelectionSurface({
   }, [blockText, layout, page]);
 
   useEffect(() => {
+    const holder = actionsHolderRef.current;
+    if (!holder) return;
+    holder.current = {
+      apply: () => { sessionRef.current?.applyFractionCrop(); },
+      cancel: () => { sessionRef.current?.cancelCrop(); },
+    };
+    return () => {
+      holder.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    croppingChangeRef.current?.(cropping);
+  }, [cropping]);
+
+  useEffect(() => () => croppingChangeRef.current?.(false), []);
+
+  useEffect(() => {
     if (!cropping) return;
     let handled = false;
     const onKey = (event: KeyboardEvent) => {
@@ -230,21 +261,10 @@ export function ProjectSelectionSurface({
           deleteLabel={chrome.kind === "image" ? "Delete image" : "Delete text"}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
-          after={chrome.kind === "image" ? (
-            cropping ? (
-              <>
-                <button type="button" className={cropAction} aria-label="Apply crop" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.applyFractionCrop()}>
-                  <Check size={14} aria-hidden="true" /> Apply
-                </button>
-                <button type="button" className={cropAction} aria-label="Cancel crop" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.cancelCrop()}>
-                  <X size={14} aria-hidden="true" /> Cancel
-                </button>
-              </>
-            ) : (
-              <button type="button" className={cropAction} aria-label="Crop image" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.beginCrop()}>
-                <Crop size={14} aria-hidden="true" /> Crop
-              </button>
-            )
+          after={chrome.kind === "image" && !cropping ? (
+            <button type="button" className={cropAction} aria-label="Crop image" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.beginCrop()}>
+              <Crop size={14} aria-hidden="true" /> Crop
+            </button>
           ) : null}
         />
       ) : null}

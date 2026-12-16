@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { consumeSearchRate, inviteRoleAllowed, maskEmail, normalizeSearchQuery, roleAllows, saveDecision } from "./permissions";
+import { consumeSearchRate, describeProjectSaveError, inviteRoleAllowed, maskEmail, normalizeSearchQuery, projectImageWithinLimit, PROJECT_IMAGE_BYTE_LIMIT, roleAllows, saveDecision } from "./permissions";
 import { createReportFromTemplate, INSTITUTION_LISTINGS, INSTITUTION_TEMPLATES, templatesForListing } from "./templates";
 
 const root = process.cwd();
@@ -31,6 +31,15 @@ assert.equal(saveDecision("editor", 4, 4), "write");
 assert.equal(saveDecision("editor", 5, 4), "conflict");
 assert.equal(saveDecision("viewer", 4, 4), "forbidden");
 assert.equal(saveDecision("owner", 1, 1), "write");
+assert.equal(projectImageWithinLimit(1), true);
+assert.equal(projectImageWithinLimit(PROJECT_IMAGE_BYTE_LIMIT), false);
+assert.equal(projectImageWithinLimit(PROJECT_IMAGE_BYTE_LIMIT - 1), true);
+const storageDenial = { code: "storage/unauthorized", message: "User does not have permission to access 'projects/project-1/images/file'." };
+assert.equal(describeProjectSaveError(storageDenial), "Could not upload the image (storage/unauthorized).");
+assert.equal(describeProjectSaveError(storageDenial).includes("projects/"), false);
+assert.equal(describeProjectSaveError({ code: "permission-denied", message: "Missing or insufficient permissions." }), "Could not save this project (permission-denied).");
+assert.equal(describeProjectSaveError(new Error("image-too-large")), "Use an image under 10 MB.");
+assert.equal(describeProjectSaveError(new Error("Could not save this project.")), "Could not save this project.");
 
 assert.equal(maskEmail("amina.rao@northwind.edu"), "a***@northwind.edu");
 assert.equal(normalizeSearchQuery("am").kind, "short");
@@ -102,5 +111,10 @@ const store = read("src/lib/institutionProjects/store.ts");
 assert.match(store, /from "@\/lib\/firebaseData"/);
 assert.equal(store.includes("firebaseAdmin"), false);
 assert.match(store, /revision: next/);
+assert.match(store, /src\?\.startsWith\("data:"\)/);
+assert.match(store, /if \(!projectImageWithinLimit\(params\.file\.size\)\) throw new Error\("image-too-large"\);/);
+const uploadAt = store.indexOf("await uploadBytes");
+const limitAt = store.indexOf("projectImageWithinLimit(params.file.size)");
+assert.equal(limitAt > 0 && limitAt < uploadAt, true);
 
 console.log("permissions.verify: pass");

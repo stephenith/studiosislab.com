@@ -23,6 +23,28 @@ export function saveDecision(
   return "write";
 }
 
+/** Storage rules allow a report image only when its size is strictly under 10 MB. */
+export const PROJECT_IMAGE_BYTE_LIMIT = 10 * 1024 * 1024;
+
+export function projectImageWithinLimit(bytes: number): boolean {
+  return Number.isFinite(bytes) && bytes > 0 && bytes < PROJECT_IMAGE_BYTE_LIMIT;
+}
+
+/**
+ * Safe editor message. Storage and Firestore failures stay distinct, and the
+ * raw Firebase text is not shown because it can contain an object path.
+ */
+export function describeProjectSaveError(error: unknown): string {
+  const code = typeof error === "object" && error && "code" in error && typeof (error as { code: unknown }).code === "string"
+    ? (error as { code: string }).code
+    : "";
+  if (code.startsWith("storage/")) return `Could not upload the image (${code}).`;
+  if (code === "permission-denied" || code.startsWith("firestore/")) return `Could not save this project (${code}).`;
+  if (error instanceof Error && error.message === "image-too-large") return "Use an image under 10 MB.";
+  if (error instanceof Error && error.message.startsWith("Use a JPEG")) return error.message;
+  return "Could not save this project.";
+}
+
 export function maskEmail(email: string): string {
   const value = String(email || "").trim().toLowerCase();
   const at = value.indexOf("@");

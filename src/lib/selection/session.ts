@@ -192,6 +192,10 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
   };
   const onMoving = () => {
     transforming = true;
+    if (owned && crop.active()) {
+      publishCropChrome();
+      return;
+    }
     publishChrome(canvas, options.onChrome);
   };
   const onTextChanged = () => {
@@ -361,7 +365,8 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
       canvas.setDimensions({ width, height });
       canvas.setZoom(zoom);
       canvas.requestRenderAll();
-      publishChrome(canvas, options.onChrome);
+      if (owned && crop.active()) publishCropChrome();
+      else publishChrome(canvas, options.onChrome);
     },
     destroy() {
       disposed = true;

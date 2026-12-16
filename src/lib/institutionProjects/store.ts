@@ -10,7 +10,7 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { db, storage } from "@/lib/firebaseData";
-import { saveDecision } from "./permissions";
+import { projectImageWithinLimit, saveDecision } from "./permissions";
 import type { CoverFields, InstitutionReport, PageMarginsMm, ProjectRole, ReportBlock } from "./types";
 
 export const MAX_REPORT_JSON_CHARS = 700_000;
@@ -202,6 +202,7 @@ function dataUrlToBlob(dataUrl: string): { blob: Blob; contentType: string } {
   const binary = atob(match[2]);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  if (!projectImageWithinLimit(bytes.byteLength)) throw new Error("image-too-large");
   return { blob: new Blob([bytes], { type: contentType }), contentType };
 }
 
@@ -290,6 +291,9 @@ export async function uploadProjectImage(params: {
   file: Blob;
   contentType: string;
 }): Promise<{ downloadURL: string; storagePath: string }> {
+  if (!projectImageWithinLimit(params.file.size)) throw new Error("image-too-large");
+  const allowed = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+  if (!allowed.has(params.contentType)) throw new Error("Use a JPEG, PNG, WebP, or GIF image.");
   const assetId = crypto.randomUUID();
   const storagePath = `projects/${params.projectId}/images/${assetId}`;
   const ref = storageRef(storage, storagePath);

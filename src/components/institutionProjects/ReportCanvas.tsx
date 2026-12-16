@@ -4,7 +4,7 @@ import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { blockSpansPages, clampCrop, coverWaves, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
 import type { ImageCrop } from "@/lib/institutionProjects/types";
-import { ProjectSelectionSurface } from "@/components/selection/ProjectSelectionSurface";
+import { ProjectSelectionSurface, type ProjectCropActions } from "@/components/selection/ProjectSelectionSurface";
 import { SelectionToolbarActions } from "@/components/selection/SharedSelectionToolbar";
 
 export type ObjectEdit =
@@ -97,6 +97,8 @@ export default function ReportCanvas({
   onCommitObject,
   blockText,
   onSessionText,
+  cropActionsRef,
+  onCroppingChange,
 }: {
   layout: ReportLayout;
   activeKey: string | null;
@@ -119,6 +121,8 @@ export default function ReportCanvas({
   onCommitObject?: (edit: ObjectEdit) => void;
   blockText: Record<string, string>;
   onSessionText: (blockId: string, text: string) => void;
+  cropActionsRef?: { current: ProjectCropActions | null };
+  onCroppingChange?: (active: boolean) => void;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[920px] flex-col gap-4 px-4 py-8">
@@ -150,6 +154,8 @@ export default function ReportCanvas({
             layout={layout}
             blockText={blockText}
             onSessionText={onSessionText}
+            cropActionsRef={cropActionsRef}
+            onCroppingChange={onCroppingChange}
           />
         );
       })}
@@ -181,6 +187,8 @@ function ScaledPage({
   layout,
   blockText,
   onSessionText,
+  cropActionsRef,
+  onCroppingChange,
 }: {
   page: LaidPage;
   selected: boolean;
@@ -205,6 +213,8 @@ function ScaledPage({
   layout: ReportLayout;
   blockText: Record<string, string>;
   onSessionText: (blockId: string, text: string) => void;
+  cropActionsRef?: { current: ProjectCropActions | null };
+  onCroppingChange?: (active: boolean) => void;
 }) {
   const [scale, setScale] = useState(1);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -407,6 +417,8 @@ function ScaledPage({
             onText={onSessionText}
             onDuplicate={onDuplicateSelection}
             onDelete={onDeleteSelection}
+            cropActionsRef={cropActionsRef}
+            onCroppingChange={onCroppingChange}
           />
         ) : null}
         {sessionOn && (lockedBox || activeEditor) ? (

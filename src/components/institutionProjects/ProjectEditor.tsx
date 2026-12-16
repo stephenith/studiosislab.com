@@ -11,7 +11,7 @@ import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
 import { layoutReport, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
-import { roleAllows } from "@/lib/institutionProjects/permissions";
+import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
 import {
   createInstitutionProject,
   materializeReportAssets,
@@ -36,6 +36,7 @@ import {
 } from "@/lib/institutionProjects/types";
 import { ImageInsertMenu, TextInsertMenu, textBlockForFormat, type TextFormatId } from "./InsertMenus";
 import ProjectShell from "./ProjectShell";
+import type { ProjectCropActions } from "@/components/selection/ProjectSelectionSurface";
 import ReportCanvas, { type ObjectEdit } from "./ReportCanvas";
 import ShareDialog from "./ShareDialog";
 
@@ -108,6 +109,8 @@ export default function ProjectEditor({
   const [loadError, setLoadError] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [drawer, setDrawer] = useState<"pages" | "properties" | null>(null);
+  const [imageCropping, setImageCropping] = useState(false);
+  const cropActionsRef = useRef<ProjectCropActions | null>(null);
   const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">(initialTextId ? "text" : "page");
   const [clipboard, setClipboard] = useState<ReportBlock | null>(null);
   const [pageUndo, setPageUndo] = useState<{
@@ -264,7 +267,7 @@ export default function ProjectEditor({
       if (!projectId) router.replace(`/projects/${id}`);
     } catch (error) {
       setSaveState("error");
-      setMessage(error instanceof Error ? error.message : "Could not save this project.");
+      setMessage(describeProjectSaveError(error));
     }
   }, [canEdit, conflict, projectId, report, revision, router, signInWithGoogle, templateId, templateVersion, user]);
 
@@ -366,6 +369,10 @@ export default function ProjectEditor({
         rejected = true;
         continue;
       }
+      if (!projectImageWithinLimit(file.size)) {
+        setMessage("Use an image under 10 MB.");
+        continue;
+      }
       try {
         const src = await readFile(file);
         if (!src.startsWith("data:image/")) {
@@ -419,6 +426,10 @@ export default function ProjectEditor({
 
   async function addImage(file: File | undefined) {
     if (!file || !canEdit) return;
+    if (!projectImageWithinLimit(file.size)) {
+      setMessage("Use an image under 10 MB.");
+      return;
+    }
     try {
       const src = await readFile(file);
       if (!src.startsWith("data:image/")) {
@@ -1205,11 +1216,39 @@ export default function ProjectEditor({
     );
   }
 
+  function onImageCropping(active: boolean) {
+    setImageCropping(active);
+    if (active && window.matchMedia("(max-width: 1023px)").matches) setDrawer("properties");
+  }
+
+  function cropControls() {
+    if (!imageCropping) return null;
+    return (
+      <div className="rounded-xl border border-zinc-200 bg-white p-3">
+        <p className="text-xs font-medium text-zinc-700">Crop</p>
+        <p className="mt-1 text-xs text-zinc-500">Drag the box, then choose Apply crop. Enter applies and Escape cancels.</p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" className={`${quiet} flex-1`} onMouseDown={(event) => event.preventDefault()} onClick={() => cropActionsRef.current?.cancel()}>
+            Cancel
+          </button>
+          <button type="button" className={`${primary} flex-1`} onMouseDown={(event) => event.preventDefault()} onClick={() => cropActionsRef.current?.apply()}>
+            Apply crop
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   function propertiesPanel() {
     const textOpen = panel === "text" && ((active && active.kind !== "image" && active.kind !== "coverPage") || coverKey?.startsWith("field:") || coverKey?.startsWith("extra:"));
-    if (textOpen) return textSettings();
-    if (panel === "image" && (active?.kind === "image" || coverKey?.startsWith("logo:"))) return imageSettings();
-    return pageSettings();
+    const body = textOpen ? textSettings() : panel === "image" && (active?.kind === "image" || coverKey?.startsWith("logo:")) ? imageSettings() : pageSettings();
+    if (!imageCropping) return body;
+    return (
+      <div className="space-y-3">
+        {cropControls()}
+        {body}
+      </div>
+    );
   }
 
   useEffect(() => {
@@ -1453,6 +1492,8 @@ export default function ProjectEditor({
                   onCommitObject={commitObject}
                   blockText={Object.fromEntries((report?.blocks || []).map((block) => [block.id, block.text]))}
                   onSessionText={(blockId, text) => updateBlock(blockId, { text })}
+                  cropActionsRef={cropActionsRef}
+                  onCroppingChange={onImageCropping}
                   renderEditor={renderEditor}
                   dropPage={dropPage}
                   onDragOverPage={(pageIndex, event) => {

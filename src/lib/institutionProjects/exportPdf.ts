@@ -68,8 +68,20 @@ function imageFormat(src: string): "PNG" | "JPEG" | "WEBP" {
 function drawImage(pdf: jsPDF, image: LaidImage) {
   if (!image.src) return;
   withOpacity(pdf, image.opacity, () => {
+    const crop = image.crop;
+    const cropped = crop && crop.width > 0 && crop.height > 0 && (crop.x > 0.001 || crop.y > 0.001 || crop.width < 0.999 || crop.height < 0.999);
     try {
-      pdf.addImage(image.src, imageFormat(image.src), image.x, image.y, image.widthMm, image.heightMm);
+      if (!cropped || !crop) {
+        pdf.addImage(image.src, imageFormat(image.src), image.x, image.y, image.widthMm, image.heightMm);
+        return;
+      }
+      pdf.saveGraphicsState();
+      pdf.rect(image.x, image.y, image.widthMm, image.heightMm);
+      pdf.clip();
+      const fullWidth = image.widthMm / crop.width;
+      const fullHeight = image.heightMm / crop.height;
+      pdf.addImage(image.src, imageFormat(image.src), image.x - crop.x * fullWidth, image.y - crop.y * fullHeight, fullWidth, fullHeight);
+      pdf.restoreGraphicsState();
     } catch {
       pdf.setDrawColor(180);
       pdf.rect(image.x, image.y, image.widthMm, image.heightMm);
@@ -82,8 +94,12 @@ export function renderLayoutToPdf(layout: ReportLayout): jsPDF {
   layout.pages.forEach((page, index) => {
     if (index > 0) pdf.addPage();
     drawCoverArt(pdf, page);
-    for (const image of page.images) drawImage(pdf, image);
-    for (const line of page.lines) drawLine(pdf, line);
+    for (const image of page.images) if (!image.positioned) drawImage(pdf, image);
+    for (const line of page.lines) if (!line.positioned) drawLine(pdf, line);
+    for (const item of page.overlays) {
+      if (item.kind === "image") drawImage(pdf, item.image);
+      else drawLine(pdf, item.line);
+    }
   });
   return pdf;
 }

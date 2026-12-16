@@ -1,9 +1,11 @@
 import { jsPDF } from "jspdf";
 import {
   A4_MM,
+  type BlockPlacement,
   type CoverFieldKey,
   type CoverFields,
   type FontStyleName,
+  type ImageCrop,
   type InstitutionReport,
   type ReportBlock,
   type ReportFont,
@@ -33,6 +35,9 @@ export type LaidLine = {
   opacity?: number;
   lineSpacing?: number;
   selectKey?: string;
+  /** Painted after flowing content, in block order. */
+  positioned?: boolean;
+  frameWidthMm?: number;
   coverField?: CoverFieldKey;
   coverExtraId?: string;
   coverLabel?: string;
@@ -54,7 +59,12 @@ export type LaidImage = {
   heightMm: number;
   opacity?: number;
   selectKey?: string;
+  crop?: ImageCrop;
+  /** Painted after flowing content, in block order. */
+  positioned?: boolean;
 };
+
+export type LaidOverlay = { kind: "image"; image: LaidImage } | { kind: "line"; line: LaidLine };
 
 export type LaidPage = {
   index: number;
@@ -62,6 +72,12 @@ export type LaidPage = {
   lines: LaidLine[];
   images: LaidImage[];
   rules: LaidMark[];
+  /**
+   * Positioned objects, after flowing content, in document order.
+   * Later blocks paint above earlier blocks. Text and images in this list
+   * also appear in lines/images with positioned set, for selection.
+   */
+  overlays: LaidOverlay[];
   placedBlockIds: string[];
   openedByBlock: number | null;
 };
@@ -114,6 +130,56 @@ function fontSizeOf(block: ReportBlock): number {
 
 function lineHeightMm(fontSizePt: number, spacing = 1.35): number {
   return fontSizePt * PT_TO_MM * spacing;
+}
+
+/** Keep a box inside the A4 page. Dimensions are millimetres. */
+export function clampBox(
+  box: { x: number; y: number; width: number; height: number },
+  pageWidth = A4_MM.width,
+  pageHeight = A4_MM.height,
+) {
+  const width = Math.min(pageWidth, Math.max(8, box.width));
+  const height = Math.min(pageHeight, Math.max(4, box.height));
+  return {
+    x: Math.min(Math.max(0, box.x), pageWidth - width),
+    y: Math.min(Math.max(0, box.y), pageHeight - height),
+    width,
+    height,
+  };
+}
+
+/** Convert a pointer position into page millimetres using the rendered page rectangle. */
+export function pointerToPageMm(
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number; width: number; height: number },
+  pageWidth = A4_MM.width,
+  pageHeight = A4_MM.height,
+) {
+  return {
+    xMm: ((clientX - rect.left) / Math.max(1, rect.width)) * pageWidth,
+    yMm: ((clientY - rect.top) / Math.max(1, rect.height)) * pageHeight,
+  };
+}
+
+export function clampCrop(crop: ImageCrop): ImageCrop {
+  const width = Math.min(1, Math.max(0.05, crop.width));
+  const height = Math.min(1, Math.max(0.05, crop.height));
+  return {
+    x: Math.min(Math.max(0, crop.x), 1 - width),
+    y: Math.min(Math.max(0, crop.y), 1 - height),
+    width,
+    height,
+  };
+}
+
+export function blockSpansPages(layout: ReportLayout, blockId: string): boolean {
+  const indexes = new Set<number>();
+  for (const page of layout.pages) {
+    const present = page.lines.some((line) => line.blockId === blockId) || page.images.some((image) => image.blockId === blockId);
+    if (present) indexes.add(page.index);
+  }
+  return indexes.size > 1;
 }
 
 function trackedMeasure(measure: Measure, tracking: number): Measure {
@@ -220,7 +286,7 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
   const pages: LaidPage[] = [];
 
   const startPage = (kind: "cover" | "body", openedByBlock: number | null): LaidPage => {
-    const page: LaidPage = { index: pages.length, kind, lines: [], images: [], rules: [], placedBlockIds: [], openedByBlock };
+    const page: LaidPage = { index: pages.length, kind, lines: [], images: [], rules: [], overlays: [], placedBlockIds: [], openedByBlock };
     pages.push(page);
     return page;
   };
@@ -362,6 +428,9 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
     bodyHasContent = false;
   };
 
+  let reserveFlow = false;
+  const positioned: Array<{ pageIndex: number; item: LaidOverlay }> = [];
+
   const placeLine = (line: LaidLine, height: number) => {
     if (!page) newBodyPage(null);
     if (cursor + height > contentBottom && bodyHasContent) {
@@ -369,9 +438,13 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
     }
     line.y = cursor + line.fontSizePt * PT_TO_MM;
     noteBlock(line.blockId);
-    page!.lines.push(line);
+    if (!reserveFlow) page!.lines.push(line);
     cursor += height;
     bodyHasContent = true;
+  };
+
+  const queuePositioned = (pageIndex: number, item: LaidOverlay) => {
+    positioned.push({ pageIndex, item });
   };
 
   const emptyBody = (candidate: LaidPage | null) =>
@@ -411,16 +484,38 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
         widthMm: width,
         heightMm: height,
         opacity: block.image.opacity,
+        crop: block.image.crop,
         selectKey: `image:${block.id}`,
       };
       noteBlock(block.id);
       if (!page) return;
-      page.images.push(image);
       cursor += height + 3;
       bodyHasContent = true;
+      if (block.placement) {
+        const box = clampBox({
+          x: block.placement.xMm,
+          y: block.placement.yMm,
+          width: block.placement.widthMm || block.image.widthMm,
+          height: block.placement.heightMm || block.image.heightMm,
+        });
+        const placed: LaidImage = {
+          ...image,
+          x: box.x,
+          y: box.y,
+          widthMm: box.width,
+          heightMm: box.height,
+          crop: block.image.crop,
+          positioned: true,
+        };
+        queuePositioned(block.placement.pageIndex, { kind: "image", image: placed });
+        return;
+      }
+      page.images.push(image);
       return;
     }
     if (block.kind !== "heading" && block.kind !== "paragraph" && block.kind !== "list") return;
+    const placementFits = block.placement ? positionedTextFits(block, block.placement) : false;
+    reserveFlow = Boolean(block.placement && placementFits);
     const size = fontSizeOf(block);
     const style = fontStyleOf(block);
     const font = blockFont(block);
@@ -479,7 +574,97 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
     if (blockIndex < report.blocks.length - 1 && cursor + 2 <= contentBottom && bodyHasContent) {
       cursor += block.kind === "heading" ? 2 : 1.5;
     }
+    if (reserveFlow && block.placement && placementFits) paintPositionedText(block, block.placement);
+    reserveFlow = false;
   });
+
+  function positionedTextFits(block: ReportBlock, placement: BlockPlacement) {
+    const size = fontSizeOf(block);
+    const spacing = block.lineSpacing && block.lineSpacing > 0 ? block.lineSpacing : 1.35;
+    const lineHeight = lineHeightMm(size, spacing);
+    const boxWidth = Math.min(pageWidth, Math.max(20, placement.widthMm || contentWidth));
+    let count = 0;
+    const items = block.kind === "list" ? listItems(block.text) : [block.text];
+    for (const item of items) {
+      const indent = block.kind === "list" ? 8 : 0;
+      count += wrapSource(item, Math.max(10, boxWidth - indent), size, fontStyleOf(block), measure, blockFont(block)).length;
+    }
+    return placement.yMm + count * lineHeight <= pageHeight - 1;
+  }
+
+  function paintPositionedText(block: ReportBlock, placement: BlockPlacement) {
+    const size = fontSizeOf(block);
+    const style = fontStyleOf(block);
+    const font = blockFont(block);
+    const align = block.align || "left";
+    const tracking = align === "justify" ? 0 : block.letterSpacingMm || 0;
+    const spacing = block.lineSpacing && block.lineSpacing > 0 ? block.lineSpacing : 1.35;
+    const usedMeasure = tracking ? trackedMeasure(measure, tracking) : measure;
+    const lineHeight = lineHeightMm(size, spacing);
+    const boxWidth = Math.min(pageWidth, Math.max(10, placement.widthMm || contentWidth));
+    const box = clampBox({ x: placement.xMm, y: placement.yMm, width: boxWidth, height: lineHeight });
+    let y = box.y;
+    const items = block.kind === "list" ? listItems(block.text) : [block.text];
+    const numberStart = block.listStart && block.listStart > 0 ? block.listStart : 1;
+    items.forEach((item, itemIndex) => {
+      const prefix = block.kind === "list" ? (block.listKind === "number" ? `${numberStart + itemIndex}. ` : "• ") : "";
+      const indent = block.kind === "list" ? 8 : 0;
+      const available = Math.max(10, box.width - indent);
+      const wrapped = wrapSource(item, available, size, style, usedMeasure, font);
+      wrapped.forEach((piece, lineIndex) => {
+        const drawnPrefix = lineIndex === 0 ? prefix : "";
+        const drawn = `${drawnPrefix}${piece.sourceText}`;
+        const width = usedMeasure.width(drawn, size, style, font);
+        const last = lineIndex === wrapped.length - 1;
+        let x = box.x + (lineIndex === 0 ? 0 : indent);
+        if (align === "center") x = box.x + (box.width - width) / 2;
+        if (align === "right") x = box.x + box.width - width;
+        const line = laidLine({
+          blockId: block.id,
+          text: drawn,
+          sourceText: piece.sourceText,
+          x,
+          y: y + size * PT_TO_MM,
+          fontSizePt: size,
+          fontStyle: style,
+          underline: Boolean(block.underline),
+          widthMm: width,
+          align,
+          fontFamily: font,
+          itemIndex,
+          from: piece.start,
+          to: piece.next,
+          color: block.color,
+          opacity: block.opacity,
+          lineSpacing: spacing,
+          selectKey: `block:${block.id}`,
+          charSpaceMm: tracking,
+          positioned: true,
+          frameWidthMm: lineIndex === 0 && itemIndex === 0 ? box.width : undefined,
+        });
+        if (align === "justify" && !last && drawn.length > 1) {
+          const extra = Math.max(0, available - width);
+          line.x = box.x + indent;
+          line.charSpaceMm = extra / (drawn.length - 1);
+          line.widthMm = available;
+        }
+        queuePositioned(placement.pageIndex, { kind: "line", line });
+        y += lineHeight;
+      });
+    });
+  }
+
+  for (const entry of positioned) {
+    const index = Math.min(Math.max(0, entry.pageIndex), Math.max(0, pages.length - 1));
+    const target = pages[index];
+    if (!target) continue;
+    target.overlays.push(entry.item);
+    if (entry.item.kind === "image") target.images.push(entry.item.image);
+    else target.lines.push(entry.item.line);
+    if (!target.placedBlockIds.includes(entry.item.kind === "image" ? entry.item.image.blockId : entry.item.line.blockId)) {
+      target.placedBlockIds.push(entry.item.kind === "image" ? entry.item.image.blockId : entry.item.line.blockId);
+    }
+  }
 
   const last = pages[pages.length - 1];
   const previous = pages[pages.length - 2];
@@ -507,6 +692,15 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
   }
 
   return { pages, pageWidthMm: pageWidth, pageHeightMm: pageHeight };
+}
+
+export function placedTextFits(report: InstitutionReport, blockId: string): boolean {
+  const block = report.blocks.find((item) => item.id === blockId);
+  if (!block?.placement) return true;
+  const laid = layoutReport(report);
+  const lines = laid.pages.flatMap((page) => page.lines).filter((line) => line.blockId === blockId && line.positioned);
+  if (!lines.length) return false;
+  return lines.every((line) => line.y <= A4_MM.height - 1);
 }
 
 export function sourceTextOfBlock(layout: ReportLayout, blockId: string): string {

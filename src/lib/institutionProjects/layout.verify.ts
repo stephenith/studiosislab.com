@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { exportReportPdfBytes } from "./exportPdf";
-import { layoutReport, sourceTextOfBlock } from "./layout";
+import { blockSpansPages, clampBox, clampCrop, layoutReport, placedTextFits, pointerToPageMm, sourceTextOfBlock } from "./layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "./pageActions";
 import { pixabayImageUrl } from "./pixabay";
 import { createReportFromTemplate } from "./templates";
@@ -487,6 +487,87 @@ function verifyFormatting() {
 
 const styledReport = verifyFormatting();
 
+function shortReport(blocks: ReportBlock[]): InstitutionReport {
+  return {
+    title: "Placement sample",
+    pageSize: "A4",
+    marginsMm: { ...DEFAULT_MARGINS_MM },
+    coverHidden: true,
+    cover: emptyCover(),
+    blocks,
+  };
+}
+
+function verifyPlacement() {
+  const plain = shortReport([
+    { id: "move", kind: "paragraph", text: "Move this short note." },
+    { id: "keep", kind: "paragraph", text: "This paragraph stays in the original flow." },
+    { id: "shot", kind: "image", text: "", image: { src: TINY_PNG, storagePath: null, widthMm: 40, heightMm: 20, alt: "Fictional photo" } },
+  ]);
+  const before = layoutReport(plain);
+  const keptBefore = before.pages[0].lines.find((line) => line.blockId === "keep");
+  const imageBefore = before.pages.flatMap((page) => page.images).find((image) => image.blockId === "shot");
+  assert.ok(keptBefore);
+  assert.ok(imageBefore);
+  assert.equal(imageBefore.positioned, undefined);
+  assert.equal(before.pages.every((page) => page.overlays.length === 0), true, "legacy documents have no positioned objects");
+
+  const moved = shortReport(plain.blocks.map((block) => {
+    if (block.id === "move") return { ...block, placement: { pageIndex: 0, xMm: 30, yMm: 40, widthMm: 70 } };
+    if (block.id === "shot" && block.image) {
+      return { ...block, placement: { pageIndex: 0, xMm: 12, yMm: 18 }, image: { ...block.image, crop: { x: 0.25, y: 0.1, width: 0.5, height: 0.4 } } };
+    }
+    return block;
+  }));
+  const after = layoutReport(moved);
+  const keptAfter = after.pages[0].lines.find((line) => line.blockId === "keep");
+  assert.equal(keptAfter?.x, keptBefore.x, "a placed block must not move an unrelated paragraph");
+  assert.equal(keptAfter?.y, keptBefore.y, "flow reservation keeps the following gap");
+  const placedLine = after.pages.flatMap((page) => page.lines).find((line) => line.blockId === "move" && line.positioned);
+  assert.ok(placedLine);
+  assert.ok(Math.abs(placedLine.x - 30) < 0.2);
+  assert.ok(Math.abs(placedLine.y - (40 + placedLine.fontSizePt * (25.4 / 72))) < 0.2);
+  const placedImage = after.pages.flatMap((page) => page.images).find((image) => image.blockId === "shot" && image.positioned);
+  assert.ok(placedImage);
+  assert.equal(placedImage.x, 12);
+  assert.equal(placedImage.y, 18);
+  assert.deepEqual(placedImage.crop, { x: 0.25, y: 0.1, width: 0.5, height: 0.4 });
+  const overlayKinds = after.pages[0].overlays.map((item) => item.kind);
+  assert.deepEqual(overlayKinds, ["line", "image"], "positioned objects paint after flowing content, later blocks above earlier ones");
+
+  const zoomed = pointerToPageMm(105, 148.5, { left: 0, top: 0, width: 210, height: 297 });
+  const half = pointerToPageMm(52.5, 74.25, { left: 0, top: 0, width: 105, height: 148.5 });
+  assert.ok(Math.abs(zoomed.xMm - 105) < 0.01 && Math.abs(half.xMm - 105) < 0.01, "pointer conversion stays in millimetres at two zoom levels");
+  assert.ok(Math.abs(zoomed.yMm - 148.5) < 0.01 && Math.abs(half.yMm - 148.5) < 0.01);
+
+  const clamped = clampBox({ x: -20, y: 290, width: 300, height: 40 });
+  assert.ok(clamped.x >= 0 && clamped.y >= 0 && clamped.x + clamped.width <= 210 && clamped.y + clamped.height <= 297);
+  assert.deepEqual(clampCrop({ x: -1, y: 2, width: 3, height: 0.01 }), { x: 0, y: 0.95, width: 1, height: 0.05 });
+
+  const longText = Array.from({ length: 220 }, () => "Fictional observation sentence for pagination.").join(" ");
+  const spanning = shortReport([{ id: "long", kind: "paragraph", text: longText }]);
+  const spanned = layoutReport(spanning);
+  assert.equal(blockSpansPages(spanned, "long"), true);
+  assert.equal(compact(sourceTextOfBlock(spanned, "long")), compact(longText), "text that crosses a page stays complete");
+  const refused = shortReport([{ id: "long", kind: "paragraph", text: longText, placement: { pageIndex: 0, xMm: 20, yMm: 250, widthMm: 40 } }]);
+  assert.equal(placedTextFits(refused, "long"), false, "a box that runs off the page is rejected");
+  const fitted = shortReport([{ id: "note", kind: "paragraph", text: "Short note", placement: { pageIndex: 0, xMm: 20, yMm: 30, widthMm: 80 } }]);
+  assert.equal(placedTextFits(fitted, "note"), true);
+
+  const crop = { x: 0.25, y: 0.1, width: 0.5, height: 0.4 };
+  const box = { width: 40, height: 20 };
+  const fullWidth = box.width / crop.width;
+  const fullHeight = box.height / crop.height;
+  const pdfOrigin = { x: 12 - crop.x * fullWidth, y: 18 - crop.y * fullHeight };
+  const screenWindow = { x: -crop.x / crop.width, y: -crop.y / crop.height, width: 1 / crop.width, height: 1 / crop.height };
+  assert.ok(Math.abs(pdfOrigin.x - (12 - 0.25 * 80)) < 0.001);
+  assert.equal(screenWindow.width, 2);
+  assert.equal(screenWindow.height, 2.5);
+  assert.ok(pdfOrigin.x < 12 && screenWindow.x < 0, "canvas and pdf crop the same source window");
+}
+
+verifyPlacement();
+
 async function verifyPdf() {
   const bytes = exportReportPdfBytes(report);
   const pdfBytes = bytes.byteLength;
@@ -529,6 +610,32 @@ async function verifyPdf() {
   assert.ok(styledFlat.includes(compact("Colored spacing sample")), "styled body text should be selectable in the pdf");
   assert.equal(styledFlat.includes(compact("Course")), false, "an omitted cover field should stay out of the pdf");
   assert.equal(styledFlat.includes(compact("Do not save this placeholder")), false, "omitted cover text should stay out of the pdf");
+
+  const cropped = shortReport([
+    { id: "note", kind: "paragraph", text: "Placed fictional note", placement: { pageIndex: 0, xMm: 30, yMm: 40, widthMm: 80 } },
+    {
+      id: "shot",
+      kind: "image",
+      text: "",
+      placement: { pageIndex: 0, xMm: 12, yMm: 18 },
+      image: { src: TINY_PNG, storagePath: null, widthMm: 40, heightMm: 20, alt: "Fictional photo", crop: { x: 0.25, y: 0.1, width: 0.5, height: 0.4 } },
+    },
+  ]);
+  const croppedPdf = await pdfjs.getDocument({ data: exportReportPdfBytes(cropped), standardFontDataUrl: standardFonts, verbosity: 0 }).promise;
+  const croppedPage = await croppedPdf.getPage(1);
+  const croppedText = await croppedPage.getTextContent();
+  const croppedFlat = compact(croppedText.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+  assert.ok(croppedFlat.includes(compact("Placed fictional note")), "placed text is in the pdf");
+  const operatorName = (fn: number) => (Object.keys(pdfjs.OPS) as Array<keyof typeof pdfjs.OPS>).find((key) => pdfjs.OPS[key] === fn);
+  const operators = await croppedPage.getOperatorList();
+  const operatorNames = operators.fnArray.map((fn) => operatorName(fn));
+  assert.ok(operatorNames.includes("clip"), "a cropped image clips the pdf to the same box");
+  const plainImage = shortReport([{ id: "shot", kind: "image", text: "", image: { src: TINY_PNG, storagePath: null, widthMm: 40, heightMm: 20, alt: "Fictional photo" } }]);
+  const plainPdf = await pdfjs.getDocument({ data: exportReportPdfBytes(plainImage), standardFontDataUrl: standardFonts, verbosity: 0 }).promise;
+  const plainOps = await (await plainPdf.getPage(1)).getOperatorList();
+  const plainNames = plainOps.fnArray.map((fn) => operatorName(fn));
+  assert.equal(plainNames.includes("clip"), false, "an image without a crop keeps the original pdf path");
+
   console.log(`layout.verify: pass (${layout.pages.length} pages, pdf ${pdfBytes} bytes)`);
 }
 

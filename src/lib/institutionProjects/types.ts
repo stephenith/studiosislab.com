@@ -63,6 +63,28 @@ export type CoverFields = {
   extraRows?: CoverExtraRow[];
 };
 
+/** Visible fraction of a source image. Omitted means the whole image. */
+export type ImageCrop = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/**
+ * Page-relative position in millimetres. Omitted means the block stays in the
+ * normal top-to-bottom flow. pageIndex is the page the object was moved onto.
+ */
+export type BlockPlacement = {
+  pageIndex: number;
+  xMm: number;
+  yMm: number;
+  /** Text wrap width, or the displayed image width after a move or resize. */
+  widthMm?: number;
+  /** Displayed image height. Text height follows wrapping. */
+  heightMm?: number;
+};
+
 export type ReportImage = {
   src: string;
   storagePath: string | null;
@@ -72,6 +94,7 @@ export type ReportImage = {
   /** Photographer or source credit. Omitted from the printed page. */
   attribution?: string;
   opacity?: number;
+  crop?: ImageCrop;
 };
 
 export type ReportBlock = {
@@ -95,6 +118,8 @@ export type ReportBlock = {
   image?: ReportImage;
   /** Independent cover copy. Present only on coverPage blocks. */
   cover?: CoverFields;
+  /** Set when the reader drags the block out of the flowing column. */
+  placement?: BlockPlacement;
 };
 
 export type InstitutionReport = {

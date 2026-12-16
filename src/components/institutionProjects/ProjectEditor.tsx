@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/useAuth";
 import { projectApi } from "@/lib/institutionProjects/clientApi";
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
-import { layoutReport, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
+import { layoutReport, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { roleAllows } from "@/lib/institutionProjects/permissions";
 import {
@@ -36,7 +36,7 @@ import {
 } from "@/lib/institutionProjects/types";
 import { ImageInsertMenu, TextInsertMenu, textBlockForFormat, type TextFormatId } from "./InsertMenus";
 import ProjectShell from "./ProjectShell";
-import ReportCanvas from "./ReportCanvas";
+import ReportCanvas, { type ObjectEdit } from "./ReportCanvas";
 import ShareDialog from "./ShareDialog";
 
 const PT_TO_MM = 25.4 / 72;
@@ -554,9 +554,9 @@ export default function ProjectEditor({
         onClick={(event) => event.stopPropagation()}
         className="absolute z-10 resize-none overflow-hidden bg-transparent outline-none"
         style={{
-          left: `${report.marginsMm.left}mm`,
+          left: `${active.placement ? active.placement.xMm : report.marginsMm.left}mm`,
           top: `${sample.y - sample.fontSizePt * PT_TO_MM}mm`,
-          width: `${210 - report.marginsMm.left - report.marginsMm.right}mm`,
+          width: `${active.placement?.widthMm || 210 - report.marginsMm.left - report.marginsMm.right}mm`,
           height: `${Math.max(8, lines.length * sample.fontSizePt * PT_TO_MM * spacing)}mm`,
           fontSize: `${sample.fontSizePt}pt`,
           fontFamily: sample.fontFamily === "times" ? '"Times New Roman", Times, serif' : sample.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif",
@@ -575,16 +575,46 @@ export default function ProjectEditor({
 
   function duplicateImage() {
     if (!active || active.kind !== "image" || !active.image) return;
-    const copy: ReportBlock = { ...active, id: newBlockId(), image: { ...active.image } };
+    const { placement: _ignored, ...rest } = active;
+    const copy: ReportBlock = { ...rest, id: newBlockId(), image: { ...active.image } };
     insertAfter(copy);
     setPanel("image");
+  }
+
+  function commitObject(edit: ObjectEdit) {
+    if (!canEdit || !report) return;
+    const next: InstitutionReport = {
+      ...report,
+      blocks: report.blocks.map((block) => {
+        if (block.id !== edit.blockId) return block;
+        if (edit.kind === "text") {
+          return { ...block, placement: { pageIndex: edit.pageIndex, xMm: edit.xMm, yMm: edit.yMm, widthMm: edit.widthMm } };
+        }
+        if (!block.image) return block;
+        if (edit.kind === "crop") return { ...block, image: { ...block.image, crop: edit.crop } };
+          return {
+            ...block,
+            placement: { pageIndex: edit.pageIndex, xMm: edit.xMm, yMm: edit.yMm, widthMm: edit.widthMm, heightMm: edit.heightMm },
+          };
+      }),
+    };
+    if (edit.kind === "text" && !placedTextFits(next, edit.blockId)) {
+      setMessage("That text does not fit on the page at that size.");
+      return;
+    }
+    setMessage("");
+    mark(() => next);
   }
 
   function resizeImage(widthMm: number) {
     if (!active?.image) return;
     const ratio = active.image.heightMm / Math.max(0.1, active.image.widthMm);
     const width = Math.min(170, Math.max(20, widthMm));
-    updateBlock(active.id, { image: { ...active.image, widthMm: width, heightMm: Math.round(width * ratio * 10) / 10 } });
+    const heightMm = Math.round(width * ratio * 10) / 10;
+    updateBlock(active.id, {
+      image: { ...active.image, widthMm: width, heightMm },
+      placement: active.placement ? { ...active.placement, widthMm: width, heightMm } : undefined,
+    });
   }
 
   function scrollToPage(index: number) {
@@ -818,7 +848,8 @@ export default function ProjectEditor({
       return;
     }
     if (active && (active.kind === "paragraph" || active.kind === "heading" || active.kind === "list")) {
-      const copy: ReportBlock = { ...active, id: newBlockId() };
+      const { placement: _ignored, ...rest } = active;
+      const copy: ReportBlock = { ...rest, id: newBlockId() };
       insertAfter(copy);
       setActiveId(copy.id);
       setCoverKey(null);
@@ -1409,6 +1440,7 @@ export default function ProjectEditor({
                   onDuplicateSelection={duplicateSelection}
                   onDeleteSelection={deleteSelection}
                   onCoverValue={coverValueChange}
+                  onCommitObject={commitObject}
                   renderEditor={renderEditor}
                   dropPage={dropPage}
                   onDragOverPage={(pageIndex, event) => {

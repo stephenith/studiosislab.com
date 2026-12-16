@@ -110,7 +110,11 @@ export default function ProjectEditor({
   const [drawer, setDrawer] = useState<"pages" | "properties" | null>(null);
   const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">(initialTextId ? "text" : "page");
   const [clipboard, setClipboard] = useState<ReportBlock | null>(null);
-  const [pageUndo, setPageUndo] = useState<{ report: InstitutionReport; page: number } | null>(null);
+  const [pageUndo, setPageUndo] = useState<{
+    report: InstitutionReport;
+    page: number;
+    selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image" };
+  } | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const suppressScrollRef = useRef(false);
   const typingRef = useRef(false);
@@ -196,7 +200,7 @@ export default function ProjectEditor({
   const layout = useMemo(() => (report ? layoutReport(report) : null), [report]);
   const active = report?.blocks.find((block) => block.id === activeId) || null;
 
-  const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport, undo?: { report: InstitutionReport; page: number } | null) => {
+  const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport, undo?: { report: InstitutionReport; page: number; selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image" } } | null) => {
     setPageUndo(undo === undefined ? null : undo);
     setReport((current) => (current ? recipe(current) : current));
     setDirty(true);
@@ -554,10 +558,10 @@ export default function ProjectEditor({
         onClick={(event) => event.stopPropagation()}
         className="absolute z-10 resize-none overflow-hidden bg-transparent outline-none"
         style={{
-          left: `${active.placement ? active.placement.xMm : report.marginsMm.left}mm`,
-          top: `${sample.y - sample.fontSizePt * PT_TO_MM}mm`,
-          width: `${active.placement?.widthMm || 210 - report.marginsMm.left - report.marginsMm.right}mm`,
-          height: `${Math.max(8, lines.length * sample.fontSizePt * PT_TO_MM * spacing)}mm`,
+          left: `${Math.min(...lines.map((line) => line.x))}mm`,
+          top: `${Math.min(...lines.map((line) => line.y - line.fontSizePt * PT_TO_MM))}mm`,
+          width: `${Math.max(12, Math.max(...lines.map((line) => line.x + Math.max(line.widthMm, line.frameWidthMm || 0))) - Math.min(...lines.map((line) => line.x)))}mm`,
+          height: `${Math.max(8, Math.max(...lines.map((line) => line.y + line.fontSizePt * PT_TO_MM * ((line.lineSpacing || spacing) - 1))) - Math.min(...lines.map((line) => line.y - line.fontSizePt * PT_TO_MM)))}mm`,
           fontSize: `${sample.fontSizePt}pt`,
           fontFamily: sample.fontFamily === "times" ? '"Times New Roman", Times, serif' : sample.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif",
           fontWeight: sample.fontStyle === "bold" || sample.fontStyle === "bolditalic" ? 700 : 400,
@@ -603,7 +607,7 @@ export default function ProjectEditor({
       return;
     }
     setMessage("");
-    mark(() => next);
+    mark(() => next, { report, page: selectedPage, selection: { activeId, coverKey, panel } });
   }
 
   function resizeImage(widthMm: number) {
@@ -707,9 +711,15 @@ export default function ProjectEditor({
     const page = Math.min(point.page, Math.max(0, count - 1));
     mark(() => point.report, null);
     setSelectedPage(page);
-    setPanel("page");
-    setActiveId(null);
-    setCoverKey(null);
+    if (point.selection) {
+      setActiveId(point.selection.activeId);
+      setCoverKey(point.selection.coverKey);
+      setPanel(point.selection.panel);
+    } else {
+      setPanel("page");
+      setActiveId(null);
+      setCoverKey(null);
+    }
     scrollToPage(page);
   }
 

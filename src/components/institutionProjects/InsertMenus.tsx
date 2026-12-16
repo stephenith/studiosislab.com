@@ -92,17 +92,15 @@ export function ImageInsertMenu({
         if (controller.signal.aborted) return;
         const items = Array.isArray(json.items) ? json.items : [];
         setResults(items);
-        if (response.status === 429 || json.error === "rate_limit") {
-          setNotice("Pixabay is limiting searches right now. Wait a minute, or upload an image.");
-        } else if (!response.ok || json.error === "unavailable") {
-          setNotice("Image search is unavailable right now. Upload an image instead.");
+        if (response.status === 429 || json.error === "rate_limit" || !response.ok || json.error === "unavailable") {
+          setNotice("Search unavailable");
         } else if (debounced && items.length === 0) {
-          setNotice("No images found.");
+          setNotice("No images found");
         }
       } catch (error) {
         if ((error as { name?: string })?.name === "AbortError") return;
         setResults([]);
-        setNotice("Image search is unavailable right now. Upload an image instead.");
+        setNotice("Search unavailable");
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -124,7 +122,7 @@ export function ImageInsertMenu({
       const json = (await response.json().catch(() => ({}))) as { dataUrl?: string; error?: string };
       if (!response.ok || !json.dataUrl?.startsWith("data:image/")) {
         if (response.status === 429 || json.error === "rate_limit") {
-          setNotice("Pixabay is limiting downloads right now. Wait a minute, or upload an image.");
+          setNotice("Search unavailable");
         } else if (json.error === "too-large") {
           setNotice("Images must be smaller than 10 MB.");
         } else {
@@ -154,13 +152,6 @@ export function ImageInsertMenu({
           className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm"
         />
       </label>
-      <p className="mt-2 text-xs text-zinc-500">
-        Photos from{" "}
-        <a href="https://pixabay.com/" target="_blank" rel="noreferrer" className="underline">
-          Pixabay
-        </a>
-        . They are free under the Pixabay Content License, and the photographer credit is saved with the image.
-      </p>
       <div className="mt-2 max-h-52 overflow-y-auto">
         {loading ? <p className="py-6 text-center text-sm text-zinc-500">Searching…</p> : null}
         {!loading && notice ? <p className="py-3 text-sm text-zinc-600">{notice}</p> : null}
@@ -183,7 +174,7 @@ export function ImageInsertMenu({
         ) : null}
         {copying ? <p className="pt-2 text-sm text-zinc-600">Copying image…</p> : null}
       </div>
-      <label className="mt-3 flex w-full cursor-pointer items-center justify-center rounded-xl border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50">
+      <label className="mt-3 flex h-10 w-full cursor-pointer items-center justify-center rounded-xl bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-violet-600">
         Upload image
         <input
           type="file"

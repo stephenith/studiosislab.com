@@ -413,12 +413,8 @@ export default function ProjectEditor({
     );
   }
 
-  async function addImage(file: File | undefined, target: "logo" | "page") {
+  async function addImage(file: File | undefined) {
     if (!file || !canEdit) return;
-    if (target === "page") {
-      await addImageFiles([file], selectedPage, true);
-      return;
-    }
     try {
       const src = await readFile(file);
       if (!src.startsWith("data:image/")) {
@@ -999,23 +995,21 @@ export default function ProjectEditor({
             );
           })}
         </div>
-        <div className="mt-4 space-y-2">
-          <label className={`${quiet} w-full`}>
-            Add image
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "page")} />
-          </label>
-          {layout?.pages[selectedPage]?.kind === "cover" ? (
-            <label className={`${quiet} w-full`}>
-              Institution logo
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "logo")} />
-            </label>
-          ) : null}
-          {role === "owner" && projectId ? (
-            <button type="button" className={`${quiet} w-full`} onClick={() => void removeProject()}>
-              Delete project
-            </button>
-          ) : null}
-        </div>
+        {layout?.pages[selectedPage]?.kind === "cover" || (role === "owner" && projectId) ? (
+          <div className="mt-4 space-y-2">
+            {layout?.pages[selectedPage]?.kind === "cover" ? (
+              <label className={`${quiet} w-full`}>
+                Institution logo
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0])} />
+              </label>
+            ) : null}
+            {role === "owner" && projectId ? (
+              <button type="button" className={`${quiet} w-full`} onClick={() => void removeProject()}>
+                Delete project
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -1143,7 +1137,7 @@ export default function ProjectEditor({
         {logo ? (
           <label className={`${quiet} w-full`}>
             Replace logo
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0], "logo")} />
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0])} />
           </label>
         ) : active?.image ? (
           <>

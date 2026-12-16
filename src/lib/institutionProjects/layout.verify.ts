@@ -5,10 +5,12 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { applyCropToBlock } from "./cropCommit";
 import { exportReportPdfBytes } from "./exportPdf";
 import { blockSpansPages, clampBox, clampCrop, layoutReport, placedTextFits, pointerToPageMm, sourceTextOfBlock } from "./layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "./pageActions";
 import { pixabayImageUrl } from "./pixabay";
+import { cropFractionsFromRects, cropFrameFromRects, croppedSourceScale } from "@/lib/selection/session";
 import { createReportFromTemplate } from "./templates";
 import { DEFAULT_MARGINS_MM, emptyCover, newBlockId, type InstitutionReport, type ReportBlock } from "./types";
 
@@ -568,6 +570,128 @@ function verifyPlacement() {
 
 verifyPlacement();
 
+const PT = 72 / 25.4;
+
+function textTop(line: { y: number; fontSizePt: number }) {
+  return line.y - line.fontSizePt * (25.4 / 72);
+}
+
+function verifyCropFrame() {
+  const note = "Following fictional note.";
+  const base = shortReport([
+    {
+      id: "shot",
+      kind: "image",
+      text: "",
+      image: { src: TINY_PNG, storagePath: null, widthMm: 80, heightMm: 40, alt: "Fictional photo", opacity: 0.8, attribution: "Fictional archive" },
+    },
+    { id: "after", kind: "paragraph", text: note },
+  ]);
+  const before = layoutReport(base);
+  const image = before.pages[0].images[0];
+  const beforeLine = before.pages[0].lines.find((line) => line.blockId === "after");
+  assert.ok(image && beforeLine);
+  assert.equal(image.positioned, undefined);
+  const imageRect = { left: image.x, top: image.y, width: image.widthMm, height: image.heightMm };
+  const rightRect = { left: image.x + 40, top: image.y, width: 40, height: 40 };
+  const frame = cropFrameFromRects({ width: 80, height: 40 }, imageRect, rightRect);
+  const crop = cropFractionsFromRects({ x: 0, y: 0, width: 1, height: 1 }, imageRect, rightRect);
+  assert.ok(frame);
+  assert.deepEqual(crop, { x: 0.5, y: 0, width: 0.5, height: 1 });
+  assert.equal(frame.width, 40);
+  assert.equal(frame.height, 40);
+  const scale = croppedSourceScale(frame, crop, { width: 200, height: 100 });
+  assert.equal(scale.scaleX, 0.4);
+  assert.equal(scale.scaleY, 0.4);
+  const committed = applyCropToBlock(base.blocks[0], {
+    pageIndex: 0,
+    xMm: frame.x,
+    yMm: frame.y,
+    widthMm: frame.width,
+    heightMm: frame.height,
+    previousTopMm: image.y,
+    previousHeightMm: image.heightMm,
+    crop,
+  });
+  assert.equal(base.blocks[0].image?.widthMm, 80, "the saved undo snapshot keeps the original frame");
+  assert.equal(base.blocks[0].image?.crop, undefined);
+  assert.equal(base.blocks[0].placement, undefined);
+  const after = layoutReport({ ...base, blocks: [committed, base.blocks[1]] });
+  const painted = after.pages.flatMap((page) => page.images).find((item) => item.blockId === "shot");
+  const afterLine = after.pages[0].lines.find((line) => line.blockId === "after");
+  assert.ok(painted && afterLine);
+  assert.equal(painted.widthMm, 40);
+  assert.equal(painted.heightMm, 40);
+  assert.equal(painted.x, frame.x);
+  assert.equal(painted.y, frame.y);
+  assert.equal(painted.positioned, true);
+  assert.equal(painted.opacity, 0.8);
+  assert.deepEqual(painted.crop, crop);
+  assert.ok(Math.abs(afterLine.y - beforeLine.y) < 0.01, "a full-height crop keeps the following line");
+  assert.ok(textTop(afterLine) + 0.05 >= painted.y + painted.heightMm);
+
+  const insetRect = { left: image.x + 10, top: image.y + 10, width: 30, height: 15 };
+  const insetFrame = cropFrameFromRects({ width: 80, height: 40 }, imageRect, insetRect);
+  const insetCrop = cropFractionsFromRects({ x: 0, y: 0, width: 1, height: 1 }, imageRect, insetRect);
+  assert.ok(insetFrame);
+  const inset = applyCropToBlock(base.blocks[0], {
+    pageIndex: 0,
+    xMm: insetFrame.x,
+    yMm: insetFrame.y,
+    widthMm: insetFrame.width,
+    heightMm: insetFrame.height,
+    previousTopMm: image.y,
+    previousHeightMm: image.heightMm,
+    crop: insetCrop,
+  });
+  const insetLayout = layoutReport({ ...base, blocks: [inset, base.blocks[1]] });
+  const insetImage = insetLayout.pages.flatMap((page) => page.images).find((item) => item.blockId === "shot");
+  const insetLine = insetLayout.pages[0].lines.find((line) => line.blockId === "after");
+  assert.ok(insetImage && insetLine);
+  assert.equal(insetImage.widthMm, 30);
+  assert.equal(insetImage.heightMm, 15);
+  assert.equal(insetImage.x, insetFrame.x);
+  assert.equal(insetImage.y, insetFrame.y);
+  assert.ok(textTop(insetLine) + 0.05 >= insetImage.y + insetImage.heightMm, "an inset crop does not overlap the following text");
+
+  const placed = applyCropToBlock(
+    { ...base.blocks[0], placement: { pageIndex: 0, xMm: image.x, yMm: image.y, widthMm: 80, heightMm: 40 } },
+    {
+      pageIndex: 0,
+      xMm: image.x + 40,
+      yMm: image.y,
+      widthMm: 40,
+      heightMm: 40,
+      previousTopMm: image.y,
+      previousHeightMm: 40,
+      crop,
+    },
+  );
+  assert.equal(placed.placement?.xMm, image.x + 40);
+  assert.equal(placed.placement?.widthMm, 40);
+  const placedLayout = layoutReport({ ...base, blocks: [placed, base.blocks[1]] });
+  const placedImage = placedLayout.pages.flatMap((page) => page.images).find((item) => item.blockId === "shot");
+  const placedLine = placedLayout.pages[0].lines.find((line) => line.blockId === "after");
+  assert.ok(placedImage && placedLine);
+  assert.equal(placedImage.x, image.x + 40);
+  assert.equal(placedImage.widthMm, 40);
+  assert.ok(textTop(placedLine) + 0.05 >= placedImage.y + placedImage.heightMm);
+
+  const legacy = layoutReport(shortReport([{
+    id: "shot",
+    kind: "image",
+    text: "",
+    image: { src: TINY_PNG, storagePath: null, widthMm: 80, heightMm: 40, alt: "Fictional photo", crop: { x: 0.5, y: 0, width: 0.5, height: 1 } },
+  }]));
+  const legacyImage = legacy.pages[0].images[0];
+  assert.equal(legacyImage.widthMm, 80, "an older oversized crop keeps its saved frame when opened");
+  assert.equal(legacyImage.heightMm, 40);
+  assert.equal(legacyImage.positioned, undefined);
+  return { report: { ...base, blocks: [committed, base.blocks[1]] }, frame, crop };
+}
+
+const croppedFrame = verifyCropFrame();
+
 async function verifyPdf() {
   const bytes = exportReportPdfBytes(report);
   const pdfBytes = bytes.byteLength;
@@ -635,6 +759,52 @@ async function verifyPdf() {
   const plainOps = await (await plainPdf.getPage(1)).getOperatorList();
   const plainNames = plainOps.fnArray.map((fn) => operatorName(fn));
   assert.equal(plainNames.includes("clip"), false, "an image without a crop keeps the original pdf path");
+
+  const framedPdf = await pdfjs.getDocument({ data: exportReportPdfBytes(croppedFrame.report), standardFontDataUrl: standardFonts, verbosity: 0 }).promise;
+  const framedPage = await framedPdf.getPage(1);
+  const framedOps = await framedPage.getOperatorList();
+  const framedNames = framedOps.fnArray.map((fn) => operatorName(fn));
+  const clipAt = framedNames.lastIndexOf("clip");
+  assert.ok(clipAt > 0, "the resized crop clips the pdf");
+  const pathAt = framedNames.lastIndexOf("constructPath", clipAt);
+  assert.ok(pathAt >= 0, "clip path missing");
+  const pathArgs = framedOps.argsArray[pathAt];
+  const numbers = JSON.stringify(pathArgs).match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+  assert.ok(numbers.length >= 8, `clip path ${JSON.stringify(pathArgs)}`);
+  const coords = numbers.filter((value) => value > 50);
+  const xs = coords.filter((_, index) => index % 2 === 0);
+  const ys = coords.filter((_, index) => index % 2 === 1);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const pageHeight = 297 * PT;
+  const { frame, crop } = croppedFrame;
+  assert.ok(Math.abs(maxX - minX - frame.width * PT) < 0.8, `clip width ${maxX - minX}`);
+  assert.ok(Math.abs(maxY - minY - frame.height * PT) < 0.8, `clip height ${maxY - minY}`);
+  assert.ok(Math.abs(minX - frame.x * PT) < 0.8, `clip x ${minX}`);
+  const clipTop = pageHeight - frame.y * PT;
+  const clipBottom = pageHeight - (frame.y + frame.height) * PT;
+  assert.ok(Math.abs(maxY - clipTop) < 0.8, `clip top ${maxY}`);
+  assert.ok(Math.abs(minY - clipBottom) < 0.8, `clip bottom ${minY}`);
+  const paintAt = framedNames.lastIndexOf("paintImageXObject");
+  assert.ok(paintAt > clipAt);
+  let draw: number[] | null = null;
+  for (let index = paintAt; index > clipAt; index -= 1) {
+    if (framedNames[index] !== "transform") continue;
+    const args = framedOps.argsArray[index];
+    if (Array.isArray(args) && args.length >= 6 && args.every((value) => typeof value === "number")) {
+      draw = args as number[];
+      break;
+    }
+  }
+  assert.ok(draw, "cropped image draw transform missing");
+  const fullWidth = frame.width / crop.width;
+  const fullHeight = frame.height / crop.height;
+  assert.ok(Math.abs(draw[0] - fullWidth * PT) < 0.8, `source width ${draw[0]}`);
+  assert.ok(Math.abs(Math.abs(draw[3]) - fullHeight * PT) < 0.8, `source height ${draw[3]}`);
+  const drawX = (frame.x - crop.x * fullWidth) * PT;
+  assert.ok(Math.abs(draw[4] - drawX) < 0.8, `source x ${draw[4]}`);
 
   console.log(`layout.verify: pass (${layout.pages.length} pages, pdf ${pdfBytes} bytes)`);
 }

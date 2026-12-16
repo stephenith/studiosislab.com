@@ -47,7 +47,18 @@ export type SelectionTransform = {
   height: number;
 };
 
-export type SelectionCropEdit = { id: string; crop: SelectionCrop };
+export type SelectionCropFrame = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Top of the image frame the crop started from, in page millimetres. */
+  previousTop: number;
+  /** Height of that frame, in page millimetres. */
+  previousHeight: number;
+};
+
+export type SelectionCropEdit = { id: string; crop: SelectionCrop; frame?: SelectionCropFrame };
 
 export type SelectionToolbarChrome = {
   left: number;
@@ -94,7 +105,7 @@ export type SelectionSession = {
   readCrop():
     | { ok: true; image: { set: (patch: Record<string, unknown>) => void; setCoords?: () => void }; patch: Record<string, unknown> }
     | { ok: false; error: string };
-  /** Project documents store crop as source fractions and keep the display box. */
+  /** Project documents store crop as source fractions and the crop rectangle’s page frame. */
   applyFractionCrop(): { ok: true } | { ok: false; error: string };
   endCrop(restoreSelection: boolean): void;
   cancelCrop(): void;

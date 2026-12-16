@@ -2,15 +2,15 @@
 
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import type { CropCommit } from "@/lib/institutionProjects/cropCommit";
 import { blockSpansPages, clampCrop, coverWaves, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
-import type { ImageCrop } from "@/lib/institutionProjects/types";
 import { ProjectSelectionSurface, type ProjectCropActions } from "@/components/selection/ProjectSelectionSurface";
 import { SelectionToolbarActions } from "@/components/selection/SharedSelectionToolbar";
 
 export type ObjectEdit =
   | { kind: "text"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number }
   | { kind: "image"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number; heightMm: number }
-  | { kind: "crop"; blockId: string; crop: ImageCrop };
+  | ({ kind: "crop"; blockId: string } & CropCommit);
 
 const PT_TO_MM = 25.4 / 72;
 

@@ -279,6 +279,7 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
     const cropBox = source.crop && source.crop.width > 0 && source.crop.height > 0 ? source.crop : { x: 0, y: 0, width: 1, height: 1 };
     const cropW = Math.max(1, cropBox.width * naturalW);
     const cropH = Math.max(1, cropBox.height * naturalH);
+    const scale = croppedSourceScale({ width: item.width, height: item.height }, cropBox, { width: naturalW, height: naturalH });
     obj.selectionCrop = cropBox;
     obj.set({
       left: item.x,
@@ -289,8 +290,8 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
       cropY: cropBox.y * naturalH,
       width: cropW,
       height: cropH,
-      scaleX: item.width / cropW,
-      scaleY: item.height / cropH,
+      scaleX: scale.scaleX,
+      scaleY: scale.scaleY,
       opacity: source.opacity ?? 1,
       lockRotation: true,
     });
@@ -343,11 +344,30 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
       if (!measured) return { ok: false, error: "Crop is not open." };
       const image = measured.image as AnyObject;
       const base = image.selectionCrop || { x: 0, y: 0, width: 1, height: 1 };
-      const next = cropFractionsFromRects(base, measured.imageRect, measured.cropRect);
+      const box = image.selectionBox;
+      const old = {
+        width: box?.width ?? measured.imageRect.width,
+        height: box?.height ?? measured.imageRect.height,
+      };
+      const frame = cropFrameFromRects(old, measured.imageRect, measured.cropRect);
+      const next = frame ? cropFractionsFromRects(base, measured.imageRect, measured.cropRect) : base;
       crop.end(true);
       options.onCropping?.(false);
-      if (image.selectionId) options.onCropApply?.({ id: image.selectionId, crop: next });
       transforming = false;
+      if (frame && image.selectionId) {
+        options.onCropApply?.({
+          id: image.selectionId,
+          crop: next,
+          frame: {
+            x: frame.x,
+            y: frame.y,
+            width: frame.width,
+            height: frame.height,
+            previousTop: box?.y ?? measured.imageRect.top,
+            previousHeight: old.height,
+          },
+        });
+      }
       return { ok: true };
     },
     endCrop(restoreSelection: boolean) {
@@ -383,6 +403,60 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
       if (owned) canvas.dispose();
     },
   };
+}
+
+export const CROP_FRAME_EPSILON_MM = 0.2;
+
+type PageRect = { left: number; top: number; width: number; height: number };
+
+/** Page frame for a committed crop. Null when the rectangle still matches the image. */
+export function cropFrameFromRects(
+  old: { width: number; height: number },
+  imageRect: PageRect,
+  cropRect: PageRect,
+): { x: number; y: number; width: number; height: number } | null {
+  const unchanged =
+    Math.abs(cropRect.left - imageRect.left) <= CROP_FRAME_EPSILON_MM &&
+    Math.abs(cropRect.top - imageRect.top) <= CROP_FRAME_EPSILON_MM &&
+    Math.abs(cropRect.width - imageRect.width) <= CROP_FRAME_EPSILON_MM &&
+    Math.abs(cropRect.height - imageRect.height) <= CROP_FRAME_EPSILON_MM;
+  if (unchanged) return null;
+  const width = Math.max(1e-6, imageRect.width);
+  const height = Math.max(1e-6, imageRect.height);
+  return {
+    x: cropRect.left,
+    y: cropRect.top,
+    width: old.width * (cropRect.width / width),
+    height: old.height * (cropRect.height / height),
+  };
+}
+
+/**
+ * Flow-slot height after a crop. The painted frame stays the crop rectangle.
+ * The slot keeps enough of the previous height that following content still
+ * starts at or below the crop bottom under the existing cursor rule.
+ */
+export function cropFlowHeightMm(input: {
+  previousFlowHeightMm: number;
+  previousTopMm: number;
+  previousHeightMm: number;
+  frame: { y: number; height: number };
+}): number {
+  const oldBottom = input.previousTopMm + input.previousHeightMm;
+  const newBottom = input.frame.y + input.frame.height;
+  const released = Math.max(0, oldBottom - newBottom);
+  return Math.max(input.frame.height, input.previousFlowHeightMm - released);
+}
+
+/** Millimetres per source pixel when a crop is drawn into a page frame. */
+export function croppedSourceScale(
+  frame: { width: number; height: number },
+  crop: { width: number; height: number },
+  natural: { width: number; height: number },
+) {
+  const cropW = Math.max(1, crop.width * Math.max(1, natural.width));
+  const cropH = Math.max(1, crop.height * Math.max(1, natural.height));
+  return { scaleX: frame.width / cropW, scaleY: frame.height / cropH };
 }
 
 export function cropFractionsFromRects(

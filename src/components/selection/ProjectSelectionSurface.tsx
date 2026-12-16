@@ -96,7 +96,7 @@ export function ProjectSelectionSurface({
   onSelectLine: (line: LaidLine, pageIndex: number) => void;
   onSelectImage: (image: LaidImage, pageIndex: number) => void;
   onSelectPage: (pageIndex: number) => void;
-  onCommitObject?: (edit: { kind: "text"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number } | { kind: "image"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number; heightMm: number } | { kind: "crop"; blockId: string; crop: ImageCrop }) => void;
+  onCommitObject?: (edit: { kind: "text"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number } | { kind: "image"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number; heightMm: number } | { kind: "crop"; blockId: string; pageIndex: number; xMm: number; yMm: number; widthMm: number; heightMm: number; previousTopMm: number; previousHeightMm: number; crop: ImageCrop }) => void;
   onText: (blockId: string, text: string) => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -179,7 +179,21 @@ export function ProjectSelectionSurface({
         }
         commitRef.current?.({ kind: "text", blockId: edit.id, pageIndex: current.index, xMm: edit.x, yMm: edit.y, widthMm: edit.width });
       },
-      onCropApply: (edit) => commitRef.current?.({ kind: "crop", blockId: edit.id, crop: edit.crop }),
+      onCropApply: (edit) => {
+        if (!edit.frame) return;
+        commitRef.current?.({
+          kind: "crop",
+          blockId: edit.id,
+          crop: edit.crop,
+          pageIndex: pageRef.current.index,
+          xMm: edit.frame.x,
+          yMm: edit.frame.y,
+          widthMm: edit.frame.width,
+          heightMm: edit.frame.height,
+          previousTopMm: edit.frame.previousTop,
+          previousHeightMm: edit.frame.previousHeight,
+        });
+      },
       onText: (edit) => textRef.current(edit.id, edit.text),
       onDuplicate: () => duplicateRef.current(),
       onDelete: () => deleteRef.current(),

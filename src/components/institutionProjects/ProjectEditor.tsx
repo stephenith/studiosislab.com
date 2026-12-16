@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebaseAuth";
 import { useAuth } from "@/lib/useAuth";
 import { projectApi } from "@/lib/institutionProjects/clientApi";
+import { applyCropToBlock, resizedImageFrame, shownImageSize } from "@/lib/institutionProjects/cropCommit";
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
 import { layoutReport, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
@@ -606,7 +607,7 @@ export default function ProjectEditor({
           return { ...block, placement: { pageIndex: edit.pageIndex, xMm: edit.xMm, yMm: edit.yMm, widthMm: edit.widthMm } };
         }
         if (!block.image) return block;
-        if (edit.kind === "crop") return { ...block, image: { ...block.image, crop: edit.crop } };
+        if (edit.kind === "crop") return applyCropToBlock(block, edit);
           return {
             ...block,
             placement: { pageIndex: edit.pageIndex, xMm: edit.xMm, yMm: edit.yMm, widthMm: edit.widthMm, heightMm: edit.heightMm },
@@ -623,13 +624,9 @@ export default function ProjectEditor({
 
   function resizeImage(widthMm: number) {
     if (!active?.image) return;
-    const ratio = active.image.heightMm / Math.max(0.1, active.image.widthMm);
-    const width = Math.min(170, Math.max(20, widthMm));
-    const heightMm = Math.round(width * ratio * 10) / 10;
-    updateBlock(active.id, {
-      image: { ...active.image, widthMm: width, heightMm },
-      placement: active.placement ? { ...active.placement, widthMm: width, heightMm } : undefined,
-    });
+    const next = resizedImageFrame(active, widthMm);
+    if (!next) return;
+    updateBlock(active.id, next);
   }
 
   function scrollToPage(index: number) {
@@ -1195,8 +1192,8 @@ export default function ProjectEditor({
           <>
             <label className="block text-xs font-medium text-zinc-700">
               Width
-              <input type="range" min={20} max={170} disabled={!canEdit} value={Math.round(active.image.widthMm)} aria-label="Image width" onChange={(event) => resizeImage(Number(event.target.value))} className="mt-2 w-full" />
-              <span className="mt-1 block text-zinc-500">{Math.round(active.image.widthMm)} × {Math.round(active.image.heightMm)} mm</span>
+              <input type="range" min={20} max={170} disabled={!canEdit} value={Math.round(shownImageSize(active)?.width || active.image.widthMm)} aria-label="Image width" onChange={(event) => resizeImage(Number(event.target.value))} className="mt-2 w-full" />
+              <span className="mt-1 block text-zinc-500">{Math.round(shownImageSize(active)?.width || active.image.widthMm)} × {Math.round(shownImageSize(active)?.height || active.image.heightMm)} mm</span>
               {active.image.attribution ? <span className="mt-1 block font-normal text-zinc-500">{active.image.attribution}</span> : null}
             </label>
             <label className="block text-xs font-medium text-zinc-700">

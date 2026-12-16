@@ -113,7 +113,6 @@ export default function ProjectEditor({
   const [imageCropping, setImageCropping] = useState(false);
   const cropActionsRef = useRef<ProjectCropActions | null>(null);
   const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">(initialTextId ? "text" : "page");
-  const [clipboard, setClipboard] = useState<ReportBlock | null>(null);
   const [pageUndo, setPageUndo] = useState<{
     report: InstitutionReport;
     page: number;
@@ -1171,18 +1170,6 @@ export default function ProjectEditor({
     return (
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-zinc-900">Image</h2>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={quiet} disabled={!canEdit || logo} title={logo ? "A cover has one logo" : "Duplicate"} onClick={duplicateSelection}>
-            Duplicate
-          </button>
-          {active?.image ? (
-            <>
-              <button type="button" className={quiet} disabled={!canEdit} onClick={() => setClipboard(structuredClone(active))}>Copy</button>
-              <button type="button" className={quiet} disabled={!canEdit || !clipboard || clipboard.kind !== "image"} onClick={() => clipboard && insertAfter({ ...clipboard, id: newBlockId(), image: clipboard.image ? { ...clipboard.image } : undefined })}>Paste</button>
-            </>
-          ) : null}
-          <button type="button" className={quiet} disabled={!canEdit} onClick={deleteSelection}>Delete</button>
-        </div>
         {logo ? (
           <label className={`${quiet} w-full`}>
             Replace logo

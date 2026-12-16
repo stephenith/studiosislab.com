@@ -174,7 +174,7 @@ export function ImageInsertMenu({
         ) : null}
         {copying ? <p className="pt-2 text-sm text-zinc-600">Copying image…</p> : null}
       </div>
-      <label className="mt-3 flex h-10 w-full cursor-pointer items-center justify-center rounded-xl bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-violet-600">
+      <label className="mt-3 flex h-10 w-full cursor-pointer items-center justify-center rounded-xl bg-[#2563EB] px-3 text-sm font-medium text-white hover:bg-[#1D4ED8] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-violet-600">
         Upload image
         <input
           type="file"

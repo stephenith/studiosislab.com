@@ -1228,7 +1228,7 @@ export default function ProjectEditor({
           <button type="button" className={`${quiet} flex-1`} onMouseDown={(event) => event.preventDefault()} onClick={() => cropActionsRef.current?.cancel()}>
             Cancel
           </button>
-          <button type="button" className={`${primary} flex-1`} onMouseDown={(event) => event.preventDefault()} onClick={() => cropActionsRef.current?.apply()}>
+          <button type="button" className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#FF991C] px-3 py-2 text-sm font-medium text-white hover:bg-[#E07A00] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50" onMouseDown={(event) => event.preventDefault()} onClick={() => cropActionsRef.current?.apply()}>
             Apply crop
           </button>
         </div>

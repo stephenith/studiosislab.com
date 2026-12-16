@@ -219,8 +219,16 @@ export function createJsPdfMeasure(): { pdf: jsPDF; measure: Measure } {
 type Wrapped = { sourceText: string; start: number; end: number; next: number };
 
 export function listItems(text: string): string[] {
-  const items = text.split(/\n/).filter((item) => item.length > 0);
+  if (!text) return [""];
+  const items = text.split("\n");
   return items.length ? items : [""];
+}
+
+export function listMarker(text: string, sourceText: string): string {
+  if (text === `• ${sourceText}`) return "• ";
+  const numbered = /^(\d+)\. /.exec(text);
+  if (numbered && text.slice(numbered[0].length) === sourceText) return numbered[0];
+  return "";
 }
 
 function wrapSource(text: string, maxWidth: number, sizePt: number, style: FontStyleName, measure: Measure, font: ReportFont = "helvetica"): Wrapped[] {

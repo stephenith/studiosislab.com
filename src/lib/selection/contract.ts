@@ -25,6 +25,10 @@ export type SelectionText = {
   fill?: string;
   lineHeight?: number;
   opacity?: number;
+  /** Extra space between characters, in the session's coordinate unit. Ignored when align is justify. */
+  letterSpacingMm?: number;
+  /** Drawn by the editor. The stored text stays plain. */
+  list?: { kind: "bullet" | "number"; start: number; indentMm: number };
 };
 
 export type SelectionItem = {

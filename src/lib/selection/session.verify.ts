@@ -8,7 +8,7 @@ import path from "node:path";
 import { applySharedTextPolicy } from "./policy";
 import { applyCropToBlock, resizedImageFrame, shownImageSize } from "../institutionProjects/cropCommit";
 import type { ReportBlock } from "../institutionProjects/types";
-import { cropFractionsFromRects, cropFlowHeightMm, cropFrameFromRects, croppedSourceScale } from "./session";
+import { cropFractionsFromRects, cropFlowHeightMm, cropFrameFromRects, croppedSourceScale, fabricCharSpacing } from "./session";
 
 const root = process.cwd();
 function read(rel: string) {
@@ -232,5 +232,14 @@ const plainResize = resizedImageFrame(photo(), 100);
 assert.equal(plainResize?.image.widthMm, 100);
 assert.equal(plainResize?.image.heightMm, 50);
 assert.equal(plainResize?.placement, undefined);
+
+assert.equal(fabricCharSpacing(0.2, 10), 20, "Fabric 6.9.1 charSpacing is thousandths of font size");
+assert.equal(fabricCharSpacing(0, 10), 0);
+assert.equal(fabricCharSpacing(1, 0), 0);
+const sessionSource = read("src/lib/selection/session.ts");
+assert.match(sessionSource, /if \(!transforming\) styleText/);
+assert.doesNotMatch(sessionSource, /if \(!obj\.isEditing && !transforming\) styleText/);
+assert.match(sessionSource, /if \(!live \|\| diverged\)/);
+assert.match(sessionSource, /charSpacing: fabricCharSpacing/);
 
 console.log("session.verify: pass");

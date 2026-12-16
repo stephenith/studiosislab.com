@@ -108,7 +108,7 @@ function splitContinuingBlock(block: ReportBlock, layout: ReportLayout, pageInde
     const item = items[last.itemIndex] || "";
     const head = item.slice(0, last.to);
     const tail = item.slice(last.to);
-    const kept = [...items.slice(0, last.itemIndex), ...(head ? [head] : [])];
+    const kept = [...items.slice(0, last.itemIndex), ...(head || item === "" ? [head] : [])];
     const later = items.slice(last.itemIndex + 1);
     const rest: ReportBlock[] = [];
     if (tail) {

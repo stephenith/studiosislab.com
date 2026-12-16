@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { applyCropToBlock } from "./cropCommit";
 import { exportReportPdfBytes } from "./exportPdf";
-import { blockSpansPages, clampBox, clampCrop, layoutReport, placedTextFits, pointerToPageMm, sourceTextOfBlock } from "./layout";
+import { blockSpansPages, clampBox, clampCrop, layoutReport, listMarker, placedTextFits, pointerToPageMm, sourceTextOfBlock } from "./layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "./pageActions";
 import { pixabayImageUrl } from "./pixabay";
 import { cropFractionsFromRects, cropFrameFromRects, croppedSourceScale } from "@/lib/selection/session";
@@ -322,6 +322,29 @@ const numbered = layoutReport({
 });
 assert.ok(numbered.pages[1]!.lines.some((line) => line.text.startsWith("4. ")), "a saved list start should keep its number");
 assert.ok(numbered.pages[1]!.lines.some((line) => line.text.startsWith("5. ")), "the next list item should follow the saved start");
+
+const trailingList = layoutReport({
+  ...actions,
+  blocks: [{ id: "trail", kind: "list", listKind: "bullet", text: "Alpha\n" }],
+});
+const trailLines = trailingList.pages.flatMap((page) => page.lines).filter((line) => line.blockId === "trail");
+assert.equal(trailLines.length, 2, "Enter keeps a blank list item");
+assert.equal(trailLines[0]?.text, "• Alpha");
+assert.equal(trailLines[0]?.sourceText, "Alpha");
+assert.equal(trailLines[1]?.text, "• ");
+assert.equal(trailLines[1]?.sourceText, "");
+assert.equal(listMarker("• Alpha", "Alpha"), "• ");
+assert.equal(listMarker("• ", ""), "• ");
+assert.equal(listMarker("Alpha", "Alpha"), "", "plain text is not given a list marker");
+const trailingNumber = layoutReport({
+  ...actions,
+  blocks: [{ id: "trail-number", kind: "list", listKind: "number", listStart: 4, text: "Fourth\n" }],
+});
+const trailNumbers = trailingNumber.pages.flatMap((page) => page.lines).filter((line) => line.blockId === "trail-number");
+assert.equal(trailNumbers[0]?.text, "4. Fourth");
+assert.equal(trailNumbers[1]?.text, "5. ");
+assert.equal(listMarker("4. Fourth", "Fourth"), "4. ");
+assert.equal(listMarker("5. ", ""), "5. ");
 
 const wide = layoutReport({ ...report, marginsMm: { top: 32, right: 32, bottom: 32, left: 32 } });
 assert.ok(wide.pages.length > layout.pages.length, "larger margins should add pages");

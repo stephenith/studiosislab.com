@@ -2,13 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Crop } from "lucide-react";
-import { blockSpansPages, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
+import { blockSpansPages, listMarker, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
 import type { ImageCrop } from "@/lib/institutionProjects/types";
 import { cropFractionsFromRects, mountSelectionSession } from "@/lib/selection/session";
-import type { SelectionItem, SelectionSession, SelectionToolbarChrome } from "@/lib/selection/contract";
+import type { SelectionItem, SelectionSession, SelectionText, SelectionToolbarChrome } from "@/lib/selection/contract";
 import { SharedSelectionToolbar } from "./SharedSelectionToolbar";
 
 const PT_TO_MM = 25.4 / 72;
+
+function selectionList(lines: LaidLine[]): SelectionText["list"] | undefined {
+  for (const line of lines) {
+    const marker = listMarker(line.text, line.sourceText);
+    if (marker === "• ") return { kind: "bullet", start: 1, indentMm: 8 };
+    if (!marker) continue;
+    const number = Number.parseInt(marker, 10);
+    if (Number.isFinite(number)) return { kind: "number", start: number - (line.itemIndex || 0), indentMm: 8 };
+  }
+}
 
 function cssFont(font: string | undefined) {
   if (font === "times") return '"Times New Roman", Times, serif';
@@ -33,6 +43,7 @@ export function projectSelectionItems(page: LaidPage, layout: ReportLayout, bloc
     const top = Math.min(...lines.map((item) => item.y - item.fontSizePt * PT_TO_MM));
     const width = wrap;
     const style = line.fontStyle;
+    const list = selectionList(lines);
     items.push({
       id: line.blockId,
       kind: "text",
@@ -52,6 +63,8 @@ export function projectSelectionItems(page: LaidPage, layout: ReportLayout, bloc
         fill: line.color || "#141414",
         lineHeight: line.lineSpacing || 1.35,
         opacity: line.opacity ?? 1,
+        letterSpacingMm: line.align === "justify" ? 0 : line.charSpaceMm || 0,
+        ...(list ? { list } : {}),
       },
     });
   }

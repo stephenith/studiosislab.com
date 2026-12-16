@@ -10,7 +10,7 @@ import { projectApi } from "@/lib/institutionProjects/clientApi";
 import { applyCropToBlock, resizedImageFrame, shownImageSize } from "@/lib/institutionProjects/cropCommit";
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
-import { layoutReport, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
+import { layoutReport, listMarker, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
 import {
@@ -114,6 +114,7 @@ export default function ProjectEditor({
   const [shareOpen, setShareOpen] = useState(false);
   const [drawer, setDrawer] = useState<"pages" | "properties" | null>(null);
   const [imageCropping, setImageCropping] = useState(false);
+  const [spacingReset, setSpacingReset] = useState(0);
   const cropActionsRef = useRef<ProjectCropActions | null>(null);
   const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">(initialTextId ? "text" : "page");
   const [pageUndo, setPageUndo] = useState<{
@@ -540,7 +541,7 @@ export default function ProjectEditor({
     const spans: { start: number; end: number }[] = [];
     let cursor = 0;
     for (const part of block.text.split("\n")) {
-      if (part.length > 0) spans.push({ start: cursor, end: cursor + part.length });
+      spans.push({ start: cursor, end: cursor + part.length });
       cursor += part.length + 1;
     }
     const absolute = lines.map((line) => {
@@ -559,35 +560,69 @@ export default function ProjectEditor({
     const range = fragmentRange(active, lines);
     const fragment = `block:${active.id}:${pageIndex}`;
     const spacing = sample.lineSpacing || editorSpacing;
+    const list = active.kind === "list";
+    const minX = Math.min(...lines.map((line) => line.x));
+    const indent = list && sample.align !== "center" && sample.align !== "right" ? 8 : 0;
+    const top = Math.min(...lines.map((line) => line.y - line.fontSizePt * PT_TO_MM));
+    const right = Math.max(...lines.map((line) => line.x + Math.max(line.widthMm, line.frameWidthMm || 0)));
+    const bottom = Math.max(...lines.map((line) => line.y + line.fontSizePt * PT_TO_MM * ((line.lineSpacing || spacing) - 1)));
+    const fontFamily = sample.fontFamily === "times" ? '"Times New Roman", Times, serif' : sample.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif";
+    const fontWeight = sample.fontStyle === "bold" || sample.fontStyle === "bolditalic" ? 700 : 400;
+    const fontStyle = sample.fontStyle === "italic" || sample.fontStyle === "bolditalic" ? "italic" : "normal";
     return (
-      <textarea
-        key={fragment}
-        aria-label="Edit selected text"
-        data-fragment={fragment}
-        value={active.text.slice(range.start, range.end)}
-        onChange={(event) => updateBlock(active.id, { text: `${active.text.slice(0, range.start)}${event.target.value}${active.text.slice(range.end)}` })}
-        onKeyDown={(event) => onEnter(event, active, range.start)}
-        onKeyUp={rememberCaret}
-        onSelect={rememberCaret}
-        onClick={(event) => event.stopPropagation()}
-        className="absolute z-10 resize-none overflow-hidden bg-transparent outline-none"
-        style={{
-          left: `${Math.min(...lines.map((line) => line.x))}mm`,
-          top: `${Math.min(...lines.map((line) => line.y - line.fontSizePt * PT_TO_MM))}mm`,
-          width: `${Math.max(12, Math.max(...lines.map((line) => line.x + Math.max(line.widthMm, line.frameWidthMm || 0))) - Math.min(...lines.map((line) => line.x)))}mm`,
-          height: `${Math.max(8, Math.max(...lines.map((line) => line.y + line.fontSizePt * PT_TO_MM * ((line.lineSpacing || spacing) - 1))) - Math.min(...lines.map((line) => line.y - line.fontSizePt * PT_TO_MM)))}mm`,
-          fontSize: `${sample.fontSizePt}pt`,
-          fontFamily: sample.fontFamily === "times" ? '"Times New Roman", Times, serif' : sample.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif",
-          fontWeight: sample.fontStyle === "bold" || sample.fontStyle === "bolditalic" ? 700 : 400,
-          fontStyle: sample.fontStyle === "italic" || sample.fontStyle === "bolditalic" ? "italic" : "normal",
-          textDecoration: sample.underline ? "underline" : "none",
-          textAlign: sample.align || "left",
-          lineHeight: spacing,
-          letterSpacing: sample.align === "justify" ? undefined : sample.charSpaceMm ? `${sample.charSpaceMm}mm` : undefined,
-          color: sample.color || "#141414",
-          opacity: sample.opacity ?? 1,
-        }}
-      />
+      <>
+        {list ? lines.map((line, index) => {
+          const marker = listMarker(line.text, line.sourceText);
+          if (!marker) return null;
+          return (
+            <span
+              key={`${line.blockId}:${line.itemIndex}:${index}`}
+              className="pointer-events-none absolute z-10 whitespace-pre"
+              style={{
+                left: `${line.x}mm`,
+                top: `${line.y - line.fontSizePt * PT_TO_MM}mm`,
+                fontSize: `${line.fontSizePt}pt`,
+                fontFamily,
+                fontWeight,
+                fontStyle,
+                lineHeight: 1,
+                color: line.color || "#141414",
+                opacity: line.opacity ?? 1,
+              }}
+            >
+              {marker}
+            </span>
+          );
+        }) : null}
+        <textarea
+          key={fragment}
+          aria-label="Edit selected text"
+          data-fragment={fragment}
+          value={active.text.slice(range.start, range.end)}
+          onChange={(event) => updateBlock(active.id, { text: `${active.text.slice(0, range.start)}${event.target.value}${active.text.slice(range.end)}` })}
+          onKeyDown={(event) => onEnter(event, active, range.start)}
+          onKeyUp={rememberCaret}
+          onSelect={rememberCaret}
+          onClick={(event) => event.stopPropagation()}
+          className="absolute z-10 resize-none overflow-hidden bg-transparent outline-none"
+          style={{
+            left: `${minX + indent}mm`,
+            top: `${top}mm`,
+            width: `${Math.max(12, right - minX - indent)}mm`,
+            height: `${Math.max(8, bottom - top)}mm`,
+            fontSize: `${sample.fontSizePt}pt`,
+            fontFamily,
+            fontWeight,
+            fontStyle,
+            textDecoration: sample.underline ? "underline" : "none",
+            textAlign: sample.align || "left",
+            lineHeight: spacing,
+            letterSpacing: sample.align === "justify" ? undefined : sample.charSpaceMm ? `${sample.charSpaceMm}mm` : undefined,
+            color: sample.color || "#141414",
+            opacity: sample.opacity ?? 1,
+          }}
+        />
+      </>
     );
   }
 
@@ -1077,6 +1112,7 @@ export default function ProjectEditor({
     const color = body?.color || line?.color || "#141414";
     const tracking = align === "justify" ? 0 : body?.letterSpacingMm || (line?.align === "justify" ? 0 : line?.charSpaceMm) || 0;
     const spacing = body?.lineSpacing || line?.lineSpacing || 1.35;
+    const spacingKey = body?.id || coverKey || "";
     const opacity = body?.opacity ?? line?.opacity ?? 1;
     const hold = (event: MouseEvent) => {
       rememberCaret();
@@ -1143,7 +1179,13 @@ export default function ProjectEditor({
         </label>
         <label className="block text-xs font-medium text-zinc-700">
           Line spacing
-          <input aria-label="Line spacing" type="number" step="0.05" min={1} max={3} disabled={!canEdit} value={spacing} onChange={(event) => applyPaint({ lineSpacing: Math.max(1, Math.min(3, Number(event.target.value) || 1.35)) })} className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
+          <input key={`${spacingKey}:${spacingReset}`} aria-label="Line spacing" type="number" step="0.05" min={1} max={3} disabled={!canEdit} defaultValue={String(spacing)} onChange={(event) => {
+            const raw = event.target.value;
+            if (!/^\d+(\.\d+)?$/.test(raw)) return;
+            const next = Number(raw);
+            if (next < 1 || next > 3) return;
+            applyPaint({ lineSpacing: next });
+          }} onBlur={() => setSpacingReset((value) => value + 1)} className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
         </label>
         <label className="block text-xs font-medium text-zinc-700">
           Opacity

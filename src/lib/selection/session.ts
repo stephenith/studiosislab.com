@@ -18,6 +18,12 @@ type AnyObject = {
   scaleY?: number;
   text?: string;
   isEditing?: boolean;
+  dirty?: boolean;
+  styleKey?: string;
+  selectionStart?: number;
+  selectionEnd?: number;
+  hiddenTextarea?: { setSelectionRange: (start: number, end: number) => void } | null;
+  initDimensions?: () => void;
   set: (patch: Record<string, unknown>) => void;
   setCoords?: () => void;
   getOriginalSize?: () => { width: number; height: number };
@@ -25,6 +31,54 @@ type AnyObject = {
   on?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
   off?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
 };
+
+/**
+ * Fabric 6.9.1 adds `(fontSize * charSpacing) / 1000` in `_getWidthOfCharSpacing`.
+ * Session font size and letter spacing are both millimetres, so the ratio is the thousandths value Fabric expects.
+ */
+export function fabricCharSpacing(letterSpacingMm: number, fontSizeMm: number): number {
+  if (!letterSpacingMm || !fontSizeMm) return 0;
+  return (letterSpacingMm / fontSizeMm) * 1000;
+}
+
+class ReportText extends Textbox {
+  listKind?: "bullet" | "number";
+  listStart = 1;
+  listIndent = 0;
+
+  override _wrapText(lines: string[], desiredWidth: number) {
+    const width = this.listIndent > 0 ? Math.max(10, desiredWidth - this.listIndent) : desiredWidth;
+    return super._wrapText(lines, width);
+  }
+
+  override _getLineLeftOffset(lineIndex: number) {
+    const base = super._getLineLeftOffset(lineIndex);
+    if (!this.listIndent || this.textAlign === "center" || this.textAlign === "right") return base;
+    return base + this.listIndent;
+  }
+
+  override _renderTextLine(
+    method: "fillText" | "strokeText",
+    ctx: CanvasRenderingContext2D,
+    line: string[],
+    left: number,
+    top: number,
+    lineIndex: number,
+  ) {
+    const map = this._styleMap?.[lineIndex];
+    if (this.listKind && this.listIndent && map?.offset === 0) {
+      const prefix = this.listKind === "number" ? `${this.listStart + map.line}. ` : "• ";
+      ctx.save();
+      ctx.font = this._getFontDeclaration();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      if (typeof this.fill === "string") ctx.fillStyle = this.fill;
+      ctx.fillText(prefix, left - this.listIndent, top);
+      ctx.restore();
+    }
+    super._renderTextLine(method, ctx, line, left, top, lineIndex);
+  }
+}
 
 function clampFraction(value: number) {
   return Math.min(1, Math.max(0, value));
@@ -217,23 +271,71 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
   function styleText(obj: AnyObject, item: SelectionItem) {
     const text = item.text;
     if (!text) return;
-    obj.set({
-      left: item.x,
-      top: item.y,
-      width: Math.max(8, item.width),
-      text: text.value,
-      fontSize: text.fontSize,
-      fontFamily: text.fontFamily,
-      fontWeight: text.fontWeight,
-      fontStyle: text.fontStyle,
-      underline: Boolean(text.underline),
-      textAlign: text.align || "left",
-      fill: text.fill || "#141414",
-      opacity: text.opacity ?? 1,
-      lineHeight: text.lineHeight || 1.35,
-    });
+    const live = Boolean(obj.isEditing);
+    const manual = text.align === "justify" ? 0 : text.letterSpacingMm || 0;
+    const indent = text.list?.indentMm || 0;
+    const width = Math.max(8, item.width + indent);
+    const key = [
+      text.fontSize,
+      text.fontFamily,
+      text.fontWeight,
+      text.fontStyle,
+      text.underline ? 1 : 0,
+      text.align || "left",
+      text.fill || "#141414",
+      text.opacity ?? 1,
+      text.lineHeight || 1.35,
+      manual,
+      text.list?.kind || "",
+      text.list?.start ?? 1,
+      indent,
+      width,
+      live ? "" : `${item.x}|${item.y}|${text.value}`,
+    ].join("\u001f");
+    const diverged = live && obj.text !== text.value;
+    if (obj.styleKey !== key || diverged) {
+      const start = obj.selectionStart;
+      const end = obj.selectionEnd;
+      const box = obj as ReportText;
+      box.listKind = text.list?.kind;
+      box.listStart = text.list?.start ?? 1;
+      box.listIndent = indent;
+      const patch: Record<string, unknown> = {
+        fontSize: text.fontSize,
+        fontFamily: text.fontFamily,
+        fontWeight: text.fontWeight,
+        fontStyle: text.fontStyle,
+        underline: Boolean(text.underline),
+        textAlign: text.align || "left",
+        fill: text.fill || "#141414",
+        opacity: text.opacity ?? 1,
+        lineHeight: text.lineHeight || 1.35,
+        charSpacing: fabricCharSpacing(manual, text.fontSize || 1),
+        width,
+      };
+      if (!live || diverged) {
+        patch.text = text.value;
+        if (!live) {
+          patch.left = item.x;
+          patch.top = item.y;
+        }
+      }
+      obj.set(patch);
+      if (live && typeof start === "number" && typeof end === "number") {
+        obj.selectionStart = start;
+        obj.selectionEnd = end;
+        obj.hiddenTextarea?.setSelectionRange(start, end);
+      }
+      obj.styleKey = key;
+      obj.dirty = true;
+    }
     applySharedTextPolicy(obj, { rotation: Boolean(item.rotation) && options.allowTextRotation });
-    obj.selectionBox = { x: item.x, y: item.y, width: Math.max(8, item.width), height: item.height };
+    obj.selectionBox = {
+      x: live ? Number(obj.left ?? item.x) : item.x,
+      y: live ? Number(obj.top ?? item.y) : item.y,
+      width,
+      height: item.height,
+    };
     obj.setCoords?.();
   }
 
@@ -241,21 +343,22 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
     let obj = objects.get(item.id);
     if (item.kind === "text") {
       if (!obj) {
-        obj = new Textbox(item.text?.value || "", {
+        const created = new ReportText(item.text?.value || "", {
           left: item.x,
           top: item.y,
           width: Math.max(8, item.width),
           originX: "left",
           originY: "top",
-          editable: options.canEdit,
           objectCaching: false,
-        }) as unknown as AnyObject;
+        });
+        created.editable = options.canEdit;
+        obj = created as unknown as AnyObject;
         obj.selectionId = item.id;
         obj.selectionKind = "text";
         canvas.add(obj as never);
         objects.set(item.id, obj);
       }
-      if (!obj.isEditing && !transforming) styleText(obj, item);
+      if (!transforming) styleText(obj, item);
       return;
     }
     const source = item.image;
@@ -309,7 +412,9 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
           objects.delete(id);
         }
       }
-      void Promise.all(items.map((item) => ensure(item))).then(() => {
+      const pending = items.map((item) => ensure(item));
+      if (!transforming) canvas.requestRenderAll();
+      void Promise.all(pending).then(() => {
         if (!transforming) canvas.requestRenderAll();
         if (crop.active()) {
           publishCropChrome();

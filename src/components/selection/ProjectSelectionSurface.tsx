@@ -194,6 +194,30 @@ export function ProjectSelectionSurface({
     sessionRef.current?.update(projectSelectionItems(page, layout, blockText));
   }, [blockText, layout, page]);
 
+  useEffect(() => {
+    if (!cropping) return;
+    let handled = false;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || handled) return;
+      if (event.key !== "Enter" && event.key !== "Escape") return;
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        if (target.isContentEditable || target.closest("input, textarea, select, button")) return;
+      }
+      event.preventDefault();
+      handled = true;
+      const session = sessionRef.current;
+      if (event.key === "Enter") {
+        const result = session?.applyFractionCrop();
+        if (result && !result.ok) handled = false;
+        return;
+      }
+      session?.cancelCrop();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cropping]);
+
   const cropAction = "inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600";
   return (
     <div ref={hostRef} className="absolute inset-0 z-30">

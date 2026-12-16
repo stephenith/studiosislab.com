@@ -20,6 +20,7 @@ type AnyObject = {
   isEditing?: boolean;
   set: (patch: Record<string, unknown>) => void;
   setCoords?: () => void;
+  getOriginalSize?: () => { width: number; height: number };
   getBoundingRect?: (absolute?: boolean, calculate?: boolean) => { left: number; top: number; width: number; height: number };
   on?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
   off?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
@@ -107,7 +108,38 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
     if (active?.selectionId) options.onSelect?.(active.selectionId);
     publishChrome(canvas, options.onChrome);
   };
+  let cropOpening = false;
+  const publishCropChrome = () => {
+    const image = crop.bounds()?.image as AnyObject | undefined;
+    if (!image?.selectionId || image.selectionKind !== "image") return;
+    const box = sceneBox(image);
+    const element = canvas.getElement?.() || (canvas as Canvas & { lowerCanvasEl?: HTMLCanvasElement }).lowerCanvasEl;
+    if (!element) {
+      options.onChrome?.(null);
+      return;
+    }
+    const rect = element.getBoundingClientRect();
+    const zoom = canvas.getZoom?.() || 1;
+    const vpt = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
+    const anchor = selectionToolbarAnchor({
+      objectLeft: box.x,
+      objectTop: box.y,
+      objectWidth: box.width,
+      zoom,
+      viewportX: vpt[4] || 0,
+      viewportY: vpt[5] || 0,
+      canvasLeft: rect.left,
+      canvasTop: rect.top,
+      scrollLeft: 0,
+      scrollTop: 0,
+    });
+    options.onChrome?.({ left: anchor.left, top: anchor.top, kind: "image", id: image.selectionId });
+  };
   const onUpdated = () => {
+    if (owned && (cropOpening || crop.active())) {
+      publishCropChrome();
+      return;
+    }
     options.onSelectionUpdated?.();
     const active = canvas.getActiveObject() as AnyObject | undefined;
     options.onSelect?.(active?.selectionId || null);
@@ -123,6 +155,7 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
     missed = { x: point.x, y: point.y };
   };
   const onCleared = () => {
+    if (owned && cropOpening) return;
     if (owned && crop.active()) {
       crop.end(false);
       options.onCropping?.(false);
@@ -236,8 +269,9 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
       objects.set(item.id, obj);
     }
     if (transforming || crop.active()) return;
-    const naturalW = Math.max(1, Number(obj.width || 1));
-    const naturalH = Math.max(1, Number(obj.height || 1));
+    const original = obj.getOriginalSize?.();
+    const naturalW = Math.max(1, Number(original?.width || obj.width || 1));
+    const naturalH = Math.max(1, Number(original?.height || obj.height || 1));
     const cropBox = source.crop && source.crop.width > 0 && source.crop.height > 0 ? source.crop : { x: 0, y: 0, width: 1, height: 1 };
     const cropW = Math.max(1, cropBox.width * naturalW);
     const cropH = Math.max(1, cropBox.height * naturalH);
@@ -272,6 +306,10 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
       }
       void Promise.all(items.map((item) => ensure(item))).then(() => {
         if (!transforming) canvas.requestRenderAll();
+        if (crop.active()) {
+          publishCropChrome();
+          return;
+        }
         publishChrome(canvas, options.onChrome);
       });
     }
@@ -282,8 +320,15 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
   return {
     update,
     beginCrop() {
-      const result = crop.begin();
+      cropOpening = true;
+      let result: { ok: true } | { ok: false; error: string };
+      try {
+        result = crop.begin();
+      } finally {
+        cropOpening = false;
+      }
       options.onCropping?.(result.ok);
+      if (result.ok && owned) publishCropChrome();
       return result;
     },
     readCrop() {

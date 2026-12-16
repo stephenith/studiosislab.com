@@ -28,6 +28,15 @@ assert.match(read("src/lib/editor/textTools.ts"), /applySharedTextPolicy/);
 assert.match(read("src/components/editor/FloatingSelectionToolbar.tsx"), /SelectionToolbarActions/);
 assert.match(read("src/components/editor/useFloatingToolbarPosition.ts"), /selectionToolbarAnchor/);
 assert.doesNotMatch(surface, /useFabricEditor/);
+assert.doesNotMatch(surface, /applyImageCrop/);
+assert.match(surface, /if \(!cropping\) return;/);
+assert.match(surface, /event\.key !== "Enter" && event\.key !== "Escape"/);
+assert.match(surface, /session\?\.applyFractionCrop\(\)/);
+assert.match(surface, /session\?\.cancelCrop\(\)/);
+assert.match(surface, /closest\("input, textarea, select, button"\)/);
+const shell = read("src/components/editor/EditorShell.tsx");
+assert.match(shell, /editor\.applyImageCrop\?\.\(\)/);
+assert.match(shell, /editor\.cancelImageCrop\?\.\(\)/);
 assert.match(read("src/lib/institutionProjects/exportPdf.ts"), /pdf\.text\(/);
 
 const flags: Record<string, boolean> = {};

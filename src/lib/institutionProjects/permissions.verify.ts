@@ -114,7 +114,11 @@ assert.equal(store.includes("firebaseAdmin"), false);
 assert.match(store, /revision: next/);
 assert.match(store, /src\?\.startsWith\("data:"\)/);
 assert.match(store, /if \(!projectImageWithinLimit\(params\.file\.size\)\) throw new Error\("image-too-large"\);/);
-const uploadAt = store.indexOf("await uploadBytes");
+assert.equal(store.includes("uploadBytes"), false);
+assert.match(store, /\/api\/projects\/images\?projectId=/);
+assert.match(store, /X-Image-Sha256/);
+assert.match(store, /PROJECT_IMAGE_PART_BYTES/);
+const uploadAt = store.indexOf("/api/projects/images?projectId=");
 const limitAt = store.indexOf("projectImageWithinLimit(params.file.size)");
 assert.equal(limitAt > 0 && limitAt < uploadAt, true);
 

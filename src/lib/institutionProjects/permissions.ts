@@ -26,6 +26,9 @@ export function saveDecision(
 /** Storage rules allow a report image only when its size is strictly under 10 MB. */
 export const PROJECT_IMAGE_BYTE_LIMIT = 10 * 1024 * 1024;
 
+/** One request stays under the platform body limit. The whole image may still be just under 10 MB. */
+export const PROJECT_IMAGE_PART_BYTES = 4 * 1024 * 1024;
+
 export function projectImageWithinLimit(bytes: number): boolean {
   return Number.isFinite(bytes) && bytes > 0 && bytes < PROJECT_IMAGE_BYTE_LIMIT;
 }

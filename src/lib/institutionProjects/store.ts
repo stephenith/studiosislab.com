@@ -8,10 +8,10 @@ import {
   setDoc,
   type Timestamp,
 } from "firebase/firestore";
-import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
-import { db, storage } from "@/lib/firebaseData";
+import { auth } from "@/lib/firebaseAuth";
+import { db } from "@/lib/firebaseData";
 import { reportHasLocalImages, reportWithoutLocalImages } from "./imageAssets";
-import { projectImageWithinLimit, saveDecision } from "./permissions";
+import { PROJECT_IMAGE_PART_BYTES, projectImageWithinLimit, saveDecision } from "./permissions";
 import type { CoverFields, InstitutionReport, PageMarginsMm, ProjectRole, ReportBlock } from "./types";
 
 export { reportHasLocalImages, reportWithoutLocalImages } from "./imageAssets";
@@ -273,12 +273,33 @@ export async function uploadProjectImage(params: {
   if (!projectImageWithinLimit(params.file.size)) throw new Error("image-too-large");
   const allowed = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
   if (!allowed.has(params.contentType)) throw new Error("Use a JPEG, PNG, WebP, or GIF image.");
-  const assetId = crypto.randomUUID();
-  const storagePath = `projects/${params.projectId}/images/${assetId}`;
-  const ref = storageRef(storage, storagePath);
-  await uploadBytes(ref, params.file, { contentType: params.contentType });
-  const downloadURL = await getDownloadURL(ref);
-  return { downloadURL, storagePath };
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error("Sign in required.");
+  const digest = await crypto.subtle.digest("SHA-256", await params.file.arrayBuffer());
+  const sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const parts = Math.max(1, Math.ceil(params.file.size / PROJECT_IMAGE_PART_BYTES));
+  const storagePathPattern = new RegExp(`^projects/${params.projectId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/images/[a-f0-9]{64}$`);
+  for (let part = 0; part < parts; part += 1) {
+    const slice = params.file.slice(part * PROJECT_IMAGE_PART_BYTES, Math.min(params.file.size, (part + 1) * PROJECT_IMAGE_PART_BYTES));
+    const response = await fetch(`/api/projects/images?projectId=${encodeURIComponent(params.projectId)}&part=${part}&parts=${parts}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": params.contentType, "X-Image-Sha256": sha256 },
+      body: slice,
+    });
+    const payload = (await response.json().catch(() => ({}))) as { downloadURL?: string; storagePath?: string; error?: string };
+    if (!response.ok) {
+      if (payload.error === "image-too-large") throw new Error("image-too-large");
+      if (typeof payload.error === "string" && payload.error.startsWith("Use a JPEG")) throw new Error(payload.error);
+      const error = new Error(typeof payload.error === "string" ? payload.error : "Could not upload the image.");
+      if (response.status === 403) Object.assign(error, { code: "storage/unauthorized" });
+      throw error;
+    }
+    if (payload.downloadURL && payload.storagePath) {
+      if (!storagePathPattern.test(payload.storagePath)) throw new Error("Could not upload the image.");
+      return { downloadURL: payload.downloadURL, storagePath: payload.storagePath };
+    }
+  }
+  throw new Error("Could not upload the image.");
 }
 
 export async function readDiscoverability(uid: string): Promise<{ discoverable: boolean; institutionLabel: string }> {

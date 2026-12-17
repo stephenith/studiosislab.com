@@ -27,6 +27,12 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    resolveAlias: {
+      fs: { browser: "./src/lib/institutionProjects/browserNodeShim.ts" },
+      path: { browser: "./src/lib/institutionProjects/browserNodeShim.ts" },
+    },
+  },
   async headers() {
     return [
       {

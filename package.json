@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/patch-wawoff2-export.js",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -309,7 +310,8 @@
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "resend": "^6.9.3",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "wawoff2": "^2.0.1"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",

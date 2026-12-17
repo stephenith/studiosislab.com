@@ -8,11 +8,10 @@ import {
   type ImageCrop,
   type InstitutionReport,
   type ReportBlock,
-  type ReportFont,
   type TextAlign,
   type TextPaint,
 } from "./types";
-import { ProjectFontPendingError, projectFontIdsIn, projectFontsReady, registerProjectFonts, resolveReportFont } from "./projectFonts";
+import { ProjectFontPendingError, blockFace, facesIn, projectFontsReady, registerLayoutFonts, resolvePaintFace, selectPdfFont, type ResolvedFace } from "./projectFonts";
 
 const PT_TO_MM = 25.4 / 72;
 
@@ -23,11 +22,13 @@ export type LaidLine = {
   x: number;
   y: number;
   fontSizePt: number;
-  fontStyle: FontStyleName;
+  fontStyle: string;
+  fontWeight: number;
+  fontItalic: boolean;
   underline: boolean;
   widthMm: number;
   align: TextAlign;
-  fontFamily: ReportFont;
+  fontFamily: string;
   charSpaceMm: number;
   itemIndex: number;
   from: number;
@@ -92,11 +93,11 @@ export type ReportLayout = {
 };
 
 type Measure = {
-  width: (text: string, sizePt: number, style: FontStyleName, font?: ReportFont) => number;
+  width: (text: string, sizePt: number, style: string, font?: string) => number;
 };
 
-export function blockFont(block: ReportBlock): ReportFont {
-  return resolveReportFont(block.fontFamily);
+export function blockFont(block: ReportBlock): string {
+  return blockFace(block).family;
 }
 
 export function coverWaves(): CoverWave[] {
@@ -112,15 +113,6 @@ export function coverWaves(): CoverWave[] {
     { rgb: [217, 240, 200], points: wave(262, 7, 0.4) },
     { rgb: [51, 141, 17], points: wave(278, 8, 1.1) },
   ];
-}
-
-function fontStyleOf(block: ReportBlock): FontStyleName {
-  const bold = block.bold != null ? Boolean(block.bold) : block.kind === "heading";
-  const italic = Boolean(block.italic);
-  if (bold && italic) return "bolditalic";
-  if (bold) return "bold";
-  if (italic) return "italic";
-  return "normal";
 }
 
 function fontSizeOf(block: ReportBlock): number {
@@ -194,23 +186,27 @@ function trackedMeasure(measure: Measure, tracking: number): Measure {
   };
 }
 
-function paintStyle(paint: TextPaint | undefined, fallback: FontStyleName): FontStyleName {
+function coverFace(paint: TextPaint | undefined, fallback: FontStyleName): ResolvedFace {
   const fallbackBold = fallback === "bold" || fallback === "bolditalic";
   const fallbackItalic = fallback === "italic" || fallback === "bolditalic";
-  const bold = paint?.bold != null ? paint.bold : fallbackBold;
-  const italic = paint?.italic != null ? paint.italic : fallbackItalic;
-  if (bold && italic) return "bolditalic";
-  if (bold) return "bold";
-  if (italic) return "italic";
-  return "normal";
+  return resolvePaintFace(
+    {
+      fontFamily: paint?.fontFamily,
+      bold: paint?.bold != null ? paint.bold : fallbackBold,
+      italic: paint?.italic != null ? paint.italic : fallbackItalic,
+      fontWeight: paint?.fontWeight,
+      fontVariantId: paint?.fontVariantId,
+    },
+    false,
+  );
 }
 
-export function createJsPdfMeasure(fontIds: readonly string[] = []): { pdf: jsPDF; measure: Measure } {
+export function createJsPdfMeasure(report: InstitutionReport): { pdf: jsPDF; measure: Measure } {
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: false });
-  registerProjectFonts(pdf, fontIds);
+  registerLayoutFonts(pdf, facesIn(report).map((face) => ({ fontFamily: face.family, fontStyle: face.style })));
   const measure: Measure = {
     width(text, sizePt, style, font = "helvetica") {
-      pdf.setFont(font, style);
+      selectPdfFont(pdf, font, style);
       pdf.setFontSize(sizePt);
       return pdf.getTextWidth(text || "");
     },
@@ -233,7 +229,7 @@ export function listMarker(text: string, sourceText: string): string {
   return "";
 }
 
-function wrapSource(text: string, maxWidth: number, sizePt: number, style: FontStyleName, measure: Measure, font: ReportFont = "helvetica"): Wrapped[] {
+function wrapSource(text: string, maxWidth: number, sizePt: number, style: string, measure: Measure, font = "helvetica"): Wrapped[] {
   if (!text) return [{ sourceText: "", start: 0, end: 0, next: 0 }];
   const lines: Wrapped[] = [];
   let index = 0;
@@ -278,21 +274,23 @@ function alignX(align: TextAlign, marginLeft: number, contentWidth: number, text
   return marginLeft + indent;
 }
 
-function laidLine(partial: Omit<LaidLine, "fontFamily" | "charSpaceMm" | "itemIndex" | "from" | "to"> & Partial<Pick<LaidLine, "fontFamily" | "charSpaceMm" | "itemIndex" | "from" | "to">>): LaidLine {
+function laidLine(partial: Omit<LaidLine, "fontFamily" | "fontWeight" | "fontItalic" | "charSpaceMm" | "itemIndex" | "from" | "to"> & Partial<Pick<LaidLine, "fontFamily" | "fontWeight" | "fontItalic" | "charSpaceMm" | "itemIndex" | "from" | "to">>): LaidLine {
+  const style = partial.fontStyle;
   return {
+    ...partial,
     fontFamily: partial.fontFamily || "helvetica",
+    fontWeight: partial.fontWeight ?? (style === "bold" || style === "bolditalic" ? 700 : 400),
+    fontItalic: partial.fontItalic ?? (style === "italic" || style === "bolditalic"),
     charSpaceMm: partial.charSpaceMm || 0,
     itemIndex: partial.itemIndex || 0,
     from: partial.from || 0,
     to: partial.to || 0,
-    ...partial,
   };
 }
 
 export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measure): ReportLayout {
-  const fontIds = projectFontIdsIn(report);
-  if (!projectFontsReady(fontIds)) throw new ProjectFontPendingError(fontIds);
-  const measure = suppliedMeasure ?? createJsPdfMeasure(fontIds).measure;
+  if (!projectFontsReady(report)) throw new ProjectFontPendingError(["the selected font"]);
+  const measure = suppliedMeasure ?? createJsPdfMeasure(report).measure;
   const pageWidth = A4_MM.width;
   const pageHeight = A4_MM.height;
   const margins = report.marginsMm;
@@ -336,17 +334,16 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
     ) => {
       const paint = meta?.paint;
       const usedSize = paint?.fontSizePt && paint.fontSizePt > 0 ? paint.fontSizePt : size;
-      const usedStyle = paint ? paintStyle(paint, style) : style;
-      const usedFont = resolveReportFont(paint?.fontFamily);
+      const face = coverFace(paint, style);
       const align = paint?.align || "center";
       const tracking = align === "justify" ? 0 : paint?.letterSpacingMm || 0;
       const spacing = paint?.lineSpacing && paint.lineSpacing > 0 ? paint.lineSpacing : 1.35;
       const usedMeasure = tracking ? trackedMeasure(measure, tracking) : measure;
-      const wrapped = wrapSource(text, contentWidth, usedSize, usedStyle, usedMeasure, usedFont);
+      const wrapped = wrapSource(text, contentWidth, usedSize, face.style, usedMeasure, face.family);
       for (const piece of wrapped) {
         const height = lineHeightMm(usedSize, spacing);
         if (coverCursor + height > coverBottom) return;
-        const width = usedMeasure.width(piece.sourceText, usedSize, usedStyle, usedFont);
+        const width = usedMeasure.width(piece.sourceText, usedSize, face.style, face.family);
         target.lines.push(
           laidLine({
             blockId: lineBlockId,
@@ -355,11 +352,13 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
             x: alignX(align, margins.left, contentWidth, width, 0),
             y: coverCursor + usedSize * PT_TO_MM,
             fontSizePt: usedSize,
-            fontStyle: usedStyle,
+            fontStyle: face.style,
+            fontWeight: face.weight,
+            fontItalic: face.italic,
             underline: Boolean(paint?.underline),
             widthMm: width,
             align,
-            fontFamily: usedFont,
+            fontFamily: face.family,
             charSpaceMm: tracking,
             color: paint?.color,
             opacity: paint?.opacity,
@@ -532,8 +531,7 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
     const placementFits = block.placement ? positionedTextFits(block, block.placement) : false;
     reserveFlow = Boolean(block.placement && placementFits);
     const size = fontSizeOf(block);
-    const style = fontStyleOf(block);
-    const font = blockFont(block);
+    const face = blockFace(block);
     const align = block.align || "left";
     const tracking = align === "justify" ? 0 : block.letterSpacingMm || 0;
     const spacing = block.lineSpacing && block.lineSpacing > 0 ? block.lineSpacing : 1.35;
@@ -548,11 +546,11 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
       const prefix = block.kind === "list" ? (block.listKind === "number" ? `${numberStart + itemIndex}. ` : "• ") : "";
       const indent = block.kind === "list" ? 8 : 0;
       const available = Math.max(10, contentWidth - indent);
-      const wrapped = wrapSource(item, available, size, style, usedMeasure, font);
+      const wrapped = wrapSource(item, available, size, face.style, usedMeasure, face.family);
       wrapped.forEach((piece, lineIndex) => {
         const drawnPrefix = lineIndex === 0 ? prefix : "";
         const drawn = `${drawnPrefix}${piece.sourceText}`;
-        const width = usedMeasure.width(drawn, size, style, font);
+        const width = usedMeasure.width(drawn, size, face.style, face.family);
         const last = lineIndex === wrapped.length - 1;
         const line = laidLine({
           blockId: block.id,
@@ -561,11 +559,13 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
           x: alignX(align, margins.left, contentWidth, width, lineIndex === 0 ? 0 : indent),
           y: 0,
           fontSizePt: size,
-          fontStyle: style,
+          fontStyle: face.style,
+          fontWeight: face.weight,
+          fontItalic: face.italic,
           underline: Boolean(block.underline),
           widthMm: width,
           align,
-          fontFamily: font,
+          fontFamily: face.family,
           itemIndex,
           from: piece.start,
           to: piece.next,
@@ -603,15 +603,15 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
     const items = block.kind === "list" ? listItems(block.text) : [block.text];
     for (const item of items) {
       const indent = block.kind === "list" ? 8 : 0;
-      count += wrapSource(item, Math.max(10, boxWidth - indent), size, fontStyleOf(block), measure, blockFont(block)).length;
+      const face = blockFace(block);
+      count += wrapSource(item, Math.max(10, boxWidth - indent), size, face.style, measure, face.family).length;
     }
     return placement.yMm + count * lineHeight <= pageHeight - 1;
   }
 
   function paintPositionedText(block: ReportBlock, placement: BlockPlacement) {
     const size = fontSizeOf(block);
-    const style = fontStyleOf(block);
-    const font = blockFont(block);
+    const face = blockFace(block);
     const align = block.align || "left";
     const tracking = align === "justify" ? 0 : block.letterSpacingMm || 0;
     const spacing = block.lineSpacing && block.lineSpacing > 0 ? block.lineSpacing : 1.35;
@@ -626,11 +626,11 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
       const prefix = block.kind === "list" ? (block.listKind === "number" ? `${numberStart + itemIndex}. ` : "• ") : "";
       const indent = block.kind === "list" ? 8 : 0;
       const available = Math.max(10, box.width - indent);
-      const wrapped = wrapSource(item, available, size, style, usedMeasure, font);
+      const wrapped = wrapSource(item, available, size, face.style, usedMeasure, face.family);
       wrapped.forEach((piece, lineIndex) => {
         const drawnPrefix = lineIndex === 0 ? prefix : "";
         const drawn = `${drawnPrefix}${piece.sourceText}`;
-        const width = usedMeasure.width(drawn, size, style, font);
+        const width = usedMeasure.width(drawn, size, face.style, face.family);
         const last = lineIndex === wrapped.length - 1;
         let x = box.x + (lineIndex === 0 ? 0 : indent);
         if (align === "center") x = box.x + (box.width - width) / 2;
@@ -642,11 +642,13 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
           x,
           y: y + size * PT_TO_MM,
           fontSizePt: size,
-          fontStyle: style,
+          fontStyle: face.style,
+          fontWeight: face.weight,
+          fontItalic: face.italic,
           underline: Boolean(block.underline),
           widthMm: width,
           align,
-          fontFamily: font,
+          fontFamily: face.family,
           itemIndex,
           from: piece.start,
           to: piece.next,

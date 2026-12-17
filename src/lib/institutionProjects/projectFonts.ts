@@ -1,117 +1,238 @@
 import type { jsPDF } from "jspdf";
-import type { CoverFields, InstitutionReport, ReportFont } from "./types";
+import type { CoverFields, InstitutionReport, ReportBlock, ReportFont, TextPaint } from "./types";
 
-/**
- * Institution Projects faces whose static regular, bold, italic, and bold-italic
- * files and SIL Open Font License 1.1 text were read from the Google Fonts
- * repository. Helvetica, Times, and Courier stay on jsPDF's built-in fonts.
- */
-export const PROJECT_FONTS = [
-  { id: "lato", label: "Lato", cssFamily: "Lato", generic: "sans-serif", postScript: { normal: "Lato-Regular", bold: "Lato-Bold", italic: "Lato-Italic", bolditalic: "Lato-BoldItalic" } },
-  { id: "poppins", label: "Poppins", cssFamily: "Poppins", generic: "sans-serif", postScript: { normal: "Poppins-Regular", bold: "Poppins-Bold", italic: "Poppins-Italic", bolditalic: "Poppins-BoldItalic" } },
-  { id: "fira-sans", label: "Fira Sans", cssFamily: "Fira Sans", generic: "sans-serif", postScript: { normal: "FiraSans-Regular", bold: "FiraSans-Bold", italic: "FiraSans-Italic", bolditalic: "FiraSans-BoldItalic" } },
-  { id: "pt-sans", label: "PT Sans", cssFamily: "PT Sans", generic: "sans-serif", postScript: { normal: "PTSans-Regular", bold: "PTSans-Bold", italic: "PTSans-Italic", bolditalic: "PTSans-BoldItalic" } },
-  { id: "pt-serif", label: "PT Serif", cssFamily: "PT Serif", generic: "serif", postScript: { normal: "PTSerif-Regular", bold: "PTSerif-Bold", italic: "PTSerif-Italic", bolditalic: "PTSerif-BoldItalic" } },
-  { id: "crimson-text", label: "Crimson Text", cssFamily: "Crimson Text", generic: "serif", postScript: { normal: "CrimsonText-Regular", bold: "CrimsonText-Bold", italic: "CrimsonText-Italic", bolditalic: "CrimsonText-BoldItalic" } },
-  { id: "spectral", label: "Spectral", cssFamily: "Spectral", generic: "serif", postScript: { normal: "Spectral-Regular", bold: "Spectral-Bold", italic: "Spectral-Italic", bolditalic: "Spectral-BoldItalic" } },
-  { id: "space-mono", label: "Space Mono", cssFamily: "Space Mono", generic: "monospace", postScript: { normal: "SpaceMono-Regular", bold: "SpaceMono-Bold", italic: "SpaceMono-Italic", bolditalic: "SpaceMono-BoldItalic" } },
-  { id: "courier-prime", label: "Courier Prime", cssFamily: "Courier Prime", generic: "monospace", postScript: { normal: "CourierPrime-Regular", bold: "CourierPrime-Bold", italic: "CourierPrime-Italic", bolditalic: "CourierPrime-BoldItalic" } },
-  { id: "ibm-plex-mono", label: "IBM Plex Mono", cssFamily: "IBM Plex Mono", generic: "monospace", postScript: { normal: "IBMPlexMono-Regular", bold: "IBMPlexMono-Bold", italic: "IBMPlexMono-Italic", bolditalic: "IBMPlexMono-BoldItalic" } },
-] as const;
-
-export type ProjectFontId = (typeof PROJECT_FONTS)[number]["id"];
-export type ProjectFontStyle = "normal" | "bold" | "italic" | "bolditalic";
-
-type AssertProjectFontId = ProjectFontId extends ReportFont ? true : never;
-const projectFontIdIsReportFont: AssertProjectFontId = true;
-void projectFontIdIsReportFont;
-
-const FILE_STYLES = [
-  { file: "regular", pdf: "normal", weight: "400", css: "normal" },
-  { file: "bold", pdf: "bold", weight: "700", css: "normal" },
-  { file: "italic", pdf: "italic", weight: "400", css: "italic" },
-  { file: "bolditalic", pdf: "bolditalic", weight: "700", css: "italic" },
-] as const;
-
-type FileStyle = (typeof FILE_STYLES)[number]["file"];
-
-type CachedFamily = {
-  bytes: Record<FileStyle, Uint8Array>;
-  base64: Record<FileStyle, string>;
+export type CatalogVariant = {
+  id: string;
+  label: string;
+  weight: number;
+  style: "normal" | "italic";
+  fileUrl?: string;
 };
 
-const byId = new Map<string, (typeof PROJECT_FONTS)[number]>(PROJECT_FONTS.map((font) => [font.id, font]));
-const cache = new Map<string, CachedFamily>();
+export type CatalogFamily = {
+  family: string;
+  category?: string;
+  variants: CatalogVariant[];
+};
+
+export type ResolvedFace = {
+  family: string;
+  style: string;
+  weight: number;
+  italic: boolean;
+};
+
+export const STANDARD_FONT_VARIANTS: CatalogVariant[] = [
+  { id: "normal", label: "Regular", weight: 400, style: "normal" },
+  { id: "bold", label: "Bold", weight: 700, style: "normal" },
+  { id: "italic", label: "Italic", weight: 400, style: "italic" },
+  { id: "bolditalic", label: "Bold Italic", weight: 700, style: "italic" },
+];
+
+/** Saved ids from the earlier local families. They now load from the catalog. */
+const LEGACY_FAMILY: Record<string, string> = {
+  lato: "Lato",
+  poppins: "Poppins",
+  "fira-sans": "Fira Sans",
+  "pt-sans": "PT Sans",
+  "pt-serif": "PT Serif",
+  "crimson-text": "Crimson Text",
+  spectral: "Spectral",
+  "space-mono": "Space Mono",
+  "courier-prime": "Courier Prime",
+  "ibm-plex-mono": "IBM Plex Mono",
+};
+
+type CachedFace = { bytes: Uint8Array; base64: string; weight: number; italic: boolean };
+
+const families = new Map<string, CatalogFamily>();
+const cache = new Map<string, CachedFace>();
+const inflight = new Map<string, Promise<void>>();
 const facesReady = new Set<string>();
+let catalogPromise: Promise<CatalogFamily[]> | null = null;
 
 export class ProjectFontPendingError extends Error {
   readonly ids: readonly string[];
 
   constructor(ids: readonly string[]) {
-    const labels = ids.map((id) => byId.get(id)?.label || id);
-    super(labels.length ? `Could not load ${labels.join(", ")}.` : "The selected font is not loaded.");
+    super(ids.length ? `Could not load ${ids.join(", ")}.` : "The selected font is not loaded.");
     this.name = "ProjectFontPendingError";
     this.ids = ids;
   }
 }
 
-export function isProjectFontId(value: string | undefined): value is ProjectFontId {
-  return Boolean(value && byId.has(value));
+export function isStandardFont(value: string | undefined): value is ReportFont {
+  return value === "helvetica" || value === "times" || value === "courier";
 }
 
-/** Known families stay themselves. A missing or unknown stored id stays Helvetica. */
-export function resolveReportFont(value: string | undefined): ReportFont {
-  if (value === "helvetica" || value === "times" || value === "courier") return value;
-  if (isProjectFontId(value)) return value;
-  return "helvetica";
+export function loadFontCatalog(): Promise<CatalogFamily[]> {
+  if (!catalogPromise) {
+    catalogPromise = import("@/data/fonts/catalog.json").then((mod) => {
+      const list = ((mod as { default?: CatalogFamily[] }).default ?? mod) as CatalogFamily[];
+      for (const family of list) families.set(family.family, family);
+      return list;
+    });
+  }
+  return catalogPromise;
+}
+
+export function catalogFamilies(): CatalogFamily[] {
+  return [...families.values()];
+}
+
+export function catalogFamily(value: string | undefined): CatalogFamily | null {
+  if (!value) return null;
+  return families.get(LEGACY_FAMILY[value] || value) || null;
 }
 
 export function projectFontLabel(value: string | undefined): string {
-  const resolved = resolveReportFont(value);
-  if (resolved === "times") return "Times";
-  if (resolved === "courier") return "Courier";
-  if (resolved === "helvetica") return "Helvetica";
-  return byId.get(resolved)?.label || "Helvetica";
+  if (!value || value === "helvetica") return "Helvetica";
+  if (value === "times") return "Times";
+  if (value === "courier") return "Courier";
+  if (LEGACY_FAMILY[value]) return LEGACY_FAMILY[value];
+  if (families.has(value)) return value;
+  if (families.size > 0) return "Helvetica";
+  return value;
 }
 
-export function projectFontPostScript(id: string, style: ProjectFontStyle): string | null {
-  const font = byId.get(id);
-  return font ? font.postScript[style] : null;
-}
-
-/** The three built-in stacks stay exact. Added families use the same files as the PDF. */
 export function cssFontFamily(value: string | undefined): string {
-  const resolved = resolveReportFont(value);
-  if (resolved === "times") return '"Times New Roman", Times, serif';
-  if (resolved === "courier") return '"Courier New", Courier, monospace';
-  if (resolved === "helvetica") return "Helvetica, Arial, sans-serif";
-  const font = byId.get(resolved);
-  if (!font) return "Helvetica, Arial, sans-serif";
-  return `"${font.cssFamily}", ${font.generic}`;
+  const family = displayFamily(value);
+  if (family === "times") return '"Times New Roman", Times, serif';
+  if (family === "courier") return '"Courier New", Courier, monospace';
+  if (family === "helvetica") return "Helvetica, Arial, sans-serif";
+  const category = families.get(family)?.category;
+  const fallback = category === "serif" ? "serif" : category === "monospace" ? "monospace" : "sans-serif";
+  return `"${family}", ${fallback}`;
 }
 
-function consider(value: string | undefined, into: Set<ProjectFontId>) {
-  if (isProjectFontId(value)) into.add(value);
+export function defaultCatalogVariant(family: CatalogFamily): CatalogVariant {
+  return family.variants.find((variant) => variant.weight === 400 && variant.style === "normal") || family.variants[0];
 }
 
-function considerCover(fields: CoverFields | undefined, into: Set<ProjectFontId>) {
-  if (!fields) return;
-  for (const paint of Object.values(fields.fieldStyles || {})) consider(paint?.fontFamily, into);
-  for (const row of fields.extraRows || []) consider(row.fontFamily, into);
+export function catalogBoldTarget(family: CatalogFamily, weight: number, italic: boolean): CatalogVariant | null {
+  const target = weight >= 600 ? 400 : 700;
+  const style = italic ? "italic" : "normal";
+  return family.variants.find((variant) => variant.weight === target && variant.style === style) || null;
 }
 
-export function projectFontIdsIn(report: InstitutionReport): ProjectFontId[] {
-  const ids = new Set<ProjectFontId>();
-  considerCover(report.cover, ids);
-  for (const block of report.blocks) {
-    consider(block.fontFamily, ids);
-    considerCover(block.cover, ids);
+export function catalogItalicTarget(family: CatalogFamily, weight: number, italic: boolean): CatalogVariant | null {
+  const style = italic ? "normal" : "italic";
+  return family.variants.find((variant) => variant.weight === weight && variant.style === style) || null;
+}
+
+export function paintIsBold(paint: TextPaint | undefined, heading = false): boolean {
+  if (paint?.fontWeight != null) return paint.fontWeight >= 600;
+  if (paint?.bold != null) return paint.bold;
+  return heading;
+}
+
+export function paintIsItalic(paint: TextPaint | undefined): boolean {
+  if (paint?.italic != null) return paint.italic;
+  return Boolean(paint?.fontVariantId && paint.fontVariantId.endsWith("italic"));
+}
+
+type PaintSource = TextPaint & { fontFamily?: string };
+
+export function resolvePaintFace(paint: PaintSource | undefined, headingBold = false): ResolvedFace {
+  const stored = paint?.fontFamily;
+  if (!stored || isStandardFont(stored)) {
+    const bold = paint?.bold != null ? paint.bold : headingBold;
+    const italic = Boolean(paint?.italic);
+    const style = bold && italic ? "bolditalic" : bold ? "bold" : italic ? "italic" : "normal";
+    return { family: stored || "helvetica", style, weight: bold ? 700 : 400, italic };
   }
-  return [...ids];
+  const family = catalogFamily(stored);
+  if (!family) {
+    if (families.size === 0) throw new ProjectFontPendingError([LEGACY_FAMILY[stored] || stored]);
+    const bold = paint?.bold != null ? paint.bold : headingBold;
+    const italic = Boolean(paint?.italic);
+    const style = bold && italic ? "bolditalic" : bold ? "bold" : italic ? "italic" : "normal";
+    return { family: "helvetica", style, weight: bold ? 700 : 400, italic };
+  }
+  const variant = variantFor(family, paint, headingBold);
+  return { family: family.family, style: variant.id, weight: variant.weight, italic: variant.style === "italic" };
 }
 
-export function projectFontsReady(ids: readonly string[]): boolean {
-  return ids.every((id) => !isProjectFontId(id) || cache.has(id));
+export function variantFor(family: CatalogFamily, paint: PaintSource | undefined, headingBold = false): CatalogVariant {
+  if (paint?.fontVariantId) {
+    const named = family.variants.find((variant) => variant.id === paint.fontVariantId);
+    if (!named) throw new ProjectFontPendingError([`${family.family} ${paint.fontVariantId}`]);
+    return named;
+  }
+  const italic = paintIsItalic(paint);
+  const weight = paint?.fontWeight ?? (paintIsBold(paint, headingBold) ? 700 : 400);
+  const match = family.variants.find((variant) => variant.weight === weight && variant.style === (italic ? "italic" : "normal"));
+  if (!match) throw new ProjectFontPendingError([`${family.family} ${weight} ${italic ? "italic" : "normal"}`]);
+  return match;
+}
+
+function displayFamily(value: string | undefined): string {
+  if (!value || isStandardFont(value)) return value || "helvetica";
+  const known = catalogFamily(value);
+  if (known) return known.family;
+  if (LEGACY_FAMILY[value]) return LEGACY_FAMILY[value];
+  if (families.size === 0) return value;
+  return "helvetica";
+}
+
+function visitPaints(report: InstitutionReport, visit: (paint: PaintSource, heading: boolean) => void) {
+  const cover = (fields: CoverFields | undefined) => {
+    if (!fields) return;
+    for (const paint of Object.values(fields.fieldStyles || {})) if (paint) visit(paint, false);
+    for (const row of fields.extraRows || []) visit(row, false);
+  };
+  cover(report.cover);
+  for (const block of report.blocks) {
+    visit(block, block.kind === "heading");
+    cover(block.cover);
+  }
+}
+
+function customNames(report: InstitutionReport): string[] {
+  const names = new Set<string>();
+  visitPaints(report, (paint) => {
+    const name = paint.fontFamily;
+    if (name && !isStandardFont(name)) names.add(name);
+  });
+  return [...names];
+}
+
+export function reportFontKey(report: InstitutionReport): string {
+  const parts: string[] = [];
+  visitPaints(report, (paint, heading) => {
+    if (!paint.fontFamily || isStandardFont(paint.fontFamily)) return;
+    parts.push([paint.fontFamily, paint.fontVariantId || "", paint.fontWeight ?? "", paint.bold ?? "", paint.italic ?? "", heading ? "h" : ""].join(":"));
+  });
+  return parts.join("|");
+}
+
+function faceKey(family: string, style: string): string {
+  return `${family}::${style}`;
+}
+
+export function facesIn(report: InstitutionReport): ResolvedFace[] {
+  const faces: ResolvedFace[] = [];
+  const seen = new Set<string>();
+  visitPaints(report, (paint, heading) => {
+    if (!paint.fontFamily || isStandardFont(paint.fontFamily)) return;
+    const face = resolvePaintFace(paint, heading);
+    if (isStandardFont(face.family)) return;
+    const key = faceKey(face.family, face.style);
+    if (seen.has(key)) return;
+    seen.add(key);
+    faces.push(face);
+  });
+  return faces;
+}
+
+export function projectFontsReady(report: InstitutionReport): boolean {
+  if (!customNames(report).length) return true;
+  if (families.size === 0) return false;
+  try {
+    return facesIn(report).every((face) => cache.has(faceKey(face.family, face.style)));
+  } catch {
+    return false;
+  }
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -123,81 +244,130 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export function installProjectFontBytes(
-  id: string,
-  files: Record<FileStyle, Uint8Array>,
-): void {
-  if (!isProjectFontId(id)) throw new Error(`Unknown project font ${id}.`);
-  cache.set(id, {
-    bytes: files,
-    base64: {
-      regular: bytesToBase64(files.regular),
-      bold: bytesToBase64(files.bold),
-      italic: bytesToBase64(files.italic),
-      bolditalic: bytesToBase64(files.bolditalic),
-    },
+function assertTrueType(bytes: Uint8Array, label: string) {
+  if (bytes.length < 16 || bytes[0] !== 0 || bytes[1] !== 1 || bytes[2] !== 0 || bytes[3] !== 0) {
+    throw new ProjectFontPendingError([`${label} is not an embeddable TrueType font.`]);
+  }
+}
+
+async function proveEmbed(bytes: Uint8Array, family: string, style: string) {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ unit: "mm", format: "a4", compress: false });
+  const filename = `${family}-${style}.ttf`;
+  pdf.addFileToVFS(filename, bytesToBase64(bytes));
+  pdf.addFont(filename, family, style);
+  selectPdfFont(pdf, family, style);
+}
+
+function withTimeout<T>(work: Promise<T>, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new ProjectFontPendingError([label])), 20000);
   });
+  return Promise.race([work, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+async function decodeWoff2(bytes: Uint8Array, label: string): Promise<Uint8Array> {
+  const loaded = await import("wawoff2/decompress");
+  const decompress = typeof loaded === "function" ? loaded : loaded.default;
+  if (typeof decompress !== "function") throw new ProjectFontPendingError([label]);
+  return new Uint8Array(await withTimeout(decompress(bytes), label));
+}
+
+async function installFace(family: CatalogFamily, variant: CatalogVariant): Promise<void> {
+  const key = faceKey(family.family, variant.id);
+  if (cache.has(key)) {
+    await ensureScreenFace(family, variant, cache.get(key)!);
+    return;
+  }
+  const pending = inflight.get(key);
+  if (pending) {
+    await pending;
+    return;
+  }
+  const work = (async () => {
+    if (!variant.fileUrl) throw new ProjectFontPendingError([`${family.family} ${variant.label} has no font file.`]);
+    const response = await fetch(variant.fileUrl);
+    if (!response.ok) throw new ProjectFontPendingError([`${family.family} ${variant.label}`]);
+    const decoded = await decodeWoff2(new Uint8Array(await response.arrayBuffer()), `${family.family} ${variant.label}`);
+    assertTrueType(decoded, `${family.family} ${variant.label}`);
+    await proveEmbed(decoded, family.family, variant.id);
+    const cached = { bytes: decoded, base64: bytesToBase64(decoded), weight: variant.weight, italic: variant.style === "italic" };
+    cache.set(key, cached);
+    await ensureScreenFace(family, variant, cached);
+  })();
+  inflight.set(key, work);
+  try {
+    await work;
+  } finally {
+    inflight.delete(key);
+  }
 }
 
 function faceBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-async function ensureFaces(id: ProjectFontId): Promise<void> {
-  if (typeof FontFace === "undefined" || typeof document === "undefined" || facesReady.has(id)) return;
-  const font = byId.get(id);
-  const cached = cache.get(id);
-  if (!font || !cached) throw new ProjectFontPendingError([id]);
-  const faces = FILE_STYLES.map((style) => new FontFace(font.cssFamily, faceBuffer(cached.bytes[style.file]), { weight: style.weight, style: style.css }));
-  await Promise.all(faces.map((face) => face.load()));
-  for (const face of faces) document.fonts.add(face);
-  facesReady.add(id);
+async function ensureScreenFace(family: CatalogFamily, variant: CatalogVariant, cached: CachedFace) {
+  const key = faceKey(family.family, variant.id);
+  if (typeof FontFace === "undefined" || typeof document === "undefined" || facesReady.has(key)) return;
+  const face = new FontFace(family.family, faceBuffer(cached.bytes), {
+    weight: String(variant.weight),
+    style: variant.style,
+  });
+  await face.load();
+  document.fonts.add(face);
+  facesReady.add(key);
 }
 
-async function loadFamily(id: ProjectFontId): Promise<void> {
-  if (cache.has(id)) {
-    await ensureFaces(id);
-    return;
-  }
-  const files = {} as Record<FileStyle, Uint8Array>;
-  await Promise.all(FILE_STYLES.map(async (style) => {
-    const response = await fetch(`/institution-fonts/${id}/${style.file}.ttf`);
-    if (!response.ok) throw new ProjectFontPendingError([id]);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.length < 16 || bytes[0] !== 0 || bytes[1] !== 1 || bytes[2] !== 0 || bytes[3] !== 0) {
-      throw new ProjectFontPendingError([id]);
-    }
-    files[style.file] = bytes;
+export async function ensureReportFonts(report: InstitutionReport): Promise<void> {
+  if (!customNames(report).length) return;
+  await loadFontCatalog();
+  const faces = facesIn(report);
+  await Promise.all(faces.map(async (face) => {
+    const family = families.get(face.family);
+    const variant = family?.variants.find((item) => item.id === face.style);
+    if (!family || !variant) throw new ProjectFontPendingError([`${face.family} ${face.style}`]);
+    await installFace(family, variant);
   }));
-  installProjectFontBytes(id, files);
-  await ensureFaces(id);
 }
 
-/** Fetches only the families a report uses, then registers them for screen text before layout. */
-export async function ensureProjectFonts(ids: readonly string[]): Promise<void> {
-  const needed = [...new Set(ids.filter(isProjectFontId))];
-  const missing = needed.filter((id) => !cache.has(id));
-  if (!missing.length) {
-    await Promise.all(needed.map((id) => ensureFaces(id)));
-    return;
-  }
-  if (typeof window === "undefined") throw new ProjectFontPendingError(missing);
-  await Promise.all(missing.map((id) => loadFamily(id)));
+export async function ensureCatalogVariant(familyName: string, variantId: string): Promise<void> {
+  await loadFontCatalog();
+  const family = families.get(familyName);
+  const variant = family?.variants.find((item) => item.id === variantId);
+  if (!family || !variant) throw new ProjectFontPendingError([`${familyName} ${variantId}`]);
+  await installFace(family, variant);
 }
 
-export function registerProjectFonts(pdf: jsPDF, ids: readonly string[]): void {
-  for (const id of ids) {
-    if (!isProjectFontId(id)) continue;
-    const cached = cache.get(id);
-    if (!cached) throw new ProjectFontPendingError([id]);
-    const present = new Set(pdf.getFontList()[id] || []);
-    for (const style of FILE_STYLES) {
-      const filename = `${id}-${style.file}.ttf`;
-      if (!pdf.existsFileInVFS(filename)) pdf.addFileToVFS(filename, cached.base64[style.file]);
-      if (!present.has(style.pdf)) {
-        pdf.addFont(filename, id, style.pdf);
-        present.add(style.pdf);
-      }
-    }
+export function selectPdfFont(pdf: jsPDF, family: string, style: string) {
+  const list = pdf.getFontList();
+  const styles = list[family] || list[family.toLowerCase()];
+  if (!styles?.includes(style)) throw new ProjectFontPendingError([`${family} ${style}`]);
+  pdf.setFont(family, style);
+}
+
+export function registerLayoutFonts(pdf: jsPDF, lines: Array<{ fontFamily: string; fontStyle: string }>) {
+  const needed = new Set<string>();
+  for (const line of lines) {
+    if (!line.fontFamily || isStandardFont(line.fontFamily)) continue;
+    needed.add(faceKey(line.fontFamily, line.fontStyle));
   }
+  for (const key of needed) {
+    const cached = cache.get(key);
+    if (!cached) throw new ProjectFontPendingError([key]);
+    const split = key.indexOf("::");
+    const family = key.slice(0, split);
+    const style = key.slice(split + 2);
+    const filename = `${encodeURIComponent(key)}.ttf`;
+    if (!pdf.existsFileInVFS(filename)) pdf.addFileToVFS(filename, cached.base64);
+    const present = new Set((pdf.getFontList()[family] || pdf.getFontList()[family.toLowerCase()] || []) as string[]);
+    if (!present.has(style)) pdf.addFont(filename, family, style);
+  }
+}
+
+export function blockFace(block: ReportBlock): ResolvedFace {
+  return resolvePaintFace(block, block.kind === "heading");
 }

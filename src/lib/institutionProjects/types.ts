@@ -2,20 +2,7 @@ export type ProjectRole = "owner" | "editor" | "viewer";
 
 export type TextAlign = "left" | "center" | "right" | "justify";
 
-export type ReportFont =
-  | "helvetica"
-  | "times"
-  | "courier"
-  | "lato"
-  | "poppins"
-  | "fira-sans"
-  | "pt-sans"
-  | "pt-serif"
-  | "crimson-text"
-  | "spectral"
-  | "space-mono"
-  | "courier-prime"
-  | "ibm-plex-mono";
+export type ReportFont = "helvetica" | "times" | "courier";
 
 export type FontStyleName = "normal" | "bold" | "italic" | "bolditalic";
 
@@ -40,7 +27,11 @@ export type CoverFieldKey =
 
 /** Optional paint settings. Missing values keep the original formatting. */
 export type TextPaint = {
-  fontFamily?: ReportFont;
+  fontFamily?: string;
+  /** Catalog variant weight. Absent on older projects, which use bold and italic. */
+  fontWeight?: number;
+  /** Catalog variant id, such as "400-normal". Absent on the built-in faces. */
+  fontVariantId?: string;
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
@@ -119,7 +110,9 @@ export type ReportBlock = {
   /** First visible number for a numbered list. Omitted lists start at 1. */
   listStart?: number;
   align?: TextAlign;
-  fontFamily?: ReportFont;
+  fontFamily?: string;
+  fontWeight?: number;
+  fontVariantId?: string;
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;

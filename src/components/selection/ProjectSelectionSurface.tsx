@@ -41,7 +41,6 @@ export function projectSelectionItems(page: LaidPage, layout: ReportLayout, bloc
     }));
     const top = Math.min(...lines.map((item) => item.y - item.fontSizePt * PT_TO_MM));
     const width = wrap;
-    const style = line.fontStyle;
     const list = selectionList(lines);
     items.push({
       id: line.blockId,
@@ -55,8 +54,8 @@ export function projectSelectionItems(page: LaidPage, layout: ReportLayout, bloc
         value: blockText[line.blockId] ?? lines.map((item) => item.text).join("\n"),
         fontSize: line.fontSizePt * PT_TO_MM,
         fontFamily: cssFont(line.fontFamily),
-        fontWeight: style === "bold" || style === "bolditalic" ? 700 : 400,
-        fontStyle: style === "italic" || style === "bolditalic" ? "italic" : "normal",
+        fontWeight: line.fontWeight || 400,
+        fontStyle: line.fontItalic ? "italic" : "normal",
         underline: line.underline,
         align: line.align,
         fill: line.color || "#141414",

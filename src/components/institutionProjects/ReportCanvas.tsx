@@ -34,12 +34,12 @@ function CoverWaves() {
   );
 }
 
-function fontWeight(style: string) {
-  return style === "bold" || style === "bolditalic" ? 700 : 400;
+function cssWeight(line: LaidLine) {
+  return line.fontWeight || 400;
 }
 
-function fontStyle(style: string) {
-  return style === "italic" || style === "bolditalic" ? "italic" : "normal";
+function cssStyle(line: LaidLine) {
+  return line.fontItalic ? "italic" : "normal";
 }
 
 function contentBox(page: LaidPage, activeKey: string | null) {
@@ -302,8 +302,8 @@ function ScaledPage({
             const textStyle = {
               fontSize: `${line.fontSizePt}pt`,
               fontFamily: cssFont(line.fontFamily),
-              fontWeight: fontWeight(line.fontStyle),
-              fontStyle: fontStyle(line.fontStyle),
+              fontWeight: cssWeight(line),
+              fontStyle: cssStyle(line),
               textDecoration: line.underline ? "underline" : "none",
               letterSpacing: line.charSpaceMm ? `${line.charSpaceMm}mm` : undefined,
               color: line.color || "#141414",
@@ -374,8 +374,8 @@ function ScaledPage({
                 top: `${item.line.y - item.line.fontSizePt * PT_TO_MM}mm`,
                 fontSize: `${item.line.fontSizePt}pt`,
                 fontFamily: cssFont(item.line.fontFamily),
-                fontWeight: fontWeight(item.line.fontStyle),
-                fontStyle: fontStyle(item.line.fontStyle),
+                fontWeight: cssWeight(item.line),
+                fontStyle: cssStyle(item.line),
                 textDecoration: item.line.underline ? "underline" : "none",
                 letterSpacing: item.line.charSpaceMm ? `${item.line.charSpaceMm}mm` : undefined,
                 color: item.line.color || "#141414",

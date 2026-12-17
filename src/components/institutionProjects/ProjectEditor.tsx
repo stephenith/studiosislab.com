@@ -11,7 +11,22 @@ import { applyCropToBlock, resizedImageFrame, shownImageSize } from "@/lib/insti
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
 import { layoutReport, listMarker, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
-import { cssFontFamily, ensureProjectFonts, isProjectFontId, PROJECT_FONTS, projectFontIdsIn, projectFontLabel, projectFontsReady, resolveReportFont } from "@/lib/institutionProjects/projectFonts";
+import {
+  catalogBoldTarget,
+  catalogFamily,
+  catalogItalicTarget,
+  cssFontFamily,
+  defaultCatalogVariant,
+  ensureCatalogVariant,
+  ensureReportFonts,
+  isStandardFont,
+  loadFontCatalog,
+  paintIsBold,
+  paintIsItalic,
+  projectFontsReady,
+  reportFontKey,
+  variantFor,
+} from "@/lib/institutionProjects/projectFonts";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
 import {
@@ -33,10 +48,10 @@ import {
   type PageMarginsMm,
   type ProjectRole,
   type ReportBlock,
-  type ReportFont,
   type TextAlign,
 } from "@/lib/institutionProjects/types";
 import { ImageInsertMenu, TextInsertMenu, textBlockForFormat, type TextFormatId } from "./InsertMenus";
+import { ProjectFontControls } from "./ProjectFontControls";
 import ProjectShell from "./ProjectShell";
 import type { ProjectCropActions } from "@/components/selection/ProjectSelectionSurface";
 import ReportCanvas, { type ObjectEdit } from "./ReportCanvas";
@@ -62,93 +77,6 @@ function readFile(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
-}
-
-const FONT_CHOICES: { id: ReportFont; label: string }[] = [
-  { id: "helvetica", label: "Helvetica" },
-  { id: "times", label: "Times" },
-  { id: "courier", label: "Courier" },
-  ...PROJECT_FONTS.map((font) => ({ id: font.id, label: font.label })),
-];
-
-function FontFamilyField({ value, disabled, onChange, onMouseDown }: { value: string; disabled: boolean; onChange: (font: ReportFont) => void; onMouseDown: () => void }) {
-  const resolved = resolveReportFont(value);
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const shown = FONT_CHOICES.filter((font) => font.label.toLowerCase().includes(query.trim().toLowerCase()));
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: globalThis.MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-  return (
-    <div ref={rootRef} className="relative">
-      <label className="block text-xs font-medium text-zinc-700">
-        Font
-        <input
-          aria-label="Font family"
-          role="combobox"
-          aria-expanded={open}
-          aria-controls="project-font-list"
-          disabled={disabled}
-          value={open ? query : projectFontLabel(resolved)}
-          onFocus={() => {
-            setOpen(true);
-            setQuery("");
-          }}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setOpen(true);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setOpen(false);
-              setQuery("");
-            }
-            if (event.key === "Enter" && shown[0]) {
-              event.preventDefault();
-              setOpen(false);
-              setQuery("");
-              onChange(shown[0].id);
-            }
-          }}
-          onMouseDown={onMouseDown}
-          onBlur={() => setOpen(false)}
-          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
-        />
-      </label>
-      {open ? (
-        <ul id="project-font-list" role="listbox" aria-label="Font family" className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-lg">
-          {shown.map((font) => (
-            <li key={font.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={font.id === resolved}
-                className={`block w-full px-2 py-1.5 text-left text-sm hover:bg-zinc-50 ${font.id === resolved ? "bg-green-50" : ""}`}
-                onMouseDown={(event) => {
-                  onMouseDown();
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  setOpen(false);
-                  setQuery("");
-                  onChange(font.id);
-                }}
-              >
-                {font.label}
-              </button>
-            </li>
-          ))}
-          {shown.length === 0 ? <li className="px-2 py-1.5 text-sm text-zinc-500">No matching fonts</li> : null}
-        </ul>
-      ) : null}
-    </div>
-  );
 }
 
 function imageSize(src: string): Promise<{ widthMm: number; heightMm: number }> {
@@ -292,16 +220,15 @@ export default function ProjectEditor({
     };
   }, [insertMenu]);
 
-  const fontKey = report ? projectFontIdsIn(report).join(",") : "";
+  const fontKey = report ? reportFontKey(report) : "";
   const [fontEpoch, setFontEpoch] = useState(0);
   const [fontError, setFontError] = useState("");
   const fontChoice = useRef(0);
   useEffect(() => {
-    const ids = fontKey ? fontKey.split(",").filter(Boolean) : [];
-    if (!ids.length || projectFontsReady(ids)) return;
+    if (!report || !fontKey || projectFontsReady(report)) return;
     let cancel = false;
     setFontError("");
-    ensureProjectFonts(ids)
+    ensureReportFonts(report)
       .then(() => {
         if (!cancel) setFontEpoch((value) => value + 1);
       })
@@ -311,8 +238,8 @@ export default function ProjectEditor({
     return () => {
       cancel = true;
     };
-  }, [fontKey]);
-  const fontsReady = fontKey === "" || projectFontsReady(fontKey.split(",").filter(Boolean));
+  }, [fontKey, report]);
+  const fontsReady = !report || !fontKey || projectFontsReady(report);
   const layout = useMemo(() => (report && fontsReady ? layoutReport(report) : null), [report, fontsReady, fontEpoch]);
   const active = report?.blocks.find((block) => block.id === activeId) || null;
 
@@ -571,7 +498,7 @@ export default function ProjectEditor({
     setMessage("");
     try {
       const embedded = await embedReportImages(report);
-      await ensureProjectFonts(projectFontIdsIn(embedded));
+      await ensureReportFonts(embedded);
       const blob = exportReportPdf(embedded);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -677,8 +604,8 @@ export default function ProjectEditor({
     const right = Math.max(...lines.map((line) => line.x + Math.max(line.widthMm, line.frameWidthMm || 0)));
     const bottom = Math.max(...lines.map((line) => line.y + line.fontSizePt * PT_TO_MM * ((line.lineSpacing || spacing) - 1)));
     const fontFamily = cssFontFamily(sample.fontFamily);
-    const fontWeight = sample.fontStyle === "bold" || sample.fontStyle === "bolditalic" ? 700 : 400;
-    const fontStyle = sample.fontStyle === "italic" || sample.fontStyle === "bolditalic" ? "italic" : "normal";
+    const fontWeight = sample.fontWeight || 400;
+    const fontStyle = sample.fontItalic ? "italic" : "normal";
     return (
       <>
         {list ? lines.map((line, index) => {
@@ -975,15 +902,82 @@ export default function ProjectEditor({
     return next;
   }
 
-  async function chooseFont(font: ReportFont) {
+  function variantPaint(familyName: string, variant: { id: string; weight: number; style: "normal" | "italic" }): TextPaint {
+    return {
+      fontFamily: familyName,
+      fontWeight: variant.weight,
+      fontVariantId: variant.id,
+      bold: variant.weight >= 600,
+      italic: variant.style === "italic",
+    };
+  }
+
+  async function chooseFamily(familyName: string) {
     const choice = ++fontChoice.current;
     try {
-      if (isProjectFontId(font)) await ensureProjectFonts([font]);
+      if (isStandardFont(familyName)) {
+        if (choice !== fontChoice.current) return;
+        applyPaint({ fontFamily: familyName, bold: false, italic: false, fontWeight: undefined, fontVariantId: undefined }, true);
+        return;
+      }
+      await loadFontCatalog();
+      const family = catalogFamily(familyName);
+      const variant = family ? defaultCatalogVariant(family) : null;
+      if (!family || !variant) throw new Error("That font is not available.");
+      await ensureCatalogVariant(family.family, variant.id);
       if (choice !== fontChoice.current) return;
-      applyPaint({ fontFamily: font }, true);
+      applyPaint(variantPaint(family.family, variant), true);
     } catch (error) {
       if (choice !== fontChoice.current) return;
       setMessage(error instanceof Error ? error.message : "Could not load that font.");
+    }
+  }
+
+  async function chooseVariant(variantId: string, current: TextPaint) {
+    const choice = ++fontChoice.current;
+    const familyName = current.fontFamily;
+    try {
+      if (!familyName || isStandardFont(familyName)) {
+        const variant = variantId === "bolditalic" ? { bold: true, italic: true } : variantId === "bold" ? { bold: true, italic: false } : variantId === "italic" ? { bold: false, italic: true } : { bold: false, italic: false };
+        if (choice !== fontChoice.current) return;
+        applyPaint({ ...variant, fontWeight: undefined, fontVariantId: undefined }, true);
+        return;
+      }
+      await loadFontCatalog();
+      const family = catalogFamily(familyName);
+      const variant = family?.variants.find((item) => item.id === variantId);
+      if (!family || !variant) return;
+      await ensureCatalogVariant(family.family, variant.id);
+      if (choice !== fontChoice.current) return;
+      applyPaint(variantPaint(family.family, variant), true);
+    } catch (error) {
+      if (choice !== fontChoice.current) return;
+      setMessage(error instanceof Error ? error.message : "Could not load that font style.");
+    }
+  }
+
+  async function toggleWeight(kind: "bold" | "italic", current: TextPaint, heading: boolean) {
+    const choice = ++fontChoice.current;
+    const familyName = current.fontFamily;
+    try {
+      if (!familyName || isStandardFont(familyName)) {
+        if (choice !== fontChoice.current) return;
+        if (kind === "bold") applyPaint({ bold: !paintIsBold(current, heading), fontWeight: undefined, fontVariantId: undefined }, true);
+        else applyPaint({ italic: !paintIsItalic(current), fontWeight: undefined, fontVariantId: undefined }, true);
+        return;
+      }
+      await loadFontCatalog();
+      const family = catalogFamily(familyName);
+      if (!family) return;
+      const currentVariant = variantFor(family, current, heading);
+      const next = kind === "bold" ? catalogBoldTarget(family, currentVariant.weight, currentVariant.style === "italic") : catalogItalicTarget(family, currentVariant.weight, currentVariant.style === "italic");
+      if (!next) return;
+      await ensureCatalogVariant(family.family, next.id);
+      if (choice !== fontChoice.current) return;
+      applyPaint(variantPaint(family.family, next), true);
+    } catch (error) {
+      if (choice !== fontChoice.current) return;
+      setMessage(error instanceof Error ? error.message : "Could not load that font style.");
     }
   }
 
@@ -1226,9 +1220,17 @@ export default function ProjectEditor({
     const line = layout?.pages.flatMap((page) => page.lines).find((item) => item.selectKey === (coverKey || (active ? `block:${active.id}` : "")));
     const body = active && active.kind !== "image" && active.kind !== "coverPage" && active.kind !== "pageBreak" ? active : null;
     if (!line && !body) return null;
-    const fontFamily = body?.fontFamily || line?.fontFamily || "helvetica";
-    const bold = body ? (body.bold != null ? body.bold : body.kind === "heading") : line?.fontStyle === "bold" || line?.fontStyle === "bolditalic";
-    const italic = body ? Boolean(body.italic) : line?.fontStyle === "italic" || line?.fontStyle === "bolditalic";
+    const paint: TextPaint = body
+      ? { fontFamily: body.fontFamily, bold: body.bold, italic: body.italic, fontWeight: body.fontWeight, fontVariantId: body.fontVariantId }
+      : {
+          fontFamily: line?.fontFamily,
+          bold: line?.fontWeight != null && !isStandardFont(line.fontFamily) ? line.fontWeight >= 600 : line?.fontStyle === "bold" || line?.fontStyle === "bolditalic",
+          italic: Boolean(line?.fontItalic),
+          fontWeight: isStandardFont(line?.fontFamily) ? undefined : line?.fontWeight,
+          fontVariantId: isStandardFont(line?.fontFamily) ? undefined : line?.fontStyle,
+        };
+    const bold = paintIsBold(paint, body?.kind === "heading");
+    const italic = paintIsItalic(paint);
     const size = body?.fontSizePt || line?.fontSizePt || 11;
     const align = body?.align || line?.align || "left";
     const color = body?.color || line?.color || "#141414";
@@ -1244,7 +1246,15 @@ export default function ProjectEditor({
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-zinc-900">Text</h2>
         <p className="text-xs text-zinc-500">{body ? "Formatting applies to this whole text block." : "Formatting applies to this whole cover field."}</p>
-        <FontFamilyField key={body?.id || coverKey || "font"} value={fontFamily} disabled={!canEdit} onMouseDown={rememberCaret} onChange={(font) => void chooseFont(font)} />
+        <ProjectFontControls
+          key={body?.id || coverKey || "font"}
+          paint={paint}
+          heading={body?.kind === "heading"}
+          disabled={!canEdit}
+          onMouseDown={rememberCaret}
+          onFamily={(family) => void chooseFamily(family)}
+          onVariant={(variantId) => void chooseVariant(variantId, paint)}
+        />
         <div>
           <p className="text-xs font-medium text-zinc-700">Size</p>
           <div className="mt-1 flex items-center gap-1">
@@ -1261,10 +1271,10 @@ export default function ProjectEditor({
           </div>
         </div>
         <div className="flex flex-wrap gap-1">
-          <button type="button" title="Bold" className={bold ? iconOn : icon} aria-pressed={Boolean(bold)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ bold: !bold }, true)}>
+          <button type="button" title="Bold" className={bold ? iconOn : icon} aria-pressed={Boolean(bold)} disabled={!canEdit} onMouseDown={hold} onClick={() => void toggleWeight("bold", paint, body?.kind === "heading")}>
             <span className="font-bold">B</span>
           </button>
-          <button type="button" title="Italic" className={italic ? iconOn : icon} aria-pressed={Boolean(italic)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ italic: !italic }, true)}>
+          <button type="button" title="Italic" className={italic ? iconOn : icon} aria-pressed={Boolean(italic)} disabled={!canEdit} onMouseDown={hold} onClick={() => void toggleWeight("italic", paint, body?.kind === "heading")}>
             <span className="italic">I</span>
           </button>
           <button type="button" className={Boolean(body?.underline || line?.underline) ? iconOn : icon} aria-label="Underline" title="Underline" aria-pressed={Boolean(body?.underline || line?.underline)} disabled={!canEdit} onMouseDown={hold} onClick={() => applyPaint({ underline: !(body?.underline || line?.underline) }, true)}>

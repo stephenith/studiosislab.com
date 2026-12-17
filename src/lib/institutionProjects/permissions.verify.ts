@@ -39,6 +39,7 @@ assert.equal(describeProjectSaveError(storageDenial), "Could not upload the imag
 assert.equal(describeProjectSaveError(storageDenial).includes("projects/"), false);
 assert.equal(describeProjectSaveError({ code: "permission-denied", message: "Missing or insufficient permissions." }), "Could not save this project (permission-denied).");
 assert.equal(describeProjectSaveError(new Error("image-too-large")), "Use an image under 10 MB.");
+assert.equal(describeProjectSaveError(new Error("image-not-uploaded")), "Could not upload the image.");
 assert.equal(describeProjectSaveError(new Error("Could not save this project.")), "Could not save this project.");
 
 assert.equal(maskEmail("amina.rao@northwind.edu"), "a***@northwind.edu");

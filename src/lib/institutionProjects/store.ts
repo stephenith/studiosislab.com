@@ -10,8 +10,11 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { db, storage } from "@/lib/firebaseData";
+import { reportHasLocalImages, reportWithoutLocalImages } from "./imageAssets";
 import { projectImageWithinLimit, saveDecision } from "./permissions";
 import type { CoverFields, InstitutionReport, PageMarginsMm, ProjectRole, ReportBlock } from "./types";
+
+export { reportHasLocalImages, reportWithoutLocalImages } from "./imageAssets";
 
 export const MAX_REPORT_JSON_CHARS = 700_000;
 
@@ -204,30 +207,6 @@ function dataUrlToBlob(dataUrl: string): { blob: Blob; contentType: string } {
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   if (!projectImageWithinLimit(bytes.byteLength)) throw new Error("image-too-large");
   return { blob: new Blob([bytes], { type: contentType }), contentType };
-}
-
-export function reportHasLocalImages(report: InstitutionReport): boolean {
-  if (report.cover.logoSrc?.startsWith("data:")) return true;
-  return report.blocks.some((block) => block.image?.src?.startsWith("data:") || block.cover?.logoSrc?.startsWith("data:"));
-}
-
-export function reportWithoutLocalImages(report: InstitutionReport): InstitutionReport {
-  return {
-    ...report,
-    cover: {
-      ...report.cover,
-      logoSrc: report.cover.logoSrc?.startsWith("data:") ? null : report.cover.logoSrc,
-      logoStoragePath: report.cover.logoSrc?.startsWith("data:") ? null : report.cover.logoStoragePath,
-    },
-    blocks: report.blocks.map((block) => {
-      let next = block;
-      if (block.image?.src?.startsWith("data:")) next = { ...next, image: { ...block.image, src: "", storagePath: null } };
-      if (block.cover?.logoSrc?.startsWith("data:")) {
-        next = { ...next, cover: { ...block.cover, logoSrc: null, logoStoragePath: null } };
-      }
-      return next;
-    }),
-  };
 }
 
 export async function materializeReportAssets(projectId: string, report: InstitutionReport): Promise<InstitutionReport> {

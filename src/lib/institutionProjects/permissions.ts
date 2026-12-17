@@ -41,6 +41,7 @@ export function describeProjectSaveError(error: unknown): string {
   if (code.startsWith("storage/")) return `Could not upload the image (${code}).`;
   if (code === "permission-denied" || code.startsWith("firestore/")) return `Could not save this project (${code}).`;
   if (error instanceof Error && error.message === "image-too-large") return "Use an image under 10 MB.";
+  if (error instanceof Error && error.message === "image-not-uploaded") return "Could not upload the image.";
   if (error instanceof Error && error.message.startsWith("Use a JPEG")) return error.message;
   return "Could not save this project.";
 }

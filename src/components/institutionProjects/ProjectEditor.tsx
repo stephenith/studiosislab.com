@@ -8,6 +8,8 @@ import { auth } from "@/lib/firebaseAuth";
 import { useAuth } from "@/lib/useAuth";
 import { projectApi } from "@/lib/institutionProjects/clientApi";
 import { applyCropToBlock, resizedImageFrame, shownImageSize } from "@/lib/institutionProjects/cropCommit";
+import { mergeUploadedAssets } from "@/lib/institutionProjects/imageAssets";
+import { fittedImageMm } from "@/lib/institutionProjects/imageFit";
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
 import { layoutReport, listMarker, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
@@ -29,6 +31,7 @@ import {
 } from "@/lib/institutionProjects/projectFonts";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
+import { commitProjectSave, type CommitProjectSaveResult } from "@/lib/institutionProjects/projectSave";
 import {
   createInstitutionProject,
   materializeReportAssets,
@@ -79,15 +82,11 @@ function readFile(file: File): Promise<string> {
   });
 }
 
-function imageSize(src: string): Promise<{ widthMm: number; heightMm: number }> {
+function loadImagePixels(src: string): Promise<{ widthPx: number; heightPx: number }> {
   return new Promise((resolve) => {
     const image = new Image();
-    image.onload = () => {
-      const widthMm = Math.min(160, (image.naturalWidth * 25.4) / 96);
-      const heightMm = widthMm * (image.naturalHeight / Math.max(1, image.naturalWidth));
-      resolve({ widthMm, heightMm });
-    };
-    image.onerror = () => resolve({ widthMm: 80, heightMm: 50 });
+    image.onload = () => resolve({ widthPx: image.naturalWidth || 0, heightPx: image.naturalHeight || 0 });
+    image.onerror = () => resolve({ widthPx: 0, heightPx: 0 });
     image.src = src;
   });
 }
@@ -141,6 +140,20 @@ export default function ProjectEditor({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const suppressScrollRef = useRef(false);
   const typingRef = useRef(false);
+  const reportRef = useRef(report);
+  const projectIdRef = useRef(projectId);
+  const revisionRef = useRef(revision);
+  const dirtyRef = useRef(dirty);
+  const conflictRef = useRef(conflict);
+  const editEpoch = useRef(0);
+  const saveFlight = useRef(false);
+  const saveQueued = useRef(false);
+  const urlReplaced = useRef(false);
+  reportRef.current = report;
+  projectIdRef.current = projectId;
+  revisionRef.current = revision;
+  dirtyRef.current = dirty;
+  conflictRef.current = conflict;
 
   const canEdit = role === "owner" || role === "editor";
 
@@ -244,80 +257,130 @@ export default function ProjectEditor({
   const active = report?.blocks.find((block) => block.id === activeId) || null;
 
   const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport, undo?: { report: InstitutionReport; page: number; selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image" } } | null) => {
+    const current = reportRef.current;
+    if (!current) return;
+    const next = recipe(current);
+    reportRef.current = next;
+    editEpoch.current += 1;
+    dirtyRef.current = true;
     setPageUndo(undo === undefined ? null : undo);
-    setReport((current) => (current ? recipe(current) : current));
+    setReport(next);
     setDirty(true);
-    setSaveState((current) => (current === "conflict" ? current : "local"));
+    setSaveState((state) => (state === "conflict" ? state : "local"));
   }, []);
 
   const persist = useCallback(async () => {
-    if (!report || !canEdit || conflict) return;
-    const actor = user || auth.currentUser;
-    if (!actor) {
+    if (!reportRef.current || !canEdit || conflictRef.current) return;
+    if (saveFlight.current) {
+      saveQueued.current = true;
+      return;
+    }
+    if (!auth.currentUser) {
       await signInWithGoogle();
       if (!auth.currentUser) return;
     }
     const signedIn = auth.currentUser;
-    if (!signedIn) return;
+    if (!signedIn || !reportRef.current || conflictRef.current) return;
+    saveFlight.current = true;
     setSaveState("saving");
     setMessage("");
-    try {
-      let id = projectId;
-      let base = revision || 1;
-      let next = report;
-      if (!id) {
-        const pendingImages = reportHasLocalImages(report);
-        id = await createInstitutionProject({
-          uid: signedIn.uid,
-          ownerName: signedIn.displayName || signedIn.email || "Owner",
-          report: pendingImages ? reportWithoutLocalImages(report) : report,
-          templateId,
-          templateVersion,
-        });
-        setProjectId(id);
-        setRevision(1);
+    const applyIdentity = (result: CommitProjectSaveResult) => {
+      if (result.projectId && projectIdRef.current !== result.projectId) {
+        projectIdRef.current = result.projectId;
+        setProjectId(result.projectId);
+      }
+      if (result.created) {
         setRole("owner");
         setMembers({ [signedIn.uid]: { role: "owner", name: signedIn.displayName || "Owner" } });
-        if (!pendingImages) {
+      }
+      if (typeof result.revision === "number") {
+        revisionRef.current = result.revision;
+        setRevision(result.revision);
+      }
+    };
+    const keepLocal = (result: CommitProjectSaveResult) => {
+      const latest = reportRef.current;
+      if (!latest) return;
+      const next = mergeUploadedAssets(latest, result.snapshot, result.uploaded);
+      reportRef.current = next;
+      setReport(next);
+      dirtyRef.current = true;
+      setDirty(true);
+    };
+    try {
+      do {
+        saveQueued.current = false;
+        const snapshot = reportRef.current;
+        if (!snapshot || conflictRef.current) break;
+        if (!dirtyRef.current && projectIdRef.current) {
+          setSaveState("saved");
+          break;
+        }
+        setSaveState("saving");
+        const epoch = editEpoch.current;
+        const result = await commitProjectSave({
+          projectId: projectIdRef.current,
+          baseRevision: revisionRef.current || 1,
+          snapshot,
+          epoch,
+          readEpoch: () => editEpoch.current,
+          createProject: (next) =>
+            createInstitutionProject({
+              uid: signedIn.uid,
+              ownerName: signedIn.displayName || signedIn.email || "Owner",
+              report: next,
+              templateId,
+              templateVersion,
+            }),
+          materialize: materializeReportAssets,
+          writeProject: (id, baseRevision, next) => saveInstitutionProject({ projectId: id, uid: signedIn.uid, baseRevision, report: next }),
+        });
+        applyIdentity(result);
+        const editedDuringSave = editEpoch.current !== epoch;
+        if (result.status === "saved" && !editedDuringSave) {
+          reportRef.current = result.report;
+          setReport(result.report);
+          dirtyRef.current = false;
           setDirty(false);
           setSaveState("saved");
-          router.replace(`/projects/${id}`);
-          return;
+          setMessage("");
+          if (!initialProjectId && !urlReplaced.current) {
+            urlReplaced.current = true;
+            router.replace(`/projects/${result.projectId}`);
+          }
+          if (saveQueued.current || dirtyRef.current) continue;
+          break;
         }
-        next = await materializeReportAssets(id, report);
-        base = 1;
-      } else if (reportHasLocalImages(report)) {
-        next = await materializeReportAssets(id, report);
-      }
-      if (next !== report) setReport(next);
-      const saved = await saveInstitutionProject({ projectId: id, uid: signedIn.uid, baseRevision: base, report: next });
-      if (!saved.ok) {
-        if (saved.reason === "conflict") {
-          setConflict(saved.project || null);
+        keepLocal(result.status === "saved" ? { ...result, uploaded: result.report } : result);
+        if (result.status === "conflict") {
+          setConflict((result.project as StoredProject | undefined) || null);
           setSaveState("conflict");
-          return;
+          break;
         }
-        setSaveState("error");
-        setMessage(saved.reason === "forbidden" ? "You can view this project, but you cannot edit it." : "Could not save this project.");
-        return;
-      }
-      setRevision(saved.revision);
-      setDirty(false);
-      setSaveState("saved");
-      if (!projectId) router.replace(`/projects/${id}`);
+        if (result.status === "forbidden" || result.status === "error") {
+          setSaveState("error");
+          setMessage(result.message);
+          break;
+        }
+        setSaveState(saveQueued.current ? "saving" : "local");
+      } while (saveQueued.current);
     } catch (error) {
+      dirtyRef.current = true;
+      setDirty(true);
       setSaveState("error");
       setMessage(describeProjectSaveError(error));
+    } finally {
+      saveFlight.current = false;
     }
-  }, [canEdit, conflict, projectId, report, revision, router, signInWithGoogle, templateId, templateVersion, user]);
+  }, [canEdit, initialProjectId, router, signInWithGoogle, templateId, templateVersion]);
 
   useEffect(() => {
-    if (!dirty || !projectId || !user || !canEdit || conflict || saveState === "saving") return;
+    if (!dirty || !user || !canEdit || conflict || saveState === "saving") return;
     const timer = window.setTimeout(() => {
       void persist();
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [canEdit, conflict, dirty, persist, projectId, saveState, user]);
+  }, [canEdit, conflict, dirty, persist, saveState, user]);
 
   function updateBlock(id: string, patch: Partial<ReportBlock>) {
     mark((current) => ({
@@ -371,8 +434,9 @@ export default function ProjectEditor({
   }
 
   function placeBlock(block: ReportBlock, pageIndex: number, afterSelection: boolean) {
-    if (!report) return;
-    const next = insertReportBlock(report, pageIndex, block, afterSelection ? contentAnchor() : null);
+    const current = reportRef.current;
+    if (!current) return;
+    const next = insertReportBlock(current, pageIndex, block, afterSelection ? contentAnchor() : null);
     const laid = layoutReport(next);
     const found = laid.pages.findIndex((page) => page.placedBlockIds.includes(block.id) || page.images.some((image) => image.blockId === block.id));
     const page = found >= 0 ? found : pageIndex;
@@ -399,8 +463,8 @@ export default function ProjectEditor({
   }
 
   async function addImageFiles(files: File[], pageIndex: number, afterSelection: boolean) {
-    if (!report || !canEdit || !files.length) return;
-    let current = report;
+    if (!reportRef.current || !canEdit || !files.length) return;
+    let current = reportRef.current;
     let last: ReportBlock | null = null;
     let page = pageIndex;
     let rejected = false;
@@ -419,7 +483,7 @@ export default function ProjectEditor({
           rejected = true;
           continue;
         }
-        const size = await imageSize(src);
+        const size = fittedImageMm(current, pageIndex, afterSelection ? last?.id || contentAnchor() : null, await loadImagePixels(src));
         const block: ReportBlock = {
           id: newBlockId(),
           kind: "image",
@@ -451,7 +515,10 @@ export default function ProjectEditor({
 
   async function addCopiedImage(src: string, credit: string) {
     if (!canEdit || !src.startsWith("data:image/")) return;
-    const size = await imageSize(src);
+    const natural = await loadImagePixels(src);
+    const current = reportRef.current;
+    if (!current) return;
+    const size = fittedImageMm(current, selectedPage, contentAnchor(), natural);
     placeBlock(
       {
         id: newBlockId(),

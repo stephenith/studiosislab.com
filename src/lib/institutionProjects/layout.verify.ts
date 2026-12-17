@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { applyCropToBlock } from "./cropCommit";
+import { mergeUploadedAssets } from "./imageAssets";
+import { cappedImageMm, fittedImageMm, imageFrameLimits } from "./imageFit";
 import { exportReportPdfBytes } from "./exportPdf";
 import { blockSpansPages, clampBox, clampCrop, layoutReport, listMarker, placedTextFits, pointerToPageMm, sourceTextOfBlock } from "./layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "./pageActions";
@@ -288,6 +290,7 @@ const shortPage: InstitutionReport = {
 };
 const shortLayout = layoutReport(shortPage);
 assert.equal(shortLayout.pages[1]!.images.length, 0, "a tall image should move to the following page");
+assert.equal(shortPage.blocks.find((block) => block.id === "tall-chart")?.image?.heightMm, 400, "layout leaves a saved image's stored size unchanged");
 const shortCopy = duplicateReportPage(shortPage, 1);
 assert.ok(shortCopy, "a short page should duplicate");
 const shortCopyLayout = layoutReport(shortCopy!);
@@ -831,5 +834,118 @@ async function verifyPdf() {
 
   console.log(`layout.verify: pass (${layout.pages.length} pages, pdf ${pdfBytes} bytes)`);
 }
+
+function verifyImageFit() {
+  const limits = imageFrameLimits(DEFAULT_MARGINS_MM);
+  assert.equal(limits.maxWidthMm, 160);
+  assert.ok(limits.maxHeightMm >= 100 && limits.maxHeightMm <= 110, `height cap ${limits.maxHeightMm}`);
+  assert.equal(limits.minHeightMm, 40);
+
+  const phone = cappedImageMm(1170, 2532, DEFAULT_MARGINS_MM);
+  assert.ok(phone.heightMm <= limits.maxHeightMm + 0.05 && phone.heightMm >= 100, `phone height ${phone.heightMm}`);
+  assert.ok(phone.widthMm < 160, "a phone screenshot stays narrower than the width cap");
+  assert.ok(Math.abs(phone.widthMm / phone.heightMm - 1170 / 2532) < 0.02, "phone aspect is preserved");
+
+  const portrait = cappedImageMm(3024, 4032, DEFAULT_MARGINS_MM);
+  assert.ok(portrait.heightMm <= limits.maxHeightMm + 0.05);
+  assert.ok(Math.abs(portrait.widthMm / portrait.heightMm - 3024 / 4032) < 0.02);
+
+  const tiny = cappedImageMm(40, 20, DEFAULT_MARGINS_MM);
+  assert.ok(tiny.widthMm < 12 && tiny.heightMm < 7, "a small image is not upscaled");
+
+  const blank = createReportFromTemplate("blank");
+  let stacked = blank;
+  let afterId: string | null = blank.blocks[0]?.id || null;
+  const placedIds: string[] = [];
+  for (let index = 0; index < 3; index += 1) {
+    const size = fittedImageMm(stacked, 0, afterId, { widthPx: 3024, heightPx: 4032 });
+    assert.ok(size.heightMm <= limits.maxHeightMm + 0.05 && size.widthMm <= 160);
+    const id = `photo-${index}`;
+    stacked = insertReportBlock(stacked, 0, {
+      id,
+      kind: "image",
+      text: "",
+      image: { src: TINY_PNG, storagePath: null, widthMm: size.widthMm, heightMm: size.heightMm, alt: "Fictional portrait" },
+    }, afterId);
+    afterId = id;
+    placedIds.push(id);
+  }
+  const stackedLayout = layoutReport(stacked);
+  const pageOf = (id: string) => stackedLayout.pages.findIndex((page) => page.images.some((image) => image.blockId === id));
+  assert.equal(pageOf("photo-0"), pageOf("photo-1"), "the first portraits share the selected page");
+  assert.ok(pageOf("photo-2") <= pageOf("photo-0") + 1, "a third portrait continues by one page at most");
+  assert.equal(new Set(placedIds.map(pageOf)).size < placedIds.length, true, "images do not each open a page");
+  for (const id of placedIds) {
+    const block = stacked.blocks.find((item) => item.id === id);
+    const painted = stackedLayout.pages.flatMap((page) => page.images).find((image) => image.blockId === id);
+    assert.ok(block?.image && painted);
+    assert.equal(painted.widthMm, block.image.widthMm, `${id} width control matches the page`);
+    assert.equal(painted.heightMm, block.image.heightMm, `${id} height matches the page`);
+    const contentWidth = 210 - stacked.marginsMm.left - stacked.marginsMm.right;
+    assert.ok(Math.abs(painted.x - (stacked.marginsMm.left + (contentWidth - painted.widthMm) / 2)) < 0.2, `${id} stays centered`);
+  }
+
+  const legacy = shortReport([
+    { id: "lead", kind: "paragraph", text: "Saved fictional note." },
+    { id: "old", kind: "image", text: "", image: { src: TINY_PNG, storagePath: "projects/old/images/a", widthMm: 160, heightMm: 213, alt: "Saved portrait" } },
+  ]);
+  const legacyLaid = layoutReport(legacy);
+  const oldPainted = legacyLaid.pages.flatMap((page) => page.images).find((image) => image.blockId === "old");
+  assert.ok(oldPainted && oldPainted.heightMm > 180, "an older saved portrait keeps its stored height");
+
+  const crowded = shortReport([
+    { id: "lead", kind: "paragraph", text: "Saved fictional note." },
+    { id: "old", kind: "image", text: "", image: { src: TINY_PNG, storagePath: "projects/old/images/a", widthMm: 80, heightMm: 180, alt: "Saved chart" } },
+  ]);
+  const fitted = fittedImageMm(crowded, 0, "old", { widthPx: 3024, heightPx: 4032 });
+  assert.ok(fitted.heightMm < limits.maxHeightMm && fitted.heightMm >= limits.minHeightMm, `fitted into the remainder ${fitted.heightMm}`);
+  const withNew = insertReportBlock(crowded, 0, {
+    id: "new",
+    kind: "image",
+    text: "",
+    image: { src: TINY_PNG, storagePath: null, widthMm: fitted.widthMm, heightMm: fitted.heightMm, alt: "New fictional photo" },
+  }, "old");
+  const crowdedLayout = layoutReport(withNew);
+  const oldPage = crowdedLayout.pages.findIndex((page) => page.images.some((image) => image.blockId === "old"));
+  const newPage = crowdedLayout.pages.findIndex((page) => page.images.some((image) => image.blockId === "new"));
+  assert.equal(newPage, oldPage, "a readable remainder keeps the new image on the same page");
+  const oldStill = crowdedLayout.pages[oldPage]?.images.find((image) => image.blockId === "old");
+  assert.equal(oldStill?.heightMm, 180, "fitting a new image does not resize the saved one");
+
+  const dataUrl = "data:image/png;base64,AAAA";
+  const snapshot = shortReport([
+    { id: "img", kind: "image", text: "", image: { src: dataUrl, storagePath: null, widthMm: 40, heightMm: 30, alt: "Fictional photo" } },
+  ]);
+  const uploaded = {
+    ...snapshot,
+    blocks: snapshot.blocks.map((block) =>
+      block.id === "img" && block.image
+        ? { ...block, image: { ...block.image, src: "https://example.test/projects/p/images/a", storagePath: "projects/p/images/a" } }
+        : block,
+    ),
+  };
+  const cropped = {
+    ...snapshot,
+    title: "Newer title",
+    blocks: snapshot.blocks.map((block) =>
+      block.id === "img" && block.image ? { ...block, image: { ...block.image, crop: { x: 0, y: 0, width: 0.5, height: 0.5 } } } : block,
+    ),
+  };
+  const merged = mergeUploadedAssets(cropped, snapshot, uploaded);
+  assert.equal(merged.title, "Newer title");
+  assert.equal(merged.blocks[0]?.image?.src, "https://example.test/projects/p/images/a");
+  assert.equal(merged.blocks[0]?.image?.crop?.width, 0.5);
+  const replaced = {
+    ...snapshot,
+    blocks: snapshot.blocks.map((block) =>
+      block.id === "img" && block.image ? { ...block, image: { ...block.image, src: "data:image/png;base64,BBBB" } } : block,
+    ),
+  };
+  assert.equal(mergeUploadedAssets(replaced, snapshot, uploaded).blocks[0]?.image?.src, "data:image/png;base64,BBBB");
+  const removed = { ...snapshot, blocks: [] };
+  assert.equal(mergeUploadedAssets(removed, snapshot, uploaded).blocks.length, 0);
+}
+
+verifyImageFit();
 
 void verifyPdf();

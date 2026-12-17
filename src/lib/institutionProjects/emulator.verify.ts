@@ -81,9 +81,9 @@ async function main() {
   const editor = fs.readFileSync(path.join(process.cwd(), "src/components/institutionProjects/ProjectEditor.tsx"), "utf8");
   assert.match(editor, /Save a copy/);
   assert.match(editor, /Reload their version/);
-  assert.match(editor, /setConflict\(saved\.project \|\| null\)/);
-  const conflictBranch = editor.slice(editor.indexOf('saved.reason === "conflict"'), editor.indexOf('saved.reason === "conflict"') + 280);
-  assert.match(conflictBranch, /return;/);
+  assert.match(editor, /setConflict\(\(result\.project as StoredProject \| undefined\) \|\| null\)/);
+  const conflictBranch = editor.slice(editor.indexOf('result.status === "conflict"'), editor.indexOf('result.status === "conflict"') + 220);
+  assert.match(conflictBranch, /break;/);
   assert.equal(conflictBranch.includes("setReport"), false);
   console.log("PASS editor keeps unsaved text when a save conflicts");
 
@@ -264,7 +264,27 @@ async function privateCollections(testEnv: RulesTestEnvironment) {
   await assertFails(setDoc(doc(owner.firestore(), "rateLimits", "project-search-student-a"), { timestamps: [2] }));
 }
 
+function assertSingleProjectLookup() {
+  const source = fs.readFileSync(path.join(process.cwd(), "storage.rules"), "utf8");
+  const member = source.match(/function projectMember\(projectId\) \{([\s\S]*?)\n    \}/);
+  const editor = source.match(/function projectEditor\(projectId\) \{([\s\S]*?)\n    \}/);
+  assert.ok(member, "projectMember must read the project document once");
+  assert.ok(editor, "projectEditor must read the project document once");
+  assert.equal((member?.[1].match(/firestore\.get/g) || []).length, 1);
+  assert.equal((editor?.[1].match(/firestore\.get/g) || []).length, 1);
+  assert.equal(member?.[1].includes('role == "viewer"'), true);
+  assert.equal(editor?.[1].includes('role == "owner"') && editor?.[1].includes('role == "editor"'), true);
+  assert.equal(editor?.[1].includes("memberUids"), false);
+  assert.equal(source.includes("firestore.exists"), false);
+  assert.equal(source.includes("function projectDoc"), false);
+  assert.match(source, /image\/\(jpeg\|png\|webp\|gif\)/);
+  assert.match(source, /request\.resource\.size < 10 \* 1024 \* 1024/);
+  assert.match(source, /match \/users\/\{uid\}\/uploads\/\{assetId\}\/\{fileName=\*\*\}/);
+  assert.match(source, /allow create: if isOwner\(uid\) && isImageUpload\(\) && isAllowedSize\(\);/);
+}
+
 async function storageRules(testEnv: RulesTestEnvironment) {
+  assertSingleProjectLookup();
   await testEnv.clearFirestore();
   await testEnv.clearStorage();
   await testEnv.withSecurityRulesDisabled(async (context) => {
@@ -291,6 +311,9 @@ async function storageRules(testEnv: RulesTestEnvironment) {
   const readBack = await downloadObject(storageRef(viewer.storage(), "projects/images-1/images/logo.jpg"));
   assert.deepEqual(Array.from(readBack), Array.from(jpeg));
   await assertFails(uploadBytes(storageRef(viewer.storage(), "projects/images-1/images/viewer.jpg"), jpeg, { contentType: "image/jpeg" }));
+  await assertFails(uploadBytes(storageRef(stranger.storage(), "projects/images-1/images/stranger.jpg"), jpeg, { contentType: "image/jpeg" }));
+  const guest = testEnv.unauthenticatedContext();
+  await assertFails(uploadBytes(storageRef(guest.storage(), "projects/images-1/images/guest.jpg"), jpeg, { contentType: "image/jpeg" }));
   await assertFails(getDownloadURL(storageRef(stranger.storage(), "projects/images-1/images/logo.jpg")));
   await assertSucceeds(uploadBytes(storageRef(editor.storage(), "projects/images-1/images/editor.png"), jpeg, { contentType: "image/png" }));
   await assertFails(uploadBytes(storageRef(editor.storage(), "projects/images-1/images/mark.svg"), jpeg, { contentType: "image/svg+xml" }));

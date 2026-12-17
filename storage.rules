@@ -30,20 +30,17 @@ service firebase.storage {
       return /databases/(default)/documents/projects/$(projectId);
     }
 
-    function projectDoc(projectId) {
-      return firestore.get(projectPath(projectId)).data;
-    }
-
+    // One firestore.get per request. Role comes from members[uid] on that document.
     function projectMember(projectId) {
+      let role = firestore.get(projectPath(projectId)).data.members[request.auth.uid];
       return request.auth != null
-        && firestore.exists(projectPath(projectId))
-        && request.auth.uid in projectDoc(projectId).memberUids;
+        && (role == "owner" || role == "editor" || role == "viewer");
     }
 
     function projectEditor(projectId) {
-      return projectMember(projectId)
-        && (projectDoc(projectId).members[request.auth.uid] == "owner"
-          || projectDoc(projectId).members[request.auth.uid] == "editor");
+      let role = firestore.get(projectPath(projectId)).data.members[request.auth.uid];
+      return request.auth != null
+        && (role == "owner" || role == "editor");
     }
 
     function isReportImage() {

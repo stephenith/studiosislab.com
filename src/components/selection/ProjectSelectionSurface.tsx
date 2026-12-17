@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Crop } from "lucide-react";
 import { blockSpansPages, listMarker, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
+import { cssFontFamily } from "@/lib/institutionProjects/projectFonts";
 import type { ImageCrop } from "@/lib/institutionProjects/types";
 import { cropFractionsFromRects, mountSelectionSession } from "@/lib/selection/session";
 import type { SelectionItem, SelectionSession, SelectionText, SelectionToolbarChrome } from "@/lib/selection/contract";
@@ -21,9 +22,7 @@ function selectionList(lines: LaidLine[]): SelectionText["list"] | undefined {
 }
 
 function cssFont(font: string | undefined) {
-  if (font === "times") return '"Times New Roman", Times, serif';
-  if (font === "courier") return '"Courier New", Courier, monospace';
-  return "Helvetica, Arial, sans-serif";
+  return cssFontFamily(font);
 }
 
 export function projectSelectionItems(page: LaidPage, layout: ReportLayout, blockText: Record<string, string>): SelectionItem[] {

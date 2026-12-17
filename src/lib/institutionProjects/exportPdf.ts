@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { coverWaves, layoutReport, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "./layout";
+import { isProjectFontId, registerProjectFonts } from "./projectFonts";
 import type { InstitutionReport } from "./types";
 
 function rgbOf(color: string | undefined): [number, number, number] {
@@ -91,6 +92,12 @@ function drawImage(pdf: jsPDF, image: LaidImage) {
 
 export function renderLayoutToPdf(layout: ReportLayout): jsPDF {
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: false });
+  const fontIds = new Set<string>();
+  for (const page of layout.pages) {
+    for (const line of page.lines) if (isProjectFontId(line.fontFamily)) fontIds.add(line.fontFamily);
+    for (const item of page.overlays) if (item.kind === "line" && isProjectFontId(item.line.fontFamily)) fontIds.add(item.line.fontFamily);
+  }
+  registerProjectFonts(pdf, [...fontIds]);
   layout.pages.forEach((page, index) => {
     if (index > 0) pdf.addPage();
     drawCoverArt(pdf, page);

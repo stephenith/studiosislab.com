@@ -2,7 +2,20 @@ export type ProjectRole = "owner" | "editor" | "viewer";
 
 export type TextAlign = "left" | "center" | "right" | "justify";
 
-export type ReportFont = "helvetica" | "times" | "courier";
+export type ReportFont =
+  | "helvetica"
+  | "times"
+  | "courier"
+  | "lato"
+  | "poppins"
+  | "fira-sans"
+  | "pt-sans"
+  | "pt-serif"
+  | "crimson-text"
+  | "spectral"
+  | "space-mono"
+  | "courier-prime"
+  | "ibm-plex-mono";
 
 export type FontStyleName = "normal" | "bold" | "italic" | "bolditalic";
 

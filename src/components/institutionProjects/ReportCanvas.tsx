@@ -4,6 +4,7 @@ import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { CropCommit } from "@/lib/institutionProjects/cropCommit";
 import { blockSpansPages, clampCrop, coverWaves, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
+import { cssFontFamily } from "@/lib/institutionProjects/projectFonts";
 import { ProjectSelectionSurface, type ProjectCropActions } from "@/components/selection/ProjectSelectionSurface";
 import { SelectionToolbarActions } from "@/components/selection/SharedSelectionToolbar";
 
@@ -15,9 +16,7 @@ export type ObjectEdit =
 const PT_TO_MM = 25.4 / 72;
 
 function cssFont(font: string | undefined) {
-  if (font === "times") return '"Times New Roman", Times, serif';
-  if (font === "courier") return '"Courier New", Courier, monospace';
-  return "Helvetica, Arial, sans-serif";
+  return cssFontFamily(font);
 }
 
 function CoverWaves() {

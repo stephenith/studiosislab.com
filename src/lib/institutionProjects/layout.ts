@@ -12,6 +12,7 @@ import {
   type TextAlign,
   type TextPaint,
 } from "./types";
+import { ProjectFontPendingError, projectFontIdsIn, projectFontsReady, registerProjectFonts, resolveReportFont } from "./projectFonts";
 
 const PT_TO_MM = 25.4 / 72;
 
@@ -95,7 +96,7 @@ type Measure = {
 };
 
 export function blockFont(block: ReportBlock): ReportFont {
-  return block.fontFamily || "helvetica";
+  return resolveReportFont(block.fontFamily);
 }
 
 export function coverWaves(): CoverWave[] {
@@ -204,8 +205,9 @@ function paintStyle(paint: TextPaint | undefined, fallback: FontStyleName): Font
   return "normal";
 }
 
-export function createJsPdfMeasure(): { pdf: jsPDF; measure: Measure } {
+export function createJsPdfMeasure(fontIds: readonly string[] = []): { pdf: jsPDF; measure: Measure } {
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: false });
+  registerProjectFonts(pdf, fontIds);
   const measure: Measure = {
     width(text, sizePt, style, font = "helvetica") {
       pdf.setFont(font, style);
@@ -287,7 +289,10 @@ function laidLine(partial: Omit<LaidLine, "fontFamily" | "charSpaceMm" | "itemIn
   };
 }
 
-export function layoutReport(report: InstitutionReport, measure: Measure = createJsPdfMeasure().measure): ReportLayout {
+export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measure): ReportLayout {
+  const fontIds = projectFontIdsIn(report);
+  if (!projectFontsReady(fontIds)) throw new ProjectFontPendingError(fontIds);
+  const measure = suppliedMeasure ?? createJsPdfMeasure(fontIds).measure;
   const pageWidth = A4_MM.width;
   const pageHeight = A4_MM.height;
   const margins = report.marginsMm;
@@ -332,7 +337,7 @@ export function layoutReport(report: InstitutionReport, measure: Measure = creat
       const paint = meta?.paint;
       const usedSize = paint?.fontSizePt && paint.fontSizePt > 0 ? paint.fontSizePt : size;
       const usedStyle = paint ? paintStyle(paint, style) : style;
-      const usedFont = paint?.fontFamily || "helvetica";
+      const usedFont = resolveReportFont(paint?.fontFamily);
       const align = paint?.align || "center";
       const tracking = align === "justify" ? 0 : paint?.letterSpacingMm || 0;
       const spacing = paint?.lineSpacing && paint.lineSpacing > 0 ? paint.lineSpacing : 1.35;

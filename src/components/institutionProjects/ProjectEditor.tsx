@@ -11,6 +11,7 @@ import { applyCropToBlock, resizedImageFrame, shownImageSize } from "@/lib/insti
 import { embedReportImages } from "@/lib/institutionProjects/embedImages";
 import { exportReportPdf } from "@/lib/institutionProjects/exportPdf";
 import { layoutReport, listMarker, placedTextFits, type LaidImage, type LaidLine } from "@/lib/institutionProjects/layout";
+import { cssFontFamily, ensureProjectFonts, isProjectFontId, PROJECT_FONTS, projectFontIdsIn, projectFontLabel, projectFontsReady, resolveReportFont } from "@/lib/institutionProjects/projectFonts";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
 import {
@@ -61,6 +62,93 @@ function readFile(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+}
+
+const FONT_CHOICES: { id: ReportFont; label: string }[] = [
+  { id: "helvetica", label: "Helvetica" },
+  { id: "times", label: "Times" },
+  { id: "courier", label: "Courier" },
+  ...PROJECT_FONTS.map((font) => ({ id: font.id, label: font.label })),
+];
+
+function FontFamilyField({ value, disabled, onChange, onMouseDown }: { value: string; disabled: boolean; onChange: (font: ReportFont) => void; onMouseDown: () => void }) {
+  const resolved = resolveReportFont(value);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const shown = FONT_CHOICES.filter((font) => font.label.toLowerCase().includes(query.trim().toLowerCase()));
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: globalThis.MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  return (
+    <div ref={rootRef} className="relative">
+      <label className="block text-xs font-medium text-zinc-700">
+        Font
+        <input
+          aria-label="Font family"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls="project-font-list"
+          disabled={disabled}
+          value={open ? query : projectFontLabel(resolved)}
+          onFocus={() => {
+            setOpen(true);
+            setQuery("");
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setOpen(false);
+              setQuery("");
+            }
+            if (event.key === "Enter" && shown[0]) {
+              event.preventDefault();
+              setOpen(false);
+              setQuery("");
+              onChange(shown[0].id);
+            }
+          }}
+          onMouseDown={onMouseDown}
+          onBlur={() => setOpen(false)}
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
+        />
+      </label>
+      {open ? (
+        <ul id="project-font-list" role="listbox" aria-label="Font family" className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-lg">
+          {shown.map((font) => (
+            <li key={font.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={font.id === resolved}
+                className={`block w-full px-2 py-1.5 text-left text-sm hover:bg-zinc-50 ${font.id === resolved ? "bg-green-50" : ""}`}
+                onMouseDown={(event) => {
+                  onMouseDown();
+                  event.preventDefault();
+                }}
+                onClick={() => {
+                  setOpen(false);
+                  setQuery("");
+                  onChange(font.id);
+                }}
+              >
+                {font.label}
+              </button>
+            </li>
+          ))}
+          {shown.length === 0 ? <li className="px-2 py-1.5 text-sm text-zinc-500">No matching fonts</li> : null}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 function imageSize(src: string): Promise<{ widthMm: number; heightMm: number }> {
@@ -204,7 +292,28 @@ export default function ProjectEditor({
     };
   }, [insertMenu]);
 
-  const layout = useMemo(() => (report ? layoutReport(report) : null), [report]);
+  const fontKey = report ? projectFontIdsIn(report).join(",") : "";
+  const [fontEpoch, setFontEpoch] = useState(0);
+  const [fontError, setFontError] = useState("");
+  const fontChoice = useRef(0);
+  useEffect(() => {
+    const ids = fontKey ? fontKey.split(",").filter(Boolean) : [];
+    if (!ids.length || projectFontsReady(ids)) return;
+    let cancel = false;
+    setFontError("");
+    ensureProjectFonts(ids)
+      .then(() => {
+        if (!cancel) setFontEpoch((value) => value + 1);
+      })
+      .catch((error: unknown) => {
+        if (!cancel) setFontError(error instanceof Error ? error.message : "Could not load the selected font.");
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [fontKey]);
+  const fontsReady = fontKey === "" || projectFontsReady(fontKey.split(",").filter(Boolean));
+  const layout = useMemo(() => (report && fontsReady ? layoutReport(report) : null), [report, fontsReady, fontEpoch]);
   const active = report?.blocks.find((block) => block.id === activeId) || null;
 
   const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport, undo?: { report: InstitutionReport; page: number; selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image" } } | null) => {
@@ -462,6 +571,7 @@ export default function ProjectEditor({
     setMessage("");
     try {
       const embedded = await embedReportImages(report);
+      await ensureProjectFonts(projectFontIdsIn(embedded));
       const blob = exportReportPdf(embedded);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -566,7 +676,7 @@ export default function ProjectEditor({
     const top = Math.min(...lines.map((line) => line.y - line.fontSizePt * PT_TO_MM));
     const right = Math.max(...lines.map((line) => line.x + Math.max(line.widthMm, line.frameWidthMm || 0)));
     const bottom = Math.max(...lines.map((line) => line.y + line.fontSizePt * PT_TO_MM * ((line.lineSpacing || spacing) - 1)));
-    const fontFamily = sample.fontFamily === "times" ? '"Times New Roman", Times, serif' : sample.fontFamily === "courier" ? '"Courier New", Courier, monospace' : "Helvetica, Arial, sans-serif";
+    const fontFamily = cssFontFamily(sample.fontFamily);
     const fontWeight = sample.fontStyle === "bold" || sample.fontStyle === "bolditalic" ? 700 : 400;
     const fontStyle = sample.fontStyle === "italic" || sample.fontStyle === "bolditalic" ? "italic" : "normal";
     return (
@@ -865,6 +975,18 @@ export default function ProjectEditor({
     return next;
   }
 
+  async function chooseFont(font: ReportFont) {
+    const choice = ++fontChoice.current;
+    try {
+      if (isProjectFontId(font)) await ensureProjectFonts([font]);
+      if (choice !== fontChoice.current) return;
+      applyPaint({ fontFamily: font }, true);
+    } catch (error) {
+      if (choice !== fontChoice.current) return;
+      setMessage(error instanceof Error ? error.message : "Could not load that font.");
+    }
+  }
+
   function applyPaint(patch: TextPaint, restore = false) {
     const paint = normalizedPaint(patch);
     rememberCaret();
@@ -1122,14 +1244,7 @@ export default function ProjectEditor({
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-zinc-900">Text</h2>
         <p className="text-xs text-zinc-500">{body ? "Formatting applies to this whole text block." : "Formatting applies to this whole cover field."}</p>
-        <label className="block text-xs font-medium text-zinc-700">
-          Font
-          <select aria-label="Font family" disabled={!canEdit} value={fontFamily} onMouseDown={rememberCaret} onChange={(event) => applyPaint({ fontFamily: event.target.value as ReportFont }, true)} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
-            <option value="helvetica">Helvetica</option>
-            <option value="times">Times</option>
-            <option value="courier">Courier</option>
-          </select>
-        </label>
+        <FontFamilyField key={body?.id || coverKey || "font"} value={fontFamily} disabled={!canEdit} onMouseDown={rememberCaret} onChange={(font) => void chooseFont(font)} />
         <div>
           <p className="text-xs font-medium text-zinc-700">Size</p>
           <div className="mt-1 flex items-center gap-1">
@@ -1371,6 +1486,7 @@ export default function ProjectEditor({
         ) : null}
         {initialProjectId && authReady && !user ? <p className="mt-3 text-sm text-zinc-600">Sign in to open a saved project.</p> : null}
         {loadError ? <p className="mt-3 text-sm text-red-700">{loadError}</p> : null}
+        {report && !layout ? <p className="mt-3 text-sm text-zinc-700">{fontError || "Loading font…"}</p> : null}
         {message ? <p className="mt-3 text-sm text-zinc-700">{message}</p> : null}
         {conflict ? (
           <div className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-zinc-800">

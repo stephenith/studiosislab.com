@@ -113,11 +113,7 @@ export default function ProjectEditor({
   const [revision, setRevision] = useState<number | null>(initialProjectId ? null : null);
   const [role, setRole] = useState<ProjectRole | null>(initialProjectId ? null : "owner");
   const [members, setMembers] = useState<Record<string, { role: ProjectRole; name: string }>>({});
-  const initialTextId =
-    !initialProjectId && templateId === "blank"
-      ? initialReport?.blocks.find((block) => block.kind === "paragraph" || block.kind === "heading" || block.kind === "list")?.id || null
-      : null;
-  const [activeId, setActiveId] = useState<string | null>(initialTextId);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [coverKey, setCoverKey] = useState<string | null>(null);
   const caretRef = useRef<{ start: number; end: number; fragment: string } | null>(null);
   const [anchorId, setAnchorId] = useState<string | null>(initialReport?.blocks.find((block) => block.kind !== "pageBreak")?.id || null);
@@ -137,7 +133,7 @@ export default function ProjectEditor({
   const cropActionsRef = useRef<ProjectCropActions | null>(null);
   const groupIdsRef = useRef<string[] | null>(null);
   const [reselectIds, setReselectIds] = useState<string[] | null>(null);
-  const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">(initialTextId ? "text" : "page");
+  const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">("page");
   const [pageUndo, setPageUndo] = useState<{
     report: InstitutionReport;
     page: number;
@@ -199,16 +195,6 @@ export default function ProjectEditor({
       cancelled = true;
     };
   }, [initialProjectId, user]);
-
-  useEffect(() => {
-    if (!initialTextId || window.matchMedia("(max-width: 1023px)").matches) return;
-    const timer = window.setTimeout(() => {
-      const node = scrollerRef.current?.querySelector<HTMLTextAreaElement>(`[data-fragment="${CSS.escape(`block:${initialTextId}:0`)}"]`);
-      node?.focus();
-      if (node) node.setSelectionRange(0, node.value.length);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [initialTextId]);
 
   useEffect(() => {
     const prevent = (event: globalThis.DragEvent) => {

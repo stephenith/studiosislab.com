@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
+import FestiveNamasteHat from "@/components/home/FestiveNamasteHat";
 
 export default function NamasteWorld() {
   const reduceMotion = useReducedMotion();
@@ -8,7 +9,7 @@ export default function NamasteWorld() {
   return (
     <div className="mb-4 mt-1 flex w-full flex-col items-center px-2">
       <motion.p
-        className="text-center text-sm font-medium tracking-tight text-zinc-600 sm:text-base"
+        className="relative text-center text-sm font-medium tracking-tight text-zinc-600 sm:text-base"
         initial={{ opacity: reduceMotion ? 1 : 0, y: reduceMotion ? 0 : 5 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{
@@ -17,6 +18,7 @@ export default function NamasteWorld() {
           delay: reduceMotion ? 0 : 0.06,
         }}
       >
+        <FestiveNamasteHat />
         Namaste World!
       </motion.p>
       <svg

@@ -30,6 +30,13 @@ assert.doesNotMatch(page, /min-h-\[calc\(100dvh-6rem\)\] flex-col">\s*<HeroSecti
 
 const hero = read("src/components/HeroSection.tsx");
 assert.match(hero, /Namaste World!|NamasteWorld/);
+const greeting = read("src/components/home/NamasteWorld.tsx");
+assert.match(greeting, /Namaste World!/);
+assert.match(greeting, /FestiveNamasteHat/);
+const hat = read("src/components/home/FestiveNamasteHat.tsx");
+assert.match(hat, /aria-hidden="true"/);
+assert.match(hat, /pointer-events-none/);
+assert.equal(hat.includes("http://") || hat.includes("https://"), false);
 assert.match(hero, /Create/);
 assert.match(hero, /Docs/);
 assert.match(hero, /for FREE\./);

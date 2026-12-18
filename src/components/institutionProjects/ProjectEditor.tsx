@@ -65,6 +65,8 @@ const primary =
   "inline-flex items-center justify-center rounded-xl bg-[#338D11] px-3 py-2 text-sm font-medium text-white hover:bg-[#2C7A0E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50";
 const quiet =
   "inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50";
+const insert =
+  "inline-flex items-center justify-center rounded-xl border border-black bg-black px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50";
 const icon =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-40";
 const iconOn = `${icon} bg-green-50 text-[#14532d]`;
@@ -1586,10 +1588,10 @@ export default function ProjectEditor({
           <>
             <div className="mt-2 flex shrink-0 flex-wrap items-center gap-1 border-b border-zinc-200 pb-2" role="toolbar" aria-label="Formatting">
               <div ref={insertMenuRef} className="relative flex flex-wrap items-center gap-1">
-                <button type="button" className={quiet} disabled={!canEdit} aria-expanded={insertMenu === "text"} aria-haspopup="menu" onClick={() => setInsertMenu((current) => (current === "text" ? null : "text"))}>
+                <button type="button" className={insert} disabled={!canEdit} aria-expanded={insertMenu === "text"} aria-haspopup="menu" onClick={() => setInsertMenu((current) => (current === "text" ? null : "text"))}>
                   Add Text
                 </button>
-                <button type="button" className={quiet} disabled={!canEdit} aria-expanded={insertMenu === "image"} aria-haspopup="dialog" onClick={() => setInsertMenu((current) => (current === "image" ? null : "image"))}>
+                <button type="button" className={insert} disabled={!canEdit} aria-expanded={insertMenu === "image"} aria-haspopup="dialog" onClick={() => setInsertMenu((current) => (current === "image" ? null : "image"))}>
                   Add Image
                 </button>
                 {insertMenu === "text" ? <TextInsertMenu onChoose={addTextFormat} /> : null}

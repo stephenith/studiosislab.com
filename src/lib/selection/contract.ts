@@ -69,6 +69,8 @@ export type SelectionToolbarChrome = {
   top: number;
   kind: "text" | "image";
   id: string;
+  /** Set for an Institution Projects group of two or more canvas objects. */
+  ids?: string[];
 };
 
 export type SelectionSessionOptions = {
@@ -83,6 +85,8 @@ export type SelectionSessionOptions = {
   allowTextRotation: boolean;
   items?: SelectionItem[];
   onSelect?: (id: string | null) => void;
+  /** Institution Projects group selection. Resume does not pass this. */
+  onSelectIds?: (ids: string[] | null) => void;
   /** A click that missed every session object. Return true when the host handled it. */
   onMiss?: (point: { x: number; y: number }) => boolean;
   onTransform?: (edit: SelectionTransform) => void;
@@ -114,5 +118,7 @@ export type SelectionSession = {
   endCrop(restoreSelection: boolean): void;
   cancelCrop(): void;
   resize(width: number, height: number): void;
+  /** Restore a group selection after Undo. No-op until every id is on the canvas. */
+  selectIds(ids: string[]): void;
   destroy(): void;
 };

@@ -124,6 +124,9 @@ export default function ReportCanvas({
   onDuplicatePage,
   onDuplicateSelection,
   onDeleteSelection,
+  onGroupSelect,
+  reselectIds,
+  onReselectApplied,
   onCoverValue,
   renderEditor,
   dropPage,
@@ -148,6 +151,9 @@ export default function ReportCanvas({
   onDuplicatePage: () => void;
   onDuplicateSelection: () => void;
   onDeleteSelection: () => void;
+  onGroupSelect?: (ids: string[] | null) => void;
+  reselectIds?: string[] | null;
+  onReselectApplied?: () => void;
   onCoverValue: (selectKey: string, value: string) => void;
   renderEditor?: (pageIndex: number) => ReactNode;
   dropPage?: number | null;
@@ -180,6 +186,9 @@ export default function ReportCanvas({
             onDuplicatePage={onDuplicatePage}
             onDuplicateSelection={onDuplicateSelection}
             onDeleteSelection={onDeleteSelection}
+            onGroupSelect={onGroupSelect}
+            reselectIds={page.index === selectedPage ? reselectIds : null}
+            onReselectApplied={onReselectApplied}
             onCoverValue={onCoverValue}
             activeEditor={editor}
             dropTarget={dropPage === page.index}
@@ -213,6 +222,9 @@ function ScaledPage({
   onDuplicatePage,
   onDuplicateSelection,
   onDeleteSelection,
+  onGroupSelect,
+  reselectIds,
+  onReselectApplied,
   onCoverValue,
   activeEditor,
   dropTarget,
@@ -239,6 +251,9 @@ function ScaledPage({
   onDuplicatePage: () => void;
   onDuplicateSelection: () => void;
   onDeleteSelection: () => void;
+  onGroupSelect?: (ids: string[] | null) => void;
+  reselectIds?: string[] | null;
+  onReselectApplied?: () => void;
   onCoverValue: (selectKey: string, value: string) => void;
   activeEditor?: ReactNode;
   dropTarget?: boolean;
@@ -455,6 +470,9 @@ function ScaledPage({
             onText={onSessionText}
             onDuplicate={onDuplicateSelection}
             onDelete={onDeleteSelection}
+            onGroupSelect={onGroupSelect}
+            reselectIds={reselectIds}
+            onReselectApplied={onReselectApplied}
             cropActionsRef={cropActionsRef}
             onCroppingChange={onCroppingChange}
           />

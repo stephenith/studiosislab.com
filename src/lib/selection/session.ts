@@ -1,4 +1,4 @@
-import { Canvas, FabricImage, Textbox } from "fabric";
+import { ActiveSelection, Canvas, FabricImage, Textbox } from "fabric";
 import type { SelectionItem, SelectionSession, SelectionSessionOptions, SelectionToolbarChrome } from "./contract";
 import { createCropController, type CropSessionState } from "./cropController";
 import { applySharedImagePolicy, applySharedTextPolicy, selectionCanvasDefaults } from "./policy";
@@ -28,6 +28,8 @@ type AnyObject = {
   setCoords?: () => void;
   getOriginalSize?: () => { width: number; height: number };
   getBoundingRect?: (absolute?: boolean, calculate?: boolean) => { left: number; top: number; width: number; height: number };
+  getObjects?: () => AnyObject[];
+  isType?: (name: string) => boolean;
   on?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
   off?: (name: string, handler: (event?: { target?: unknown }) => void) => void;
 };
@@ -95,15 +97,30 @@ function sceneBox(obj: AnyObject) {
   };
 }
 
+/** Ids of an ActiveSelection with at least two members. A text box in editing mode is not a group. */
+export function selectionGroupIds(active: { type?: string; isEditing?: boolean; isType?: (name: string) => boolean; getObjects?: () => Array<{ selectionId?: string; isEditing?: boolean }> } | null | undefined): string[] | null {
+  if (!active || active.isEditing) return null;
+  const type = String(active.type || "").toLowerCase();
+  const grouped = type === "activeselection" || active.isType?.("ActiveSelection") === true;
+  if (!grouped) return null;
+  const members = active.getObjects?.() || [];
+  if (members.some((item) => item.isEditing)) return null;
+  const ids = members.map((item) => item.selectionId).filter((id): id is string => Boolean(id));
+  return ids.length >= 2 ? ids : null;
+}
+
 function publishChrome(canvas: Canvas, onChrome?: (chrome: SelectionToolbarChrome | null) => void) {
   if (!onChrome) return;
   const active = canvas.getActiveObject() as AnyObject | undefined;
-  const id = active?.selectionId;
-  if (!active || !id || !active.selectionKind) {
+  const groupIds = selectionGroupIds(active);
+  const id = groupIds ? groupIds[0] : active?.selectionId;
+  const kind = groupIds ? "text" : active?.selectionKind;
+  if (!active || !id || !kind) {
     onChrome(null);
     return;
   }
-  const box = sceneBox(active);
+  const bounds = groupIds ? active.getBoundingRect?.() : undefined;
+  const box = bounds ? { x: bounds.left, y: bounds.top, width: bounds.width } : sceneBox(active);
   const element = canvas.getElement?.() || (canvas as Canvas & { lowerCanvasEl?: HTMLCanvasElement }).lowerCanvasEl;
   if (!element) {
     onChrome(null);
@@ -124,7 +141,7 @@ function publishChrome(canvas: Canvas, onChrome?: (chrome: SelectionToolbarChrom
     scrollLeft: 0,
     scrollTop: 0,
   });
-  onChrome({ left: anchor.left, top: anchor.top, kind: active.selectionKind, id });
+  onChrome({ left: anchor.left, top: anchor.top, kind, id, ...(groupIds ? { ids: groupIds } : {}) });
 }
 
 /**
@@ -159,7 +176,9 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
   const onCreated = () => {
     options.onSelectionCreated?.();
     const active = canvas.getActiveObject() as AnyObject | undefined;
-    if (active?.selectionId) options.onSelect?.(active.selectionId);
+    const groupIds = selectionGroupIds(active);
+    if (groupIds) options.onSelectIds?.(groupIds);
+    else if (active?.selectionId) options.onSelect?.(active.selectionId);
     publishChrome(canvas, options.onChrome);
   };
   let cropOpening = false;
@@ -196,7 +215,12 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
     }
     options.onSelectionUpdated?.();
     const active = canvas.getActiveObject() as AnyObject | undefined;
-    options.onSelect?.(active?.selectionId || null);
+    const groupIds = selectionGroupIds(active);
+    if (groupIds) options.onSelectIds?.(groupIds);
+    else {
+      options.onSelectIds?.(null);
+      options.onSelect?.(active?.selectionId || null);
+    }
     publishChrome(canvas, options.onChrome);
   };
   let missed: { x: number; y: number } | null = null;
@@ -222,6 +246,7 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
     missed = null;
     options.onSelectionCleared?.();
     if (owned) {
+      options.onSelectIds?.(null);
       options.onSelect?.(null);
       options.onChrome?.(null);
     }
@@ -484,6 +509,21 @@ export function mountSelectionSession(options: SelectionSessionOptions): Selecti
       crop.end(true);
       options.onCropping?.(false);
       publishChrome(canvas, options.onChrome);
+    },
+    selectIds(ids: string[]) {
+      let tries = 0;
+      const attempt = () => {
+        if (disposed) return;
+        const members = ids.map((id) => objects.get(id)).filter((item): item is AnyObject => Boolean(item));
+        if (members.length === ids.length && members.length >= 2) {
+          const selection = new ActiveSelection(members as never[], { canvas });
+          canvas.setActiveObject(selection);
+          canvas.requestRenderAll();
+          return;
+        }
+        if (tries++ < 20) window.setTimeout(attempt, 50);
+      };
+      attempt();
     },
     resize(width: number, height: number) {
       const zoom = width / Math.max(1, options.width || 210);

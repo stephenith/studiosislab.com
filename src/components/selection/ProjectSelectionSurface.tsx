@@ -98,6 +98,9 @@ export function ProjectSelectionSurface({
   onText,
   onDuplicate,
   onDelete,
+  onGroupSelect,
+  reselectIds,
+  onReselectApplied,
   cropActionsRef,
   onCroppingChange,
 }: {
@@ -111,6 +114,9 @@ export function ProjectSelectionSurface({
   onText: (blockId: string, text: string) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onGroupSelect?: (ids: string[] | null) => void;
+  reselectIds?: string[] | null;
+  onReselectApplied?: () => void;
   cropActionsRef?: { current: ProjectCropActions | null };
   onCroppingChange?: (active: boolean) => void;
 }) {
@@ -127,6 +133,8 @@ export function ProjectSelectionSurface({
   const textRef = useRef(onText);
   const duplicateRef = useRef(onDuplicate);
   const deleteRef = useRef(onDelete);
+  const groupRef = useRef(onGroupSelect);
+  const reselectAppliedRef = useRef(onReselectApplied);
   const selectLineRef = useRef(onSelectLine);
   const selectImageRef = useRef(onSelectImage);
   const selectPageRef = useRef(onSelectPage);
@@ -134,6 +142,8 @@ export function ProjectSelectionSurface({
   textRef.current = onText;
   duplicateRef.current = onDuplicate;
   deleteRef.current = onDelete;
+  groupRef.current = onGroupSelect;
+  reselectAppliedRef.current = onReselectApplied;
   selectLineRef.current = onSelectLine;
   selectImageRef.current = onSelectImage;
   selectPageRef.current = onSelectPage;
@@ -155,6 +165,9 @@ export function ProjectSelectionSurface({
       allowTextRotation: false,
       onChrome: (next) => { if (!disposed) setChrome(next); },
       onCropping: (active) => { if (!disposed) setCropping(active); },
+      onSelectIds: (ids) => {
+        groupRef.current?.(ids && ids.length >= 2 ? ids : null);
+      },
       onSelect: (id) => {
         const current = pageRef.current;
         if (!id) {
@@ -229,8 +242,14 @@ export function ProjectSelectionSurface({
   }, [page.index]);
 
   useEffect(() => {
-    sessionRef.current?.update(projectSelectionItems(page, layout, blockText));
-  }, [blockText, layout, page]);
+    const session = sessionRef.current;
+    if (!session) return;
+    session.update(projectSelectionItems(page, layout, blockText));
+    if (reselectIds && reselectIds.length >= 2) {
+      session.selectIds(reselectIds);
+      reselectAppliedRef.current?.();
+    }
+  }, [blockText, layout, page, reselectIds]);
 
   useEffect(() => {
     const holder = actionsHolderRef.current;
@@ -282,11 +301,11 @@ export function ProjectSelectionSurface({
         <SharedSelectionToolbar
           left={chrome.left}
           top={chrome.top}
-          duplicateLabel={chrome.kind === "image" ? "Duplicate image" : "Duplicate text"}
-          deleteLabel={chrome.kind === "image" ? "Delete image" : "Delete text"}
+          duplicateLabel={(chrome.ids?.length || 0) >= 2 ? "Duplicate selection" : chrome.kind === "image" ? "Duplicate image" : "Duplicate text"}
+          deleteLabel={(chrome.ids?.length || 0) >= 2 ? "Delete selection" : chrome.kind === "image" ? "Delete image" : "Delete text"}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
-          after={chrome.kind === "image" && !cropping ? (
+          after={chrome.kind === "image" && !(chrome.ids && chrome.ids.length >= 2) && !cropping ? (
             <button type="button" className={cropAction} aria-label="Crop image" onMouseDown={(event) => event.preventDefault()} onClick={() => sessionRef.current?.beginCrop()}>
               <Crop size={14} aria-hidden="true" /> Crop
             </button>

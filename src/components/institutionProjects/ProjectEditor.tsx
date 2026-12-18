@@ -29,6 +29,7 @@ import {
   variantFor,
 } from "@/lib/institutionProjects/projectFonts";
 import { BORDER_THICKNESS_MM, DEFAULT_PAGE_CHROME, PAGE_BORDER_STYLES, pageChromeForEdit, pageChromeForToggle } from "@/lib/institutionProjects/pageChrome";
+import { deleteSelectedBlocks, duplicateSelectedBlocks, type GroupFrame } from "@/lib/institutionProjects/groupActions";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
 import { commitProjectSave, type CommitProjectSaveResult } from "@/lib/institutionProjects/projectSave";
@@ -134,11 +135,13 @@ export default function ProjectEditor({
   const [imageCropping, setImageCropping] = useState(false);
   const [spacingReset, setSpacingReset] = useState(0);
   const cropActionsRef = useRef<ProjectCropActions | null>(null);
+  const groupIdsRef = useRef<string[] | null>(null);
+  const [reselectIds, setReselectIds] = useState<string[] | null>(null);
   const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">(initialTextId ? "text" : "page");
   const [pageUndo, setPageUndo] = useState<{
     report: InstitutionReport;
     page: number;
-    selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image" };
+    selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image"; groupIds?: string[] };
   } | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const suppressScrollRef = useRef(false);
@@ -260,7 +263,7 @@ export default function ProjectEditor({
   const layout = useMemo(() => (report && fontsReady ? layoutReport(report) : null), [report, fontsReady, fontEpoch]);
   const active = report?.blocks.find((block) => block.id === activeId) || null;
 
-  const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport, undo?: { report: InstitutionReport; page: number; selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image" } } | null) => {
+  const mark = useCallback((recipe: (current: InstitutionReport) => InstitutionReport, undo?: { report: InstitutionReport; page: number; selection?: { activeId: string | null; coverKey: string | null; panel: "page" | "cover" | "text" | "image"; groupIds?: string[] } } | null) => {
     const current = reportRef.current;
     if (!current) return;
     const next = recipe(current);
@@ -859,10 +862,21 @@ export default function ProjectEditor({
     mark(() => point.report, null);
     setSelectedPage(page);
     if (point.selection) {
-      setActiveId(point.selection.activeId);
-      setCoverKey(point.selection.coverKey);
-      setPanel(point.selection.panel);
+      const ids = point.selection.groupIds;
+      if (ids && ids.length >= 2) {
+        groupIdsRef.current = ids;
+        setReselectIds(ids);
+        setActiveId(null);
+        setCoverKey(null);
+        setPanel("page");
+      } else {
+        clearGroup();
+        setActiveId(point.selection.activeId);
+        setCoverKey(point.selection.coverKey);
+        setPanel(point.selection.panel);
+      }
     } else {
+      clearGroup();
       setPanel("page");
       setActiveId(null);
       setCoverKey(null);
@@ -1077,7 +1091,71 @@ export default function ProjectEditor({
     });
   }
 
+  function clearGroup() {
+    groupIdsRef.current = null;
+    setReselectIds(null);
+  }
+
+  function rememberGroup(ids: string[] | null) {
+    groupIdsRef.current = ids && ids.length >= 2 ? ids : null;
+    if (!groupIdsRef.current) return;
+    setActiveId(null);
+    setCoverKey(null);
+    setPanel("page");
+  }
+
+  function groupFrames(ids: string[]): GroupFrame[] {
+    const page = layout?.pages[selectedPage];
+    if (!page) return [];
+    const frames: GroupFrame[] = [];
+    for (const id of ids) {
+      const lines = page.lines.filter((line) => line.blockId === id && line.selectKey === `block:${id}`);
+      if (lines.length) {
+        const wrap = Math.max(...lines.map((item) => item.wrapWidthMm || item.frameWidthMm || item.widthMm));
+        const left = Math.min(...lines.map((item) => {
+          if (item.align === "center") return item.x - (wrap - item.widthMm) / 2;
+          if (item.align === "right") return item.x + item.widthMm - wrap;
+          return item.x;
+        }));
+        const top = Math.min(...lines.map((item) => item.y - item.fontSizePt * (25.4 / 72)));
+        const height = lines.reduce((sum, item) => sum + item.fontSizePt * (25.4 / 72) * (item.lineSpacing || 1.35), 0);
+        frames.push({ id, x: left, y: top, width: Math.max(8, wrap), height: Math.max(4, height) });
+        continue;
+      }
+      const image = page.images.find((item) => item.blockId === id);
+      if (image) frames.push({ id, x: image.x, y: image.y, width: image.widthMm, height: image.heightMm });
+    }
+    return frames;
+  }
+
+  function deleteGroup(ids: string[]) {
+    if (!canEdit || !report || ids.length < 2) return;
+    const before = report;
+    mark(() => deleteSelectedBlocks(before, ids), { report: before, page: selectedPage, selection: { activeId: null, coverKey: null, panel: "page", groupIds: ids } });
+    clearGroup();
+    setActiveId(null);
+    setCoverKey(null);
+    setPanel("page");
+  }
+
+  function duplicateGroup(ids: string[]) {
+    if (!canEdit || !report || ids.length < 2) return;
+    const result = duplicateSelectedBlocks(report, groupFrames(ids), selectedPage);
+    if (!result) return;
+    mark(() => result.report, { report, page: selectedPage, selection: { activeId: null, coverKey: null, panel: "page", groupIds: ids } });
+    groupIdsRef.current = result.ids;
+    setReselectIds(result.ids);
+    setActiveId(null);
+    setCoverKey(null);
+    setPanel("page");
+  }
+
   function duplicateSelection() {
+    const grouped = groupIdsRef.current;
+    if (grouped && grouped.length >= 2) {
+      duplicateGroup(grouped);
+      return;
+    }
     if (coverKey?.startsWith("logo:")) return;
     if (active?.kind === "image") {
       duplicateImage();
@@ -1115,6 +1193,11 @@ export default function ProjectEditor({
   }
 
   function deleteSelection() {
+    const grouped = groupIdsRef.current;
+    if (grouped && grouped.length >= 2) {
+      deleteGroup(grouped);
+      return;
+    }
     if (active?.kind === "image") {
       deleteImage();
       return;
@@ -1173,6 +1256,7 @@ export default function ProjectEditor({
 
   function selectLine(line: LaidLine, pageIndex: number) {
     setSelectedPage(pageIndex);
+    clearGroup();
     if (!canEdit || !line.selectKey || line.blockId === "page-number") {
       setActiveId(null);
       setCoverKey(null);
@@ -1195,6 +1279,7 @@ export default function ProjectEditor({
   }
 
   function selectImage(image: LaidImage, pageIndex: number) {
+    clearGroup();
     setSelectedPage(pageIndex);
     if (!canEdit) {
       setActiveId(null);
@@ -1216,6 +1301,7 @@ export default function ProjectEditor({
   }
 
   function selectPage(pageIndex: number) {
+    clearGroup();
     setSelectedPage(pageIndex);
     setActiveId(null);
     setCoverKey(null);
@@ -1678,6 +1764,9 @@ export default function ProjectEditor({
                   onSelectPage={selectPage}
                   onDuplicateSelection={duplicateSelection}
                   onDeleteSelection={deleteSelection}
+                  onGroupSelect={rememberGroup}
+                  reselectIds={reselectIds}
+                  onReselectApplied={() => setReselectIds(null)}
                   onCoverValue={coverValueChange}
                   onCommitObject={commitObject}
                   blockText={Object.fromEntries((report?.blocks || []).map((block) => [block.id, block.text]))}

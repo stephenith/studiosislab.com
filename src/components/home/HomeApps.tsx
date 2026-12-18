@@ -47,7 +47,7 @@ const APPS = [
     surface: "home_app_prompts",
     title: "AI Prompt Library",
     description: "Ready AI prompts for all your needs.",
-    icon: "/dock/prompts.svg",
+    icon: "/dock/prompts.webp",
     tint: "bg-indigo-50",
   },
   {

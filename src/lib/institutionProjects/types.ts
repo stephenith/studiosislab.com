@@ -128,6 +128,24 @@ export type ReportBlock = {
   placement?: BlockPlacement;
 };
 
+export type PageBorderStyle = "none" | "single" | "double" | "dotted";
+
+export type PageChrome = {
+  border: PageBorderStyle;
+  borderThicknessMm: number;
+  borderColor: string;
+  borderOpacity: number;
+  guides: boolean;
+  guideOpacity: number;
+};
+
+/** Decorative border and writing guides. Absent on projects saved before this feature. */
+export type PageChromeSettings = {
+  applyToAll: boolean;
+  style: PageChrome;
+  overrides?: Record<string, PageChrome>;
+};
+
 export type InstitutionReport = {
   title: string;
   pageSize: "A4";
@@ -136,6 +154,8 @@ export type InstitutionReport = {
   /** When true, the original cover is kept in the file but omitted from the document and PDF. */
   coverHidden?: boolean;
   blocks: ReportBlock[];
+  /** Omitted when the project has no saved border or writing-guide preference. */
+  pageChrome?: PageChromeSettings;
 };
 
 export const A4_MM = { width: 210, height: 297 } as const;

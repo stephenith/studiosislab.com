@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { coverWaves, layoutReport, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "./layout";
+import { BORDER_DASH_MM, GUIDE_COLOR, GUIDE_STROKE_MM, borderFrames, guideLines } from "./pageChrome";
 import { registerLayoutFonts, selectPdfFont } from "./projectFonts";
 import type { InstitutionReport } from "./types";
 
@@ -90,6 +91,33 @@ function drawImage(pdf: jsPDF, image: LaidImage) {
   });
 }
 
+function drawPageChrome(pdf: jsPDF, page: LaidPage, layout: ReportLayout, layer: "guides" | "border") {
+  if (layer === "guides") {
+    if (!page.chrome.guides) return;
+    const [red, green, blue] = rgbOf(GUIDE_COLOR);
+    pdf.setDrawColor(red, green, blue);
+    pdf.setLineWidth(GUIDE_STROKE_MM);
+    withOpacity(pdf, page.chrome.guideOpacity, () => {
+      for (const line of guideLines(layout.pageWidthMm, layout.pageHeightMm, layout.marginsMm)) {
+        pdf.line(line.x1, line.y, line.x2, line.y);
+      }
+    });
+    return;
+  }
+  const frames = borderFrames(layout.pageWidthMm, layout.pageHeightMm, page.chrome);
+  if (!frames.length) return;
+  const [red, green, blue] = rgbOf(page.chrome.borderColor);
+  pdf.setDrawColor(red, green, blue);
+  pdf.setLineWidth(page.chrome.borderThicknessMm);
+  withOpacity(pdf, page.chrome.borderOpacity, () => {
+    for (const frame of frames) {
+      pdf.setLineDashPattern(frame.dotted ? [...BORDER_DASH_MM] : [], 0);
+      pdf.rect(frame.x, frame.y, frame.width, frame.height, "S");
+    }
+    pdf.setLineDashPattern([], 0);
+  });
+}
+
 export function renderLayoutToPdf(layout: ReportLayout): jsPDF {
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: false });
   const lines = layout.pages.flatMap((page) => [
@@ -99,6 +127,7 @@ export function renderLayoutToPdf(layout: ReportLayout): jsPDF {
   registerLayoutFonts(pdf, lines);
   layout.pages.forEach((page, index) => {
     if (index > 0) pdf.addPage();
+    drawPageChrome(pdf, page, layout, "guides");
     drawCoverArt(pdf, page);
     for (const image of page.images) if (!image.positioned) drawImage(pdf, image);
     for (const line of page.lines) if (!line.positioned) drawLine(pdf, line);
@@ -106,6 +135,7 @@ export function renderLayoutToPdf(layout: ReportLayout): jsPDF {
       if (item.kind === "image") drawImage(pdf, item.image);
       else drawLine(pdf, item.line);
     }
+    drawPageChrome(pdf, page, layout, "border");
   });
   return pdf;
 }

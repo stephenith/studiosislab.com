@@ -1,5 +1,37 @@
 import { layoutReport, listItems, type LaidLine, type LaidPage, type ReportLayout } from "./layout";
-import { newBlockId, paragraphBlock, type CoverFields, type InstitutionReport, type ReportBlock } from "./types";
+import { resolvePageChrome } from "./pageChrome";
+import { newBlockId, paragraphBlock, type CoverFields, type InstitutionReport, type PageChromeSettings, type ReportBlock } from "./types";
+
+function carryChrome(
+  beforeReport: InstitutionReport,
+  before: ReportLayout,
+  afterReport: InstitutionReport,
+  change: { insertAt: number; copySource: number | null } | { removeAt: number },
+): InstitutionReport {
+  const settings = beforeReport.pageChrome;
+  if (!settings || settings.applyToAll) return afterReport;
+  const after = layoutReport(afterReport);
+  const delta = after.pages.length - before.pages.length;
+  const overrides: NonNullable<PageChromeSettings["overrides"]> = {};
+  const take = (from: number | null, key: string) => {
+    if (from == null || !before.pages[from]) return;
+    overrides[key] = { ...resolvePageChrome(settings, before.pages[from].chromeKey) };
+  };
+  if ("removeAt" in change && delta === -1) {
+    after.pages.forEach((page, index) => take(index < change.removeAt ? index : index + 1, page.chromeKey));
+  } else if ("insertAt" in change && delta > 0) {
+    after.pages.forEach((page, index) => {
+      if (index < change.insertAt) take(index, page.chromeKey);
+      else if (index < change.insertAt + delta) take(index === change.insertAt ? change.copySource : null, page.chromeKey);
+      else take(index - delta, page.chromeKey);
+    });
+  } else {
+    after.pages.forEach((page, index) => {
+      if (before.pages.findIndex((item) => item.chromeKey === page.chromeKey) === index) take(index, page.chromeKey);
+    });
+  }
+  return { ...afterReport, pageChrome: { applyToAll: false, style: { ...settings.style }, overrides } };
+}
 
 function breakBlock(): ReportBlock {
   return { id: newBlockId(), kind: "pageBreak", text: "" };
@@ -167,17 +199,22 @@ export function insertReportBlock(
   return insertBlocks(prepared.report, prepared.insertAt, [block]);
 }
 
-export function addBlankPageAfter(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
+export function addBlankPageAfter(report: InstitutionReport, pageIndex: number, options?: { copyChrome?: boolean }): InstitutionReport | null {
+  const original = layoutReport(report);
   const prepared = splitPageTail(report, pageIndex);
   if (!prepared) return null;
   const before = layoutReport(prepared.report).pages.length;
   const once = insertBlocks(prepared.report, prepared.insertAt, [breakBlock()]);
   const onceLayout = layoutReport(once);
-  if (isBlank(onceLayout, pageIndex + 1) && onceLayout.pages.length === before + 1) return once;
-  const twice = insertBlocks(once, prepared.insertAt, [breakBlock()]);
-  const twiceLayout = layoutReport(twice);
-  if (isBlank(twiceLayout, pageIndex + 1) && twiceLayout.pages.length === before + 1) return twice;
-  return null;
+  let result: InstitutionReport | null = null;
+  if (isBlank(onceLayout, pageIndex + 1) && onceLayout.pages.length === before + 1) result = once;
+  else {
+    const twice = insertBlocks(once, prepared.insertAt, [breakBlock()]);
+    const twiceLayout = layoutReport(twice);
+    if (isBlank(twiceLayout, pageIndex + 1) && twiceLayout.pages.length === before + 1) result = twice;
+  }
+  if (!result) return null;
+  return carryChrome(report, original, result, { insertAt: pageIndex + 1, copySource: options?.copyChrome ? pageIndex : null });
 }
 
 function withEditableBlank(report: InstitutionReport): InstitutionReport {
@@ -195,18 +232,18 @@ export function duplicateReportPage(report: InstitutionReport, pageIndex: number
   const source = laid.pages[pageIndex];
   if (!source) return null;
   if (source.kind === "cover" && source.openedByBlock == null) {
-    return insertBlocks(report, 0, [coverPageBlock(report.cover)]);
+    return carryChrome(report, laid, insertBlocks(report, 0, [coverPageBlock(report.cover)]), { insertAt: pageIndex + 1, copySource: pageIndex });
   }
   if (source.kind === "cover" && source.openedByBlock != null) {
     const block = report.blocks[source.openedByBlock];
     if (!block || block.kind !== "coverPage" || !block.cover) return null;
-    return insertBlocks(report, source.openedByBlock + 1, [cloneBlock(block)]);
+    return carryChrome(report, laid, insertBlocks(report, source.openedByBlock + 1, [cloneBlock(block)]), { insertAt: pageIndex + 1, copySource: pageIndex });
   }
   const prepared = splitPageTail(report, pageIndex);
   if (!prepared) return null;
   const layout = layoutReport(prepared.report);
   const ids = layout.pages[pageIndex]?.placedBlockIds || [];
-  if (!ids.length) return addBlankPageAfter(report, pageIndex);
+  if (!ids.length) return addBlankPageAfter(report, pageIndex, { copyChrome: true });
   const clones = ids.flatMap((id) => {
     const block = prepared.report.blocks.find((item) => item.id === id);
     return block ? [cloneBlock(block)] : [];
@@ -220,21 +257,22 @@ export function duplicateReportPage(report: InstitutionReport, pageIndex: number
       (duplicatePage.placedBlockIds.some((id) => !cloneIds.has(id)) || duplicatePage.images.some((image) => !cloneIds.has(image.blockId))),
   );
   if (leaked) next = insertBlocks(next, prepared.insertAt + 1 + clones.length, [breakBlock()]);
-  return next;
+  return carryChrome(report, laid, next, { insertAt: pageIndex + 1, copySource: pageIndex });
 }
 
 export function deleteReportPage(report: InstitutionReport, pageIndex: number): InstitutionReport | null {
   const layout = layoutReport(report);
   const page = layout.pages[pageIndex];
   if (!page) return null;
-  if (page.kind === "cover" && page.openedByBlock == null) return withEditableBlank({ ...report, coverHidden: true });
+  const finish = (next: InstitutionReport) => carryChrome(report, layout, next, { removeAt: pageIndex });
+  if (page.kind === "cover" && page.openedByBlock == null) return finish(withEditableBlank({ ...report, coverHidden: true }));
   if (page.kind === "cover" && page.openedByBlock != null) {
-    return withEditableBlank({ ...report, blocks: report.blocks.filter((_, index) => index !== page.openedByBlock) });
+    return finish(withEditableBlank({ ...report, blocks: report.blocks.filter((_, index) => index !== page.openedByBlock) }));
   }
   if (blankPage(page) && page.openedByBlock == null) {
     const next = layout.pages[pageIndex + 1];
     if (next?.openedByBlock != null && report.blocks[next.openedByBlock]?.kind === "pageBreak") {
-      return withEditableBlank({ ...report, blocks: report.blocks.filter((_, index) => index !== next.openedByBlock) });
+      return finish(withEditableBlank({ ...report, blocks: report.blocks.filter((_, index) => index !== next.openedByBlock) }));
     }
   }
   const blocks: ReportBlock[] = [];
@@ -268,5 +306,5 @@ export function deleteReportPage(report: InstitutionReport, pageIndex: number): 
     }
     blocks.push({ ...block, text: joinedSlices(block.text, kept) });
   });
-  return withEditableBlank({ ...report, blocks });
+  return finish(withEditableBlank({ ...report, blocks }));
 }

@@ -4,6 +4,7 @@ import { Copy, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { CropCommit } from "@/lib/institutionProjects/cropCommit";
 import { blockSpansPages, clampCrop, coverWaves, type LaidImage, type LaidLine, type LaidPage, type ReportLayout } from "@/lib/institutionProjects/layout";
+import { BORDER_DASH_MM, GUIDE_COLOR, GUIDE_STROKE_MM, borderFrames, guideLines } from "@/lib/institutionProjects/pageChrome";
 import { cssFontFamily } from "@/lib/institutionProjects/projectFonts";
 import { ProjectSelectionSurface, type ProjectCropActions } from "@/components/selection/ProjectSelectionSurface";
 import { SelectionToolbarActions } from "@/components/selection/SharedSelectionToolbar";
@@ -17,6 +18,42 @@ const PT_TO_MM = 25.4 / 72;
 
 function cssFont(font: string | undefined) {
   return cssFontFamily(font);
+}
+
+function PageDecorations({ page, layout, layer }: { page: LaidPage; layout: ReportLayout; layer: "guides" | "border" }) {
+  const viewBox = `0 0 ${layout.pageWidthMm} ${layout.pageHeightMm}`;
+  if (layer === "guides") {
+    if (!page.chrome.guides) return null;
+    const lines = guideLines(layout.pageWidthMm, layout.pageHeightMm, layout.marginsMm);
+    if (!lines.length) return null;
+    return (
+      <svg viewBox={viewBox} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+        {lines.map((line) => (
+          <line key={line.y} x1={line.x1} x2={line.x2} y1={line.y} y2={line.y} stroke={GUIDE_COLOR} strokeWidth={GUIDE_STROKE_MM} strokeOpacity={page.chrome.guideOpacity} />
+        ))}
+      </svg>
+    );
+  }
+  const frames = borderFrames(layout.pageWidthMm, layout.pageHeightMm, page.chrome);
+  if (!frames.length) return null;
+  return (
+    <svg viewBox={viewBox} className="pointer-events-none absolute inset-0 z-10 h-full w-full" aria-hidden="true">
+      {frames.map((frame, index) => (
+        <rect
+          key={`${frame.x}-${index}`}
+          x={frame.x}
+          y={frame.y}
+          width={frame.width}
+          height={frame.height}
+          fill="none"
+          stroke={page.chrome.borderColor}
+          strokeWidth={page.chrome.borderThicknessMm}
+          strokeOpacity={page.chrome.borderOpacity}
+          strokeDasharray={frame.dotted ? BORDER_DASH_MM.join(" ") : undefined}
+        />
+      ))}
+    </svg>
+  );
 }
 
 function CoverWaves() {
@@ -272,6 +309,7 @@ function ScaledPage({
           }}
           onClick={() => onSelectPage(page.index)}
         >
+          <PageDecorations page={page} layout={layout} layer="guides" />
           {dropTarget ? <div className="pointer-events-none absolute inset-3 z-40 rounded-sm border-2 border-dashed border-[#3B82F6]" /> : null}
           {page.kind === "cover" ? <CoverWaves /> : null}
           {page.rules.map((rule) => (
@@ -403,6 +441,7 @@ function ScaledPage({
               <p className="mt-1 max-w-56 rounded-md bg-white px-2 py-1 text-xs text-zinc-700 shadow">{lockedReason}</p>
             </div>
           ) : null}
+          <PageDecorations page={page} layout={layout} layer="border" />
         </div>
         {sessionOn ? (
           <ProjectSelectionSurface

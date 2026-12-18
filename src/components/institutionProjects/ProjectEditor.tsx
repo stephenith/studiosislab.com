@@ -28,6 +28,7 @@ import {
   reportFontKey,
   variantFor,
 } from "@/lib/institutionProjects/projectFonts";
+import { BORDER_THICKNESS_MM, DEFAULT_PAGE_CHROME, PAGE_BORDER_STYLES, pageChromeForEdit, pageChromeForToggle } from "@/lib/institutionProjects/pageChrome";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
 import { commitProjectSave, type CommitProjectSaveResult } from "@/lib/institutionProjects/projectSave";
@@ -47,6 +48,7 @@ import {
   type CoverFields,
   type TextPaint,
   type InstitutionReport,
+  type PageChrome,
   type PageMarginsMm,
   type ProjectRole,
   type ReportBlock,
@@ -177,6 +179,7 @@ export default function ProjectEditor({
           cover: project.cover,
           coverHidden: project.coverHidden === true,
           blocks: project.blocks,
+          ...(project.pageChrome ? { pageChrome: project.pageChrome } : {}),
         });
         setRevision(project.revision);
         setRole(project.role);
@@ -599,6 +602,7 @@ export default function ProjectEditor({
       marginsMm: conflict.marginsMm,
       cover: conflict.cover,
       blocks: conflict.blocks,
+      ...(conflict.pageChrome ? { pageChrome: conflict.pageChrome } : {}),
     });
     setRevision(conflict.revision);
     setConflict(null);
@@ -1218,9 +1222,31 @@ export default function ProjectEditor({
     setPanel("page");
   }
 
+  function updatePageChrome(patch: Partial<PageChrome>) {
+    mark((current) => {
+      if (!projectFontsReady(current)) return current;
+      const page = layoutReport(current).pages[selectedPage];
+      if (!page) return current;
+      return { ...current, pageChrome: pageChromeForEdit(current.pageChrome, page.chromeKey, patch) };
+    });
+  }
+
+  function setApplyToAllPages(checked: boolean) {
+    mark((current) => {
+      if (!projectFontsReady(current)) return current;
+      const laid = layoutReport(current);
+      const page = laid.pages[selectedPage];
+      if (!page) return current;
+      return { ...current, pageChrome: pageChromeForToggle(current.pageChrome, laid.pages, page.chromeKey, checked) };
+    });
+  }
+
   function pageSettings() {
     if (!report) return null;
     const choices = [10, 15, 20, 25, 30, 35];
+    const chrome = layout?.pages[selectedPage]?.chrome ?? DEFAULT_PAGE_CHROME;
+    const applyToAll = report.pageChrome?.applyToAll === true;
+    const borderColor = /^#[0-9a-fA-F]{6}$/.test(chrome.borderColor) ? chrome.borderColor : "#141414";
     return (
       <div>
         <h2 className="text-sm font-semibold text-zinc-900">Page settings</h2>
@@ -1258,6 +1284,49 @@ export default function ProjectEditor({
             );
           })}
         </div>
+        <p className="mt-4 text-xs font-medium text-zinc-700">Page border</p>
+        <label className="mt-2 block text-xs font-medium text-zinc-700">
+          Style
+          <select aria-label="Border style" disabled={!canEdit} value={chrome.border} onChange={(event) => updatePageChrome({ border: event.target.value as PageChrome["border"] })} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+            {PAGE_BORDER_STYLES.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="mt-3 block text-xs font-medium text-zinc-700">
+          Thickness
+          <select aria-label="Border thickness" disabled={!canEdit} value={chrome.borderThicknessMm} onChange={(event) => updatePageChrome({ borderThicknessMm: Number(event.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+            {BORDER_THICKNESS_MM.map((option) => (
+              <option key={option} value={option}>{option} mm</option>
+            ))}
+          </select>
+        </label>
+        <label className="mt-3 block text-xs font-medium text-zinc-700">
+          Opacity
+          <input aria-label="Border opacity" type="range" min={0} max={1} step={0.05} disabled={!canEdit} value={chrome.borderOpacity} onChange={(event) => updatePageChrome({ borderOpacity: Number(event.target.value) })} className="mt-2 w-full" />
+          <span className="mt-1 block text-zinc-500">{Math.round(chrome.borderOpacity * 100)}%</span>
+        </label>
+        <div className="mt-3">
+          <p className="text-xs font-medium text-zinc-700">Color</p>
+          <div className="mt-1 flex items-center gap-2">
+            <input aria-label="Border color" type="color" disabled={!canEdit} value={borderColor} onChange={(event) => updatePageChrome({ borderColor: event.target.value })} className="h-9 w-12 rounded border border-zinc-300 bg-white" />
+            <input aria-label="Border hex color" key={chrome.borderColor} defaultValue={chrome.borderColor} disabled={!canEdit} onBlur={(event) => { const next = event.target.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(next)) updatePageChrome({ borderColor: next }); else event.target.value = chrome.borderColor; }} className="w-full min-w-0 rounded-lg border border-zinc-300 px-2 py-1.5 text-sm" />
+          </div>
+        </div>
+        <p className="mt-4 text-xs font-medium text-zinc-700">Writing guides</p>
+        <label className="mt-2 flex items-start gap-2 text-xs font-medium text-zinc-700">
+          <input aria-label="Writing guides" type="checkbox" className="mt-0.5" disabled={!canEdit} checked={chrome.guides} onChange={(event) => updatePageChrome({ guides: event.target.checked })} />
+          Show writing guides
+        </label>
+        <label className="mt-3 block text-xs font-medium text-zinc-700">
+          Opacity
+          <input aria-label="Guide opacity" type="range" min={0} max={1} step={0.05} disabled={!canEdit} value={chrome.guideOpacity} onChange={(event) => updatePageChrome({ guideOpacity: Number(event.target.value) })} className="mt-2 w-full" />
+          <span className="mt-1 block text-zinc-500">{Math.round(chrome.guideOpacity * 100)}%</span>
+        </label>
+        <label className="mt-4 flex items-start gap-2 border-t border-zinc-200 pt-4 text-xs font-medium text-zinc-700">
+          <input aria-label="Apply to all pages" type="checkbox" className="mt-0.5" disabled={!canEdit} checked={applyToAll} onChange={(event) => setApplyToAllPages(event.target.checked)} />
+          Apply to all pages
+        </label>
         {layout?.pages[selectedPage]?.kind === "cover" ? (
           <div className="mt-4">
             <label className={`${quiet} w-full`}>

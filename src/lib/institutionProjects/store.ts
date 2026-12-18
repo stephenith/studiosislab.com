@@ -12,6 +12,7 @@ import { auth } from "@/lib/firebaseAuth";
 import { db } from "@/lib/firebaseData";
 import { reportHasLocalImages, reportWithoutLocalImages } from "./imageAssets";
 import { PROJECT_IMAGE_PART_BYTES, projectImageWithinLimit, saveDecision } from "./permissions";
+import { pageChromePayload, sanitizePageChromeSettings } from "./pageChrome";
 import type { CoverFields, InstitutionReport, PageMarginsMm, ProjectRole, ReportBlock } from "./types";
 
 export { reportHasLocalImages, reportWithoutLocalImages } from "./imageAssets";
@@ -52,6 +53,7 @@ export function storedFromSnapshot(id: string, uid: string, data: Record<string,
   const role = asRole((data.members as Record<string, unknown> | undefined)?.[uid]);
   if (!role) return null;
   const margins = data.marginsMm as PageMarginsMm | undefined;
+  const pageChrome = sanitizePageChromeSettings(data.pageChrome);
   return {
     id,
     title: String(data.title || "Untitled project"),
@@ -76,6 +78,7 @@ export function storedFromSnapshot(id: string, uid: string, data: Record<string,
     },
     coverHidden: data.coverHidden === true,
     blocks: Array.isArray(data.blocks) ? (data.blocks as ReportBlock[]) : [],
+    ...(pageChrome ? { pageChrome } : {}),
     ownerUid: String(data.ownerUid || ""),
     revision: Number(data.revision) || 0,
     role,
@@ -90,6 +93,7 @@ export function storedFromSnapshot(id: string, uid: string, data: Record<string,
 }
 
 function contentPayload(report: InstitutionReport) {
+  const pageChrome = pageChromePayload(report);
   return {
     title: report.title.slice(0, 180),
     pageSize: "A4" as const,
@@ -97,6 +101,7 @@ function contentPayload(report: InstitutionReport) {
     cover: report.cover,
     coverHidden: report.coverHidden === true,
     blocks: report.blocks,
+    ...(pageChrome ? { pageChrome } : {}),
   };
 }
 

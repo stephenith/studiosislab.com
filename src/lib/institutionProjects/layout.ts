@@ -7,10 +7,13 @@ import {
   type FontStyleName,
   type ImageCrop,
   type InstitutionReport,
+  type PageChrome,
+  type PageMarginsMm,
   type ReportBlock,
   type TextAlign,
   type TextPaint,
 } from "./types";
+import { resolvePageChrome } from "./pageChrome";
 import { ProjectFontPendingError, blockFace, facesIn, projectFontsReady, registerLayoutFonts, resolvePaintFace, selectPdfFont, type ResolvedFace } from "./projectFonts";
 
 const PT_TO_MM = 25.4 / 72;
@@ -84,12 +87,16 @@ export type LaidPage = {
   overlays: LaidOverlay[];
   placedBlockIds: string[];
   openedByBlock: number | null;
+  /** Stable decoration identity. Overflow pages use continue:<block id>:<n>, not the page index. */
+  chromeKey: string;
+  chrome: PageChrome;
 };
 
 export type ReportLayout = {
   pages: LaidPage[];
   pageWidthMm: number;
   pageHeightMm: number;
+  marginsMm: PageMarginsMm;
 };
 
 type Measure = {
@@ -298,8 +305,19 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
   const contentBottom = pageHeight - margins.bottom;
   const pages: LaidPage[] = [];
 
-  const startPage = (kind: "cover" | "body", openedByBlock: number | null): LaidPage => {
-    const page: LaidPage = { index: pages.length, kind, lines: [], images: [], rules: [], overlays: [], placedBlockIds: [], openedByBlock };
+  const startPage = (kind: "cover" | "body", openedByBlock: number | null, chromeKey: string): LaidPage => {
+    const page: LaidPage = {
+      index: pages.length,
+      kind,
+      lines: [],
+      images: [],
+      rules: [],
+      overlays: [],
+      placedBlockIds: [],
+      openedByBlock,
+      chromeKey,
+      chrome: resolvePageChrome(report.pageChrome, chromeKey),
+    };
     pages.push(page);
     return page;
   };
@@ -424,20 +442,36 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
   };
 
   if (!report.coverHidden) {
-    paintCover(startPage("cover", null), report.cover, "cover", "cover-logo");
+    paintCover(startPage("cover", null, "cover"), report.cover, "cover", "cover-logo");
   }
 
-  let page: LaidPage | null = startPage("body", null);
+  let page: LaidPage | null = startPage("body", null, "flow");
   let cursor = margins.top;
   let bodyHasContent = false;
+  let sectionKey: string | null = null;
+  let placingBlockId: string | null = null;
+  const continuations = new Map<string, number>();
 
   const noteBlock = (blockId: string) => {
     if (!page || !blockId || blockId === "page-number" || blockId === "cover") return;
     if (!page.placedBlockIds.includes(blockId)) page.placedBlockIds.push(blockId);
   };
 
-  const newBodyPage = (openedByBlock: number | null) => {
-    page = startPage("body", openedByBlock);
+  const newBodyPage = (openedByBlock: number | null, reason: "break" | "overflow" | "section") => {
+    let chromeKey = "flow";
+    if (reason === "break" && openedByBlock != null) {
+      const opener = report.blocks[openedByBlock];
+      chromeKey = opener ? `block:${opener.id}` : "flow";
+    } else if (reason === "overflow") {
+      const blockId = placingBlockId || "page";
+      const count = (continuations.get(blockId) || 0) + 1;
+      continuations.set(blockId, count);
+      chromeKey = `continue:${blockId}:${count}`;
+    } else {
+      chromeKey = sectionKey || `section:${placingBlockId || "body"}`;
+      sectionKey = null;
+    }
+    page = startPage("body", openedByBlock, chromeKey);
     cursor = margins.top;
     bodyHasContent = false;
   };
@@ -446,9 +480,9 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
   const positioned: Array<{ pageIndex: number; item: LaidOverlay }> = [];
 
   const placeLine = (line: LaidLine, height: number) => {
-    if (!page) newBodyPage(null);
+    if (!page) newBodyPage(null, "section");
     if (cursor + height > contentBottom && bodyHasContent) {
-      newBodyPage(null);
+      newBodyPage(null, "overflow");
     }
     line.y = cursor + line.fontSizePt * PT_TO_MM;
     noteBlock(line.blockId);
@@ -465,30 +499,33 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
     Boolean(candidate && candidate.kind === "body" && candidate.lines.length === 0 && candidate.images.length === 0 && candidate.placedBlockIds.length === 0);
 
   report.blocks.forEach((block, blockIndex) => {
+    placingBlockId = block.id;
     if (block.kind === "coverPage" && block.cover) {
       if (emptyBody(page)) pages.pop();
-      paintCover(startPage("cover", blockIndex), block.cover, block.id, block.id);
+      paintCover(startPage("cover", blockIndex, `block:${block.id}`), block.cover, block.id, block.id);
       page = null;
+      sectionKey = `after:${block.id}`;
       bodyHasContent = false;
       return;
     }
     if (block.kind === "pageBreak") {
       if (!page) {
-        startPage("body", blockIndex);
-        page = startPage("body", null);
+        startPage("body", blockIndex, `block:${block.id}`);
+        page = startPage("body", null, `after:${block.id}`);
+        sectionKey = null;
         cursor = margins.top;
         bodyHasContent = false;
         return;
       }
-      newBodyPage(blockIndex);
+      newBodyPage(blockIndex, "break");
       return;
     }
-    if (!page) newBodyPage(null);
+    if (!page) newBodyPage(null, "section");
     if (block.kind === "image" && block.image?.src) {
       const scale = Math.min(1, contentWidth / block.image.widthMm, (contentBottom - margins.top) / block.image.heightMm);
       const width = block.image.widthMm * scale;
       const height = block.image.heightMm * scale;
-      if (cursor + height > contentBottom && bodyHasContent) newBodyPage(null);
+      if (cursor + height > contentBottom && bodyHasContent) newBodyPage(null, "overflow");
       const image: LaidImage = {
         blockId: block.id,
         src: block.image.src,
@@ -710,7 +747,7 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
     );
   }
 
-  return { pages, pageWidthMm: pageWidth, pageHeightMm: pageHeight };
+  return { pages, pageWidthMm: pageWidth, pageHeightMm: pageHeight, marginsMm: margins };
 }
 
 export function placedTextFits(report: InstitutionReport, blockId: string): boolean {

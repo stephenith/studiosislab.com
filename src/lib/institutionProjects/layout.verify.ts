@@ -9,6 +9,7 @@ import { applyCropToBlock } from "./cropCommit";
 import { mergeUploadedAssets } from "./imageAssets";
 import { cappedImageMm, fittedImageMm, imageFrameLimits } from "./imageFit";
 import { exportReportPdfBytes } from "./exportPdf";
+import { DEFAULT_PAGE_CHROME, borderFrames, guideLines, pageChromeForEdit, pageChromeForToggle, pageChromePayload, sanitizePageChromeSettings } from "./pageChrome";
 import { blockSpansPages, clampBox, clampCrop, layoutReport, listMarker, placedTextFits, pointerToPageMm, sourceTextOfBlock } from "./layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "./pageActions";
 import { pixabayImageUrl } from "./pixabay";
@@ -946,6 +947,124 @@ function verifyImageFit() {
   assert.equal(mergeUploadedAssets(removed, snapshot, uploaded).blocks.length, 0);
 }
 
+function lineSignature(report: InstitutionReport): string {
+  return layoutReport(report).pages.map((page) => page.lines.map((line) => `${line.blockId}@${line.x.toFixed(2)},${line.y.toFixed(2)}:${line.text}`).join("|")).join("\n");
+}
+
+function verifyPageChrome() {
+  const sentence = Array.from({ length: 180 }, () => "Fictional classroom note.").join(" ");
+  const base = shortReport([{ id: "body", kind: "paragraph", text: sentence, fontSizePt: 11 }]);
+  const plain = layoutReport(base);
+  assert.ok(plain.pages.length > 1, "the chrome fixture overflows");
+  assert.equal(plain.pages[0].chromeKey, "flow");
+  assert.equal(plain.pages[1].chromeKey, "continue:body:1");
+  assert.ok(plain.pages.every((page) => page.chrome.border === "none" && page.chrome.guides === false), "a project without settings has no decoration");
+  assert.equal(new Set(plain.pages.map((page) => page.chromeKey)).size, plain.pages.length, "page keys are unique");
+  assert.equal(pageChromePayload(base), undefined, "older projects omit page chrome when saved");
+
+  const decorated = {
+    ...base,
+    pageChrome: pageChromeForEdit(undefined, plain.pages[1].chromeKey, { border: "dotted", guides: true }),
+  };
+  const next = layoutReport(decorated);
+  assert.equal(next.pages.length, plain.pages.length, "a border does not change the page count");
+  assert.equal(lineSignature(decorated), lineSignature(base), "a border and guides do not move text");
+  assert.equal(next.pages[1].chrome.border, "dotted");
+  assert.equal(next.pages[1].chrome.guides, true);
+  assert.equal(next.pages[1].chrome.borderThicknessMm, 0.6, "the first border style uses 0.6 mm");
+  assert.equal(next.pages[0].chrome.border, "none");
+  assert.equal(next.pages[0].chrome.guides, false, "an unchecked edit stays on the selected page");
+
+  const shifted = layoutReport({
+    ...decorated,
+    blocks: [{ id: "head", kind: "heading", text: "Added heading", level: 1 }, ...decorated.blocks],
+  });
+  const dotted = shifted.pages.filter((page) => page.chrome.border === "dotted");
+  assert.equal(dotted.length, 1, "reflow keeps the decoration on one page");
+  assert.equal(dotted[0]?.chromeKey, "continue:body:1");
+  assert.equal(dotted[0]?.placedBlockIds.includes("head"), false, "the decoration does not move onto the new heading page");
+
+  const guides = guideLines(210, 297, DEFAULT_MARGINS_MM);
+  assert.equal(guides[0]?.y, 28);
+  assert.equal(guides.length, 32);
+  assert.ok(guides.every((line, index) => index === 0 || line.y - guides[index - 1].y === 8));
+  assert.ok(guides.every((line) => line.x1 === 20 && line.x2 === 190 && line.y < 277));
+  const narrow = guideLines(210, 297, { top: 30, right: 25, bottom: 30, left: 25 });
+  assert.equal(narrow[0]?.y, 38);
+  assert.equal(narrow[0]?.x1, 25);
+  assert.equal(narrow[0]?.x2, 185);
+  const frames = borderFrames(210, 297, { ...DEFAULT_PAGE_CHROME, border: "double", borderThicknessMm: 1.5 });
+  assert.equal(frames.length, 2);
+  assert.equal(frames[0]?.x, 3.25);
+  assert.equal(frames[1]?.x, 6.25);
+  assert.equal(borderFrames(210, 297, DEFAULT_PAGE_CHROME).length, 0);
+
+  const wide = layoutReport({ ...decorated, marginsMm: { top: 20, right: 20, bottom: 20, left: 35 } });
+  const moved = wide.pages.flatMap((page) => page.lines).find((line) => line.blockId === "body");
+  assert.ok(moved && moved.x >= 35, "margin changes still move the text");
+
+  const shared = { ...base, pageChrome: pageChromeForToggle(decorated.pageChrome, next.pages, next.pages[1].chromeKey, true) };
+  const addedAll = addBlankPageAfter(shared, 0);
+  assert.ok(addedAll);
+  assert.ok(layoutReport(addedAll).pages.every((page) => page.chrome.border === "dotted" && page.chrome.guides), "apply to all covers a newly added page");
+  assert.equal(layoutReport(shared).pages.length, plain.pages.length);
+
+  const breaks = shortReport([
+    { id: "a", kind: "paragraph", text: "Alpha page." },
+    { id: "break-b", kind: "pageBreak", text: "" },
+    { id: "b", kind: "paragraph", text: "Beta page." },
+    { id: "break-c", kind: "pageBreak", text: "" },
+    { id: "c", kind: "paragraph", text: "Gamma page." },
+  ]);
+  const broken = layoutReport(breaks);
+  assert.equal(broken.pages[1]?.chromeKey, "block:break-b");
+  assert.equal(broken.pages[2]?.chromeKey, "block:break-c");
+  let chrome = pageChromeForEdit(undefined, broken.pages[0].chromeKey, { border: "single" });
+  chrome = pageChromeForEdit(chrome, broken.pages[1].chromeKey, { border: "double" });
+  chrome = pageChromeForEdit(chrome, broken.pages[2].chromeKey, { border: "dotted" });
+  const marked = { ...breaks, pageChrome: chrome };
+  assert.deepEqual(layoutReport(marked).pages.map((page) => page.chrome.border), ["single", "double", "dotted"]);
+
+  const inserted = addBlankPageAfter(marked, 0);
+  assert.ok(inserted);
+  const insertedLayout = layoutReport(inserted);
+  assert.equal(insertedLayout.pages.length, broken.pages.length + 1);
+  assert.equal(insertedLayout.pages[0]?.chrome.border, "single");
+  assert.equal(insertedLayout.pages[1]?.chrome.border, "none", "a new page keeps the plain default while apply-to-all is off");
+  assert.equal(insertedLayout.pages.find((page) => page.chromeKey === "block:break-b")?.chrome.border, "double");
+  assert.equal(insertedLayout.pages.find((page) => page.chromeKey === "block:break-c")?.chrome.border, "dotted");
+
+  const copied = duplicateReportPage(marked, 1);
+  assert.ok(copied);
+  const copiedLayout = layoutReport(copied);
+  assert.equal(copiedLayout.pages[1]?.chrome.border, "double");
+  assert.equal(copiedLayout.pages[2]?.chrome.border, "double", "duplicating a page copies its decoration");
+  assert.equal(copiedLayout.pages.find((page) => page.chromeKey === "block:break-c")?.chrome.border, "dotted");
+
+  const removed = deleteReportPage(marked, 1);
+  assert.ok(removed);
+  const removedLayout = layoutReport(removed);
+  assert.equal(removedLayout.pages.find((page) => page.placedBlockIds.includes("a"))?.chrome.border, "single");
+  assert.equal(removedLayout.pages.find((page) => page.chromeKey === "block:break-c")?.chrome.border, "dotted");
+  assert.equal(removedLayout.pages.some((page) => page.chrome.border === "double"), false, "deleting a page does not leave its border on a neighbor");
+
+  const turnedOff = pageChromeForToggle(shared.pageChrome, layoutReport(shared).pages, "continue:body:1", false);
+  const edited = pageChromeForEdit(turnedOff, "flow", { border: "single" });
+  assert.equal(edited.overrides?.flow?.border, "single");
+  assert.equal(edited.overrides?.["continue:body:1"]?.border, "dotted", "turning apply-to-all off keeps every current page");
+  const restored = sanitizePageChromeSettings(pageChromePayload({ ...base, pageChrome: edited }));
+  assert.equal(restored?.overrides?.flow?.border, "single");
+  assert.equal(restored?.applyToAll, false);
+  assert.equal(sanitizePageChromeSettings(undefined), undefined);
+  assert.equal(sanitizePageChromeSettings({ border: "single" }), undefined);
+
+  const plainPdf = exportReportPdfBytes(base).byteLength;
+  const fancyPdf = exportReportPdfBytes(shared).byteLength;
+  assert.ok(fancyPdf > plainPdf, "the exported pdf includes the border and guides");
+  console.log("page chrome: pass");
+}
+
+verifyPageChrome();
 verifyImageFit();
 
 void verifyPdf();

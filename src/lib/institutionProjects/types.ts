@@ -153,6 +153,8 @@ export type InstitutionReport = {
   cover: CoverFields;
   /** When true, the original cover is kept in the file but omitted from the document and PDF. */
   coverHidden?: boolean;
+  /** Omitted or true shows a page number on every page. False hides them. */
+  showPageNumbers?: boolean;
   blocks: ReportBlock[];
   /** Omitted when the project has no saved border or writing-guide preference. */
   pageChrome?: PageChromeSettings;

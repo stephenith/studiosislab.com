@@ -3,6 +3,7 @@
  * Run: npx --yes tsx src/lib/institutionProjects/layout.verify.ts
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { applyCropToBlock } from "./cropCommit";
@@ -15,7 +16,7 @@ import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportB
 import { pixabayImageUrl } from "./pixabay";
 import { cropFractionsFromRects, cropFrameFromRects, croppedSourceScale } from "@/lib/selection/session";
 import { createReportFromTemplate } from "./templates";
-import { DEFAULT_MARGINS_MM, emptyCover, newBlockId, type InstitutionReport, type ReportBlock } from "./types";
+import { A4_MM, DEFAULT_MARGINS_MM, emptyCover, newBlockId, type InstitutionReport, type ReportBlock } from "./types";
 
 const TINY_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -1064,6 +1065,59 @@ function verifyPageChrome() {
   console.log("page chrome: pass");
 }
 
+function verifyPageNumbers() {
+  const sentence = "The fictional observation continues across the page.";
+  const numbered: InstitutionReport = {
+    title: "Numbered sample",
+    pageSize: "A4",
+    marginsMm: { ...DEFAULT_MARGINS_MM },
+    cover: { ...emptyCover(), institution: "Northwind College" },
+    blocks: [{ id: "body", kind: "paragraph", text: Array.from({ length: 160 }, () => sentence).join(" "), fontSizePt: 11 }],
+  };
+  const shown = layoutReport(numbered);
+  const overflow = shown.pages.find((page) => page.chromeKey.startsWith("continue:"));
+  assert.equal(shown.pages[0]?.kind, "cover");
+  assert.ok(overflow, "the numbering fixture overflows");
+  for (const page of shown.pages) {
+    const number = page.lines.find((line) => line.blockId === "page-number");
+    assert.equal(number?.text, `Page ${page.index + 1}`, "every laid page keeps the index sequence");
+    assert.equal(number?.y, A4_MM.height - 8, "the footer stays 8 mm from the bottom");
+    assert.equal(number?.fontSizePt, 9);
+    assert.equal(number?.align, "center");
+    assert.equal(number?.fontStyle, "normal");
+    assert.equal(number?.sourceText, "");
+    assert.equal(number?.selectKey, undefined, "the footer is not selectable");
+  }
+  assert.equal(shown.pages.find((page) => page.kind === "body")?.lines.find((line) => line.blockId === "page-number")?.text, "Page 2");
+  const hiddenReport = { ...numbered, showPageNumbers: false as const };
+  const hidden = layoutReport(hiddenReport);
+  assert.equal(hidden.pages.length, shown.pages.length, "hiding numbers does not change pagination");
+  assert.equal(hidden.pages.some((page) => page.lines.some((line) => line.blockId === "page-number")), false);
+  const content = (pages: typeof shown.pages) => pages.map((page) => page.lines.filter((line) => line.blockId !== "page-number").map((line) => `${line.blockId}:${line.text}@${line.x},${line.y}`).join("|"));
+  assert.deepEqual(content(hidden.pages), content(shown.pages), "hiding numbers leaves text where it was");
+  assert.deepEqual(hidden.pages.map((page) => page.chromeKey), shown.pages.map((page) => page.chromeKey));
+  const added = addBlankPageAfter(numbered, shown.pages.length - 1);
+  assert.ok(added);
+  const addedPages = layoutReport(added).pages;
+  assert.equal(addedPages.length, shown.pages.length + 1);
+  assert.ok(addedPages.every((page) => page.lines.some((line) => line.blockId === "page-number" && line.text === `Page ${page.index + 1}`)), "a later page gets the next number");
+  const shownPdf = Buffer.from(exportReportPdfBytes(numbered)).toString("latin1");
+  const hiddenPdf = Buffer.from(exportReportPdfBytes(hiddenReport)).toString("latin1");
+  assert.ok(shownPdf.includes("Page 1") && shownPdf.includes("Page 2"), "the pdf uses the laid footer");
+  assert.equal(hiddenPdf.includes("Page 1"), false, "a hidden footer is absent from the pdf");
+  const blank = createReportFromTemplate("blank");
+  assert.equal(blank.showPageNumbers, undefined, "a new project omits the field and stays numbered");
+  const editor = readFileSync(path.join(process.cwd(), "src/components/institutionProjects/ProjectEditor.tsx"), "utf8");
+  const store = readFileSync(path.join(process.cwd(), "src/lib/institutionProjects/store.ts"), "utf8");
+  assert.equal(editor.includes('page.kind === "cover" ? "Cover" : `Page ${page.index + 1}`'), true, "sidebar labels stay on the laid index");
+  assert.equal(editor.includes('page.lines.filter((line) => line.blockId !== "page-number")'), true, "thumbnails skip the footer");
+  assert.equal(editor.includes("Add Page Number"), true);
+  assert.equal(editor.includes("aria-pressed={report.showPageNumbers !== false}"), true);
+  assert.equal((store.match(/showPageNumbers === false/g) || []).length, 2, "save and load both keep an explicit false");
+  console.log("page numbers: pass");
+}
+
+verifyPageNumbers();
 verifyPageChrome();
 verifyImageFit();
 

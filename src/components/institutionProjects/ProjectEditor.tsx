@@ -177,6 +177,7 @@ export default function ProjectEditor({
           marginsMm: project.marginsMm,
           cover: project.cover,
           coverHidden: project.coverHidden === true,
+          ...(project.showPageNumbers === false ? { showPageNumbers: false } : {}),
           blocks: project.blocks,
           ...(project.pageChrome ? { pageChrome: project.pageChrome } : {}),
         });
@@ -590,6 +591,7 @@ export default function ProjectEditor({
       pageSize: "A4",
       marginsMm: conflict.marginsMm,
       cover: conflict.cover,
+      ...(conflict.showPageNumbers === false ? { showPageNumbers: false } : {}),
       blocks: conflict.blocks,
       ...(conflict.pageChrome ? { pageChrome: conflict.pageChrome } : {}),
     });
@@ -1294,6 +1296,16 @@ export default function ProjectEditor({
     setPanel("page");
   }
 
+  function togglePageNumbers() {
+    mark((current) => {
+      if (current.showPageNumbers === false) {
+        const { showPageNumbers: _ignored, ...rest } = current;
+        return rest;
+      }
+      return { ...current, showPageNumbers: false };
+    });
+  }
+
   function updatePageChrome(patch: Partial<PageChrome>) {
     mark((current) => {
       if (!projectFontsReady(current)) return current;
@@ -1719,6 +1731,9 @@ export default function ProjectEditor({
                 </button>
                 <button type="button" className={insert} disabled={!canEdit} aria-expanded={insertMenu === "image"} aria-haspopup="dialog" onClick={() => setInsertMenu((current) => (current === "image" ? null : "image"))}>
                   Add Image
+                </button>
+                <button type="button" className={report.showPageNumbers === false ? quiet : insert} aria-pressed={report.showPageNumbers !== false} disabled={!canEdit} onClick={togglePageNumbers}>
+                  Add Page Number
                 </button>
                 {insertMenu === "text" ? <TextInsertMenu onChoose={addTextFormat} /> : null}
                 {insertMenu === "image" ? (

@@ -726,25 +726,26 @@ export function layoutReport(report: InstitutionReport, suppliedMeasure?: Measur
   const previous = pages[pages.length - 2];
   if (emptyBody(last) && last?.openedByBlock == null && emptyBody(previous) && previous?.openedByBlock != null) pages.pop();
 
-  for (const laid of pages) {
-    if (laid.kind === "cover") continue;
-    const label = `Page ${laid.index + 1}`;
-    const size = 9;
-    const width = measure.width(label, size, "normal");
-    laid.lines.push(
-      laidLine({
-        blockId: "page-number",
-        text: label,
-        sourceText: "",
-        x: (pageWidth - width) / 2,
-        y: pageHeight - 8,
-        fontSizePt: size,
-        fontStyle: "normal",
-        underline: false,
-        widthMm: width,
-        align: "center",
-      }),
-    );
+  if (report.showPageNumbers !== false) {
+    for (const laid of pages) {
+      const label = `Page ${laid.index + 1}`;
+      const size = 9;
+      const width = measure.width(label, size, "normal");
+      laid.lines.push(
+        laidLine({
+          blockId: "page-number",
+          text: label,
+          sourceText: "",
+          x: (pageWidth - width) / 2,
+          y: pageHeight - 8,
+          fontSizePt: size,
+          fontStyle: "normal",
+          underline: false,
+          widthMm: width,
+          align: "center",
+        }),
+      );
+    }
   }
 
   return { pages, pageWidthMm: pageWidth, pageHeightMm: pageHeight, marginsMm: margins };

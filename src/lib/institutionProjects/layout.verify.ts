@@ -10,7 +10,7 @@ import { applyCropToBlock } from "./cropCommit";
 import { mergeUploadedAssets } from "./imageAssets";
 import { cappedImageMm, fittedImageMm, imageFrameLimits } from "./imageFit";
 import { exportReportPdfBytes } from "./exportPdf";
-import { DEFAULT_PAGE_CHROME, borderFrames, guideLines, pageChromeForEdit, pageChromeForToggle, pageChromePayload, sanitizePageChromeSettings } from "./pageChrome";
+import { DEFAULT_PAGE_CHROME, borderFrames, guideLines, pageChromeForEdit, pageChromeForToggle, pageChromePayload, resolvePageChrome, sanitizePageChrome, sanitizePageChromeSettings } from "./pageChrome";
 import { blockSpansPages, clampBox, clampCrop, layoutReport, listMarker, placedTextFits, pointerToPageMm, sourceTextOfBlock } from "./layout";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "./pageActions";
 import { pixabayImageUrl } from "./pixabay";
@@ -1117,6 +1117,85 @@ function verifyPageNumbers() {
   console.log("page numbers: pass");
 }
 
+function verifyBorderInset() {
+  const legacy = sanitizePageChrome({ border: "single", borderThicknessMm: 0.6, borderColor: "#141414", borderOpacity: 1, guides: false, guideOpacity: 0.35 });
+  assert.deepEqual(legacy?.borderInsetMm, { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 }, "a missing inset is 2.5 mm on every edge");
+  const legacyFrames = borderFrames(210, 297, { ...DEFAULT_PAGE_CHROME, border: "single", borderInsetMm: undefined });
+  const mm = (value: number | undefined) => Math.round((value ?? Number.NaN) * 100) / 100;
+  assert.equal(mm(legacyFrames[0]?.x), 2.8);
+  assert.equal(mm(legacyFrames[0]?.y), 2.8);
+  assert.equal(mm(legacyFrames[0]?.width), 204.4);
+  assert.equal(mm(legacyFrames[0]?.height), 291.4);
+
+  const even = { ...DEFAULT_PAGE_CHROME, border: "single" as const, borderThicknessMm: 0.6, borderInsetMm: { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 } };
+  const movedTop = borderFrames(210, 297, { ...even, borderInsetMm: { ...even.borderInsetMm, top: 8 } })[0];
+  assert.equal(mm(movedTop?.y), 8.3, "top inset moves the top edge");
+  assert.equal(mm(movedTop?.x), 2.8, "top inset leaves the left edge");
+  assert.equal(mm(movedTop?.height), 285.9);
+  assert.equal(mm(movedTop?.width), 204.4);
+  const movedLeft = borderFrames(210, 297, { ...even, borderInsetMm: { ...even.borderInsetMm, left: 12 } })[0];
+  assert.equal(mm(movedLeft?.x), 12.3);
+  assert.equal(mm(movedLeft?.y), 2.8);
+  const doubled = borderFrames(210, 297, { ...even, border: "double", borderThicknessMm: 1.5, borderInsetMm: { top: 5, right: 8, bottom: 12, left: 16 } });
+  assert.equal(doubled.length, 2);
+  assert.equal(doubled[0]?.x, 16.75);
+  assert.equal(doubled[0]?.y, 5.75);
+  assert.equal(doubled[1]?.x, 19.75, "the inner double line follows the outer edge");
+  assert.equal(doubled[1]?.y, 8.75);
+  assert.equal(doubled[0]?.dotted, false);
+  assert.equal(borderFrames(210, 297, { ...even, border: "dotted" })[0]?.dotted, true);
+  assert.equal(borderFrames(210, 297, { ...even, border: "none" }).length, 0);
+
+  const sentence = Array.from({ length: 80 }, () => "Fictional classroom note.").join(" ");
+  const sample = shortReport([{ id: "body", kind: "paragraph", text: sentence, fontSizePt: 11 }]);
+  const wideMargins = { ...sample, marginsMm: { top: 20, right: 20, bottom: 20, left: 35 } };
+  const bordered = {
+    ...wideMargins,
+    pageChrome: pageChromeForEdit(undefined, "flow", { border: "single", borderInsetMm: { top: 8, right: 5, bottom: 12, left: 16 } }),
+  };
+  const plainLayout = layoutReport(wideMargins);
+  const borderLayout = layoutReport(bordered);
+  assert.equal(borderLayout.pages.length, plainLayout.pages.length, "an inset does not change the page count");
+  assert.equal(lineSignature(bordered), lineSignature(wideMargins), "an inset does not move text or page numbers");
+  assert.deepEqual(guideLines(210, 297, wideMargins.marginsMm), guideLines(210, 297, bordered.marginsMm));
+  assert.equal(guideLines(210, 297, bordered.marginsMm)[0]?.x1, 35, "writing guides still follow the content margin");
+  assert.equal(borderLayout.pages.find((page) => page.chromeKey === "flow")?.chrome.borderInsetMm?.top, 8);
+  assert.ok(borderLayout.pages.filter((page) => page.chromeKey !== "flow").every((page) => page.chrome.border === "none"), "the inset stays on the edited page");
+
+  let stored = pageChromeForEdit(undefined, "flow", { border: "single", borderInsetMm: { top: 8, right: 5, bottom: 12, left: 16 } });
+  stored = pageChromeForEdit(stored, "flow", { border: "none" });
+  assert.equal(resolvePageChrome(stored, "flow").border, "none");
+  assert.deepEqual(resolvePageChrome(stored, "flow").borderInsetMm, { top: 8, right: 5, bottom: 12, left: 16 }, "hiding the border keeps the inset");
+  assert.equal(borderFrames(210, 297, resolvePageChrome(stored, "flow")).length, 0);
+  stored = pageChromeForEdit(stored, "flow", { border: "dotted" });
+  assert.equal(resolvePageChrome(stored, "flow").border, "dotted");
+  assert.deepEqual(resolvePageChrome(stored, "flow").borderInsetMm, { top: 8, right: 5, bottom: 12, left: 16 }, "turning the border back on restores the inset");
+
+  const shared = pageChromeForToggle(stored, [{ chromeKey: "flow" }, { chromeKey: "continue:body:1" }], "flow", true);
+  const sharedEdit = pageChromeForEdit(shared, "continue:body:1", { borderInsetMm: { top: 20, right: 5, bottom: 12, left: 16 } });
+  assert.equal(resolvePageChrome(sharedEdit, "flow").borderInsetMm?.top, 20, "apply to all pages moves every border");
+  assert.equal(resolvePageChrome(sharedEdit, "continue:body:1").borderInsetMm?.top, 20);
+  const alone = pageChromeForEdit(pageChromeForToggle(sharedEdit, [{ chromeKey: "flow" }, { chromeKey: "continue:body:1" }], "flow", false), "flow", {
+    borderInsetMm: { top: 8, right: 5, bottom: 12, left: 16 },
+  });
+  assert.equal(resolvePageChrome(alone, "flow").borderInsetMm?.top, 8);
+  assert.equal(resolvePageChrome(alone, "continue:body:1").borderInsetMm?.top, 20, "an individual page keeps its own inset");
+
+  const loaded = sanitizePageChromeSettings({
+    applyToAll: false,
+    style: { border: "none" },
+    overrides: { flow: { border: "single", borderInsetMm: { top: 8, right: 100, bottom: "nope", left: 12 } } },
+  });
+  assert.deepEqual(loaded?.overrides?.flow?.borderInsetMm, { top: 8, right: 20, bottom: 2.5, left: 12 }, "save and load keep a valid inset and clamp the rest");
+  assert.equal(loaded?.style.borderInsetMm?.top, 2.5);
+  const editor = readFileSync(path.join(process.cwd(), "src/components/institutionProjects/ProjectEditor.tsx"), "utf8");
+  assert.equal(editor.includes("top margin"), false, "page settings no longer edit content margins");
+  assert.equal(editor.includes('chrome.border !== "none"'), true, "edge controls appear only when a border is drawn");
+  assert.equal(editor.includes("border inset"), true);
+  console.log("border inset: pass");
+}
+
+verifyBorderInset();
 verifyPageNumbers();
 verifyPageChrome();
 verifyImageFit();

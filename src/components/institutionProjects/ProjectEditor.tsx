@@ -28,7 +28,7 @@ import {
   reportFontKey,
   variantFor,
 } from "@/lib/institutionProjects/projectFonts";
-import { BORDER_THICKNESS_MM, DEFAULT_PAGE_CHROME, PAGE_BORDER_STYLES, pageChromeForEdit, pageChromeForToggle } from "@/lib/institutionProjects/pageChrome";
+import { BORDER_INSET_MM, BORDER_THICKNESS_MM, DEFAULT_BORDER_INSET_MM, DEFAULT_PAGE_CHROME, PAGE_BORDER_STYLES, pageChromeForEdit, pageChromeForToggle } from "@/lib/institutionProjects/pageChrome";
 import { deleteSelectedBlocks, duplicateSelectedBlocks, type GroupFrame } from "@/lib/institutionProjects/groupActions";
 import { addBlankPageAfter, deleteReportPage, duplicateReportPage, insertReportBlock } from "@/lib/institutionProjects/pageActions";
 import { describeProjectSaveError, projectImageWithinLimit, roleAllows } from "@/lib/institutionProjects/permissions";
@@ -50,7 +50,6 @@ import {
   type TextPaint,
   type InstitutionReport,
   type PageChrome,
-  type PageMarginsMm,
   type ProjectRole,
   type ReportBlock,
   type TextAlign,
@@ -1327,7 +1326,6 @@ export default function ProjectEditor({
 
   function pageSettings() {
     if (!report) return null;
-    const choices = [10, 15, 20, 25, 30, 35];
     const chrome = layout?.pages[selectedPage]?.chrome ?? DEFAULT_PAGE_CHROME;
     const applyToAll = report.pageChrome?.applyToAll === true;
     const borderColor = /^#[0-9a-fA-F]{6}$/.test(chrome.borderColor) ? chrome.borderColor : "#141414";
@@ -1340,34 +1338,6 @@ export default function ProjectEditor({
             <option value="A4">A4 (210 × 297 mm)</option>
           </select>
         </label>
-        <p className="mt-3 text-xs font-medium text-zinc-700">Margins</p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {(["top", "bottom", "left", "right"] as const).map((side) => {
-            const current = report.marginsMm[side];
-            const options = choices.includes(current) ? choices : [...choices, current].sort((a, b) => a - b);
-            return (
-              <label key={side} className="text-xs font-medium capitalize text-zinc-700">
-                {side}
-                <select
-                  aria-label={`${side} margin`}
-                  disabled={!canEdit}
-                  value={current}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    mark((item) => ({ ...item, marginsMm: { ...item.marginsMm, [side]: value } satisfies PageMarginsMm }));
-                  }}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
-                >
-                  {options.map((option) => (
-                    <option key={option} value={option}>
-                      {option} mm
-                    </option>
-                  ))}
-                </select>
-              </label>
-            );
-          })}
-        </div>
         <p className="mt-4 text-xs font-medium text-zinc-700">Page border</p>
         <label className="mt-2 block text-xs font-medium text-zinc-700">
           Style
@@ -1377,6 +1347,34 @@ export default function ProjectEditor({
             ))}
           </select>
         </label>
+        {chrome.border !== "none" ? (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {(["top", "bottom", "left", "right"] as const).map((side) => {
+              const current = chrome.borderInsetMm?.[side] ?? DEFAULT_BORDER_INSET_MM[side];
+              return (
+                <label key={side} className="text-xs font-medium capitalize text-zinc-700">
+                  {side}
+                  <select
+                    aria-label={`${side} border inset`}
+                    disabled={!canEdit}
+                    value={current}
+                    onChange={(event) => {
+                      const value = Number(event.target.value);
+                      updatePageChrome({ borderInsetMm: { ...(chrome.borderInsetMm ?? DEFAULT_BORDER_INSET_MM), [side]: value } });
+                    }}
+                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"
+                  >
+                    {BORDER_INSET_MM.map((option) => (
+                      <option key={option} value={option}>
+                        {option} mm
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        ) : null}
         <label className="mt-3 block text-xs font-medium text-zinc-700">
           Thickness
           <select aria-label="Border thickness" disabled={!canEdit} value={chrome.borderThicknessMm} onChange={(event) => updatePageChrome({ borderThicknessMm: Number(event.target.value) })} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">

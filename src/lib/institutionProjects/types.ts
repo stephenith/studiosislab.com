@@ -135,6 +135,8 @@ export type PageChrome = {
   borderThicknessMm: number;
   borderColor: string;
   borderOpacity: number;
+  /** Distance from each page edge to the outer side of the border. Absent values mean 2.5 mm. */
+  borderInsetMm?: PageMarginsMm;
   guides: boolean;
   guideOpacity: number;
 };

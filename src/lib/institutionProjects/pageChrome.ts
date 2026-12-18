@@ -1,10 +1,13 @@
 import type { InstitutionReport, PageBorderStyle, PageChrome, PageChromeSettings, PageMarginsMm } from "./types";
 
+export const DEFAULT_BORDER_INSET_MM: PageMarginsMm = { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
+
 export const DEFAULT_PAGE_CHROME: PageChrome = {
   border: "none",
   borderThicknessMm: 0.6,
   borderColor: "#141414",
   borderOpacity: 1,
+  borderInsetMm: { ...DEFAULT_BORDER_INSET_MM },
   guides: false,
   guideOpacity: 0.35,
 };
@@ -20,6 +23,7 @@ export const PAGE_BORDER_STYLES: Array<{ value: PageBorderStyle; label: string }
 
 /** Outer edge of the border, in millimetres from the physical page edge. */
 export const PAGE_BORDER_INSET_MM = 2.5;
+export const BORDER_INSET_MM = [2.5, 5, 8, 12, 16, 20] as const;
 export const GUIDE_PITCH_MM = 8;
 export const GUIDE_STROKE_MM = 0.15;
 export const GUIDE_COLOR = "#3F3F46";
@@ -45,6 +49,31 @@ function clamp01(value: unknown, fallback: number): number {
   const number = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(1, Math.max(0, Math.round(number * 100) / 100));
+}
+
+function nearestInset(value: unknown): number {
+  const number = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(number)) return PAGE_BORDER_INSET_MM;
+  let best: number = PAGE_BORDER_INSET_MM;
+  let distance = Infinity;
+  for (const option of BORDER_INSET_MM) {
+    const gap = Math.abs(option - number);
+    if (gap < distance) {
+      distance = gap;
+      best = option;
+    }
+  }
+  return best;
+}
+
+function readInset(value: unknown): PageMarginsMm {
+  const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  return {
+    top: nearestInset(raw.top),
+    right: nearestInset(raw.right),
+    bottom: nearestInset(raw.bottom),
+    left: nearestInset(raw.left),
+  };
 }
 
 function nearestThickness(value: unknown): number {
@@ -78,6 +107,7 @@ export function sanitizePageChrome(value: unknown): PageChrome | null {
     borderThicknessMm: nearestThickness(raw.borderThicknessMm),
     borderColor: color,
     borderOpacity: clamp01(raw.borderOpacity, DEFAULT_PAGE_CHROME.borderOpacity),
+    borderInsetMm: readInset(raw.borderInsetMm),
     guides: raw.guides === true,
     guideOpacity: clamp01(raw.guideOpacity, DEFAULT_PAGE_CHROME.guideOpacity),
   };
@@ -110,7 +140,17 @@ export function resolvePageChrome(settings: PageChromeSettings | undefined, key:
 }
 
 export function withChromePatch(current: PageChrome, patch: Partial<PageChrome>): PageChrome {
-  const next: PageChrome = { ...current, ...patch };
+  const { borderInsetMm: insetPatch, ...rest } = patch;
+  const currentInset = { ...(current.borderInsetMm ?? DEFAULT_BORDER_INSET_MM) };
+  const next: PageChrome = { ...current, ...rest, borderInsetMm: currentInset };
+  if (insetPatch) {
+    next.borderInsetMm = {
+      top: nearestInset(insetPatch.top ?? currentInset.top),
+      right: nearestInset(insetPatch.right ?? currentInset.right),
+      bottom: nearestInset(insetPatch.bottom ?? currentInset.bottom),
+      left: nearestInset(insetPatch.left ?? currentInset.left),
+    };
+  }
   if (patch.borderColor != null && !/^#[0-9a-fA-F]{6}$/.test(patch.borderColor)) next.borderColor = current.borderColor;
   if (patch.border && patch.border !== "none" && current.border === "none" && patch.borderThicknessMm == null) next.borderThicknessMm = 0.6;
   if (patch.borderThicknessMm != null) next.borderThicknessMm = nearestThickness(patch.borderThicknessMm);
@@ -159,17 +199,26 @@ export function guideLines(pageWidth: number, pageHeight: number, margins: PageM
 }
 
 export function borderFrames(pageWidth: number, pageHeight: number, chrome: PageChrome): PageFrame[] {
-  if (chrome.border === "none" || chrome.borderThicknessMm <= 0) return [];
-  const frame = (center: number, dotted: boolean): PageFrame => ({
-    x: center,
-    y: center,
-    width: pageWidth - center * 2,
-    height: pageHeight - center * 2,
-    dotted,
-  });
-  const outer = PAGE_BORDER_INSET_MM + chrome.borderThicknessMm / 2;
-  const frames = [frame(outer, chrome.border === "dotted")];
-  if (chrome.border === "double") frames.push(frame(outer + chrome.borderThicknessMm * 2, false));
+  if (chrome.border === "none" || chrome.borderThicknessMm <= 0 || pageWidth <= 0 || pageHeight <= 0) return [];
+  const inset = chrome.borderInsetMm ?? DEFAULT_BORDER_INSET_MM;
+  const half = chrome.borderThicknessMm / 2;
+  const frame = (extra: number, dotted: boolean): PageFrame | null => {
+    const left = inset.left + half + extra;
+    const top = inset.top + half + extra;
+    const right = inset.right + half + extra;
+    const bottom = inset.bottom + half + extra;
+    const width = pageWidth - left - right;
+    const height = pageHeight - top - bottom;
+    if (width <= 0 || height <= 0) return null;
+    return { x: left, y: top, width, height, dotted };
+  };
+  const outer = frame(0, chrome.border === "dotted");
+  if (!outer) return [];
+  const frames = [outer];
+  if (chrome.border === "double") {
+    const inner = frame(chrome.borderThicknessMm * 2, false);
+    if (inner) frames.push(inner);
+  }
   return frames;
 }
 

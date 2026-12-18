@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebaseAuth";
 import { useAuth } from "@/lib/useAuth";
-import { projectApi } from "@/lib/institutionProjects/clientApi";
 import { applyCropToBlock, resizedImageFrame, shownImageSize } from "@/lib/institutionProjects/cropCommit";
 import { mergeUploadedAssets } from "@/lib/institutionProjects/imageAssets";
 import { fittedImageMm } from "@/lib/institutionProjects/imageFit";
@@ -606,13 +605,6 @@ export default function ProjectEditor({
     setDirty(false);
     setSaveState("saved");
     setMessage("Loaded the saved version. Your unsaved copy was replaced on this screen.");
-  }
-
-  async function removeProject() {
-    if (!projectId || role !== "owner") return;
-    if (!window.confirm(`Delete “${report?.title || "this project"}”? This cannot be undone.`)) return;
-    await projectApi("/api/projects/delete", { projectId });
-    router.push("/projects");
   }
 
   const status = saveState === "saving" ? "Saving" : saveState === "error" || conflict ? "Save failed" : !projectId || dirty || !user ? "Not saved yet" : "Saved";
@@ -1266,19 +1258,12 @@ export default function ProjectEditor({
             );
           })}
         </div>
-        {layout?.pages[selectedPage]?.kind === "cover" || (role === "owner" && projectId) ? (
-          <div className="mt-4 space-y-2">
-            {layout?.pages[selectedPage]?.kind === "cover" ? (
-              <label className={`${quiet} w-full`}>
-                Institution logo
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0])} />
-              </label>
-            ) : null}
-            {role === "owner" && projectId ? (
-              <button type="button" className={`${quiet} w-full`} onClick={() => void removeProject()}>
-                Delete project
-              </button>
-            ) : null}
+        {layout?.pages[selectedPage]?.kind === "cover" ? (
+          <div className="mt-4">
+            <label className={`${quiet} w-full`}>
+              Institution logo
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={!canEdit} onChange={(event) => void addImage(event.target.files?.[0])} />
+            </label>
           </div>
         ) : null}
       </div>

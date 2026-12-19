@@ -989,7 +989,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
           "Focus on outcomes such as smoother scheduling, reduced errors, faster coordination or improved document handling consistency.",
       },
     ],
-    relatedTemplateIds: ["t027", "t028", "t030", "t044"],
+    relatedTemplateIds: ["t027", "t028", "t030", "t044", "t066", "t105"],
     isPublished: true,
   },
   {

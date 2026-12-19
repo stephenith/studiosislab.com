@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import MarketingPageShell from "@/components/layout/MarketingPageShell";
 import SectionBlock from "@/components/legal/SectionBlock";
@@ -88,10 +89,13 @@ export default function ResumeBuilderLandingPage() {
         <section className="mt-10">
           <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[2rem] border border-zinc-200/80 bg-white/70 shadow-sm">
             <div className="relative aspect-[16/9] w-full">
-              <img
+              <Image
                 src="/illustrations/resume-workflow.webp"
                 alt="Resume builder illustration"
+                fill
                 draggable={false}
+                loading="eager"
+                sizes="(min-width: 808px) 768px, calc(100vw - 2.5rem)"
                 className="absolute inset-0 h-full w-full object-contain object-center p-6 sm:p-8"
                 style={{ transform: "translateZ(0)" }}
               />

@@ -4,8 +4,8 @@ const RESUME_ILLUSTRATION_SRC = "/illustrations/resume-workflow.webp";
 
 export default function ResumeBuilderIllustration() {
   return (
-    <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[2rem] border border-[#F0ECE8] bg-[#F0ECE8] shadow-sm">
-      <div className="relative aspect-[16/9] w-full bg-[#F0ECE8]">
+    <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[2rem] border border-zinc-200/80 bg-white/70 shadow-sm">
+      <div className="relative aspect-[16/9] w-full">
         <Image
           src={RESUME_ILLUSTRATION_SRC}
           alt="Resume builder illustration"

@@ -1,6 +1,6 @@
 import { HomeCtaLink } from "@/components/analytics/HomeCtaLink";
 
-const INVOICE_ILLUSTRATION_SRC = "/dock/invoice.svg";
+const INVOICE_ILLUSTRATION_SRC = "/illustrations/invoice-workflow.webp";
 
 const ILLUSTRATION_FRAME =
   "relative h-[min(40vh,460px)] w-full max-w-3xl shrink-0";

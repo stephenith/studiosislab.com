@@ -3,7 +3,7 @@ import { HomeCtaLink } from "@/components/analytics/HomeCtaLink";
 const ESIGN_ILLUSTRATION_SRC = "/illustrations/esign-workflow.webp";
 
 const ILLUSTRATION_FRAME =
-  "relative h-[min(40vh,460px)] w-full max-w-3xl shrink-0 bg-[#F1EAEA]";
+  "relative h-[min(40vh,460px)] w-full max-w-3xl shrink-0";
 
 const CTA_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-xl bg-blue-100 px-5 py-2.5 text-sm font-medium text-blue-700 shadow-sm transition-colors duration-200 hover:bg-blue-200";

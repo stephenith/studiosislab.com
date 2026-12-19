@@ -4,8 +4,8 @@ const ESIGN_ILLUSTRATION_SRC = "/illustrations/esign-workflow.webp";
 
 export default function EsignOnlineIllustration() {
   return (
-    <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[2rem] border border-[#F1EAEA] bg-[#F1EAEA] shadow-sm">
-      <div className="relative aspect-[16/9] w-full bg-[#F1EAEA]">
+    <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[2rem] border border-zinc-200/80 bg-white/70 shadow-sm">
+      <div className="relative aspect-[16/9] w-full">
         <Image
           src={ESIGN_ILLUSTRATION_SRC}
           alt="E-sign document workflow illustration"

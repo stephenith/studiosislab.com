@@ -1,6 +1,6 @@
 import { HomeCtaLink } from "@/components/analytics/HomeCtaLink";
 
-const DASHBOARD_ILLUSTRATION_SRC = "/dock/docs.svg";
+const DASHBOARD_ILLUSTRATION_SRC = "/illustrations/publisher-workflow.webp";
 
 const ILLUSTRATION_FRAME =
   "relative h-[min(40vh,460px)] w-full max-w-3xl shrink-0";

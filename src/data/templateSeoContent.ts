@@ -1313,7 +1313,7 @@ export const TEMPLATE_SEO_CONTENT: TemplateSeoEntry[] = [
           "Describe assessment findings, intervention strategy and how you adapted plans based on patient progress.",
       },
     ],
-    relatedTemplateIds: ["t041", "t052", "t059"],
+    relatedTemplateIds: ["t041", "t052", "t059", "t069"],
     isPublished: true,
   },
   {

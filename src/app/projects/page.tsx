@@ -4,6 +4,9 @@ import ProjectsDashboard from "@/components/institutionProjects/ProjectsDashboar
 export const metadata: Metadata = {
   title: "Institution Projects — StudiosisLab",
   description: "Create and share academic project reports.",
+  alternates: {
+    canonical: "/projects",
+  },
 };
 
 export default function ProjectsPage() {

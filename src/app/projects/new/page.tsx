@@ -5,6 +5,7 @@ import { createReportFromTemplate, templateById } from "@/lib/institutionProject
 export const metadata: Metadata = {
   title: "New project — Institution Projects",
   description: "Start an academic project report.",
+  robots: { index: false, follow: false },
 };
 
 export default async function NewProjectPage({

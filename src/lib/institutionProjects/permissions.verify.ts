@@ -77,10 +77,25 @@ assert.match(dashboard, /No recent projects yet\. Create your first project\./);
 assert.match(dashboard, /No projects have been shared with you yet\./);
 assert.match(dashboard, /Institution Project Templates/);
 assert.equal(dashboard.includes("Sample institution"), false);
-assert.equal(dashboard.includes("College Project Report"), false);
 assert.equal(dashboard.includes("School or college"), false);
 assert.equal(dashboard.includes("mailto:business@studiosis.in"), false);
-assert.equal(dashboard.includes("/projects/new?template=college-project"), false);
+assert.match(dashboard, /INSTITUTION_TEMPLATES/);
+assert.match(dashboard, /\/projects\/new\?template=\$\{template\.id\}/);
+assert.match(dashboard, /Start \{template\.title\}/);
+assert.deepEqual(
+  INSTITUTION_TEMPLATES.map((template) => [template.id, template.title]),
+  [
+    ["college-project", "College Project Report"],
+    ["academic-assignment", "Academic Assignment"],
+    ["laboratory-record", "Laboratory Record"],
+    ["research-report", "Research Report"],
+    ["internship-report", "Internship Report"],
+    ["blank", "Blank Project"],
+  ]
+);
+for (const template of INSTITUTION_TEMPLATES) {
+  assert.equal(`/projects/new?template=${template.id}`.startsWith("/projects/new?template="), true);
+}
 const share = read("src/components/institutionProjects/ShareDialog.tsx");
 assert.match(share, /Let classmates find you/);
 assert.match(share, /discoverable/);

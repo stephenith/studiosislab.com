@@ -12,6 +12,7 @@ import {
   type StoredProject,
 } from "@/lib/institutionProjects/store";
 import type { ProjectRole } from "@/lib/institutionProjects/types";
+import { INSTITUTION_TEMPLATES } from "@/lib/institutionProjects/templates";
 import ProjectShell from "./ProjectShell";
 
 const primary =
@@ -132,7 +133,7 @@ export default function ProjectsDashboard() {
           <div>
             <h1 className="font-heading text-3xl font-semibold tracking-tight text-zinc-900">Institution Projects</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-600">
-              Create, save, and share academic project reports. Projects stay private until you invite someone.
+              Write your own academic report. Choose a starting template, replace the starter text with your work, and add text or images. The copy stays on this screen until you sign in with Google and save. A saved project stays private until you invite someone.
             </p>
           </div>
           <Link href="/projects/new?template=blank" className={`${primary} px-4 py-3`}>
@@ -143,7 +144,7 @@ export default function ProjectsDashboard() {
         {!authReady ? <p className="mt-6 text-sm text-zinc-600">Loading your account…</p> : null}
         {authReady && !user ? (
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-zinc-700">Sign in with Google before a project can be saved. You can still open a template and edit it on this device.</p>
+            <p className="text-sm text-zinc-700">Sign in with Google before a project can be saved. You can still open a template and edit it on this screen.</p>
             <button type="button" className={primary} onClick={() => void signInWithGoogle()}>
               Sign in with Google
             </button>
@@ -271,7 +272,25 @@ export default function ProjectsDashboard() {
           <h2 id="institution-templates" className="text-lg font-semibold text-zinc-900">
             Institution Project Templates
           </h2>
-          <div className="mt-4 h-28 max-w-sm rounded-2xl border border-zinc-200 bg-white shadow-sm" aria-hidden="true" />
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {INSTITUTION_TEMPLATES.map((template) => (
+              <li key={template.id} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+                <h3 className="text-sm font-semibold text-zinc-900">{template.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-zinc-600">{template.description}</p>
+                {template.id === "college-project" ? (
+                  <p className="mt-2 text-sm leading-6 text-zinc-600">
+                    Starter sections: Introduction, Objectives, Method, Results, Conclusion, References.
+                  </p>
+                ) : null}
+                <Link href={`/projects/new?template=${template.id}`} className={`${primary} mt-3`}>
+                  Start {template.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 max-w-3xl text-sm leading-6 text-zinc-600">
+            On a college project report, the cover can hold the institution, project title, student name, student ID, course, department, supervisor, and academic year. After you save, you can invite a registered student who has chosen to be found, as an editor or a viewer.
+          </p>
         </section>
       </div>
     </ProjectShell>

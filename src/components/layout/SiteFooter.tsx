@@ -10,6 +10,7 @@ const FOOTER_GROUPS = [
       { label: "E-sign workspace", href: "/tools" },
       { label: "AI Prompt Library", href: "/prompts" },
       { label: "Games", href: "/games" },
+      { label: "Institution Projects", href: "/projects" },
     ],
   },
   {

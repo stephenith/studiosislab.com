@@ -5,6 +5,7 @@ import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 import { AuthPreconnect } from "@/components/AuthPreconnect";
 import { GoogleAnalyticsPageView } from "@/components/analytics/GoogleAnalyticsPageView";
 import { GoogleTagManagerHead, GoogleTagManagerNoScript } from "@/components/analytics/GoogleTagManager";
+import { WebVitalsReporter } from "@/components/analytics/WebVitalsReporter";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -104,6 +105,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <Providers>{children}</Providers>
         <GoogleAnalytics />
+        <WebVitalsReporter />
         <Suspense fallback={null}>
           <GoogleAnalyticsPageView />
         </Suspense>

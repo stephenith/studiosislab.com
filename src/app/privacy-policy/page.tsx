@@ -49,7 +49,12 @@ export default function PrivacyPolicyPage() {
         <p>
           We may use cookies and similar technologies to maintain sessions, improve reliability and
           understand usage patterns. We may also use analytics tools to evaluate product performance
-          and improve user experience.
+          and improve user experience. We send Core Web Vitals measurements for Largest Contentful
+          Paint, Cumulative Layout Shift, and Interaction to Next Paint to Google Analytics. Each
+          event includes the metric value and rating, a coarse route family, a viewport width
+          bucket, connection type when the browser provides it, and a fixed attribution category.
+          These events do not include page URLs, query strings, document contents, or personal
+          identifiers.
         </p>
       </SectionBlock>
 

@@ -47,6 +47,7 @@ export default function HomePage() {
               fill
               className="object-contain object-left"
               sizes="280px"
+              priority
             />
           </Link>
           <HomeHeaderAuth />

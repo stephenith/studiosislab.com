@@ -1,23 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import type { User } from "firebase/auth";
 
-import {
-  collection,
-  deleteDoc,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query as fsQuery,
-  serverTimestamp,
-  setDoc,
-  doc,
-} from "firebase/firestore";
-import { db } from "@/lib/firebaseData";
 import { useAuth } from "@/lib/useAuth";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -30,7 +18,6 @@ import { beginGalleryEditorOpen, subscribeGalleryEditorOpen } from "@/lib/editor
 import NoiseBackground from "@/components/home/NoiseBackground";
 import { HOME_LOGOS_LIGHT } from "@/components/home/homeLogoAssets";
 import { useRuntimeResumeCatalog } from "@/lib/runtimeResumeCatalogClient";
-import { RecentResumePreview } from "@/components/resume/RecentResumePreview";
 
 const RESUME_GALLERY_HIDDEN_TEMPLATE_IDS = new Set(["t001", "t002", "t003"]);
 
@@ -49,10 +36,6 @@ function toCompactSearchText(input: string): string {
 /** Thumbnail frame: subtle shadow + light ring (no heavy outer card). */
 const THUMB_FRAME =
   "relative w-full overflow-hidden rounded-xl bg-zinc-100 aspect-[210/297] shadow-[0_4px_16px_-6px_rgba(0,0,0,0.14)] ring-1 ring-zinc-200/80 transition-shadow duration-200 group-hover:shadow-[0_8px_22px_-8px_rgba(0,0,0,0.18)]";
-
-/** Same column breakpoints as templates; narrower max width shrinks strip tiles ~¼ vs full 7xl row. */
-const RECENTS_STRIP_GRID =
-  "grid w-full grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-7 lg:grid-cols-4 xl:grid-cols-5";
 
 const TEMPLATE_GALLERY_GRID =
   "grid w-full grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
@@ -129,21 +112,38 @@ function TemplateThumbnail({
   );
 }
 
-type RecentDoc = {
-  id: string;
-  title?: string;
-  templateId?: string;
-  sourceTemplateId?: string;
-  pageSize?: string;
-  createdAt?: any;
-  updatedAt?: any;
-
-  thumbnail?: string;
-  thumbnailRevision?: number;
-  autosaveRevision?: number;
-  pagesData?: any[] | null;
-  canvasJson?: any;
+type ResumeHubRecentsProps = {
+  user: User;
+  onOpenRecent: (target: { docId: string; templateId?: string }) => void;
 };
+
+function ResumeHubRecentsFallback({ onViewAll }: { onViewAll: () => void }) {
+  return (
+    <>
+      <div className="mt-12 flex items-center justify-between gap-3 sm:mt-14">
+        <h2 className="text-lg font-semibold tracking-tight">Recent resumes</h2>
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="shrink-0 text-sm font-medium text-zinc-700 underline-offset-4 transition-colors hover:text-zinc-900 hover:underline"
+        >
+          View all
+        </button>
+      </div>
+      <section
+        className="mx-auto mt-8 grid w-full max-w-[60rem] grid-cols-2 gap-x-3 gap-y-6 sm:mt-10 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-7 lg:grid-cols-4 xl:grid-cols-5"
+        aria-label="Recent resumes"
+      >
+        <div className="flex flex-col gap-1.5">
+          <div className={`${THUMB_FRAME} animate-pulse bg-zinc-100`} />
+          <div className="h-3.5 w-28 max-w-full rounded bg-zinc-100" />
+          <div className="h-3 w-16 max-w-full rounded bg-zinc-100" />
+          <div className="text-[11px] text-zinc-500">Loading recent…</div>
+        </div>
+      </section>
+    </>
+  );
+}
 
 export default function ResumeTemplatesPage() {
   const router = useRouter();
@@ -153,64 +153,23 @@ export default function ResumeTemplatesPage() {
   const [openingTemplateId, setOpeningTemplateId] = useState<string | null>(null);
   const [showDeferredTemplates, setShowDeferredTemplates] = useState(false);
   const { templates } = useRuntimeResumeCatalog();
+  const [ResumeHubRecents, setResumeHubRecents] = useState<ComponentType<ResumeHubRecentsProps> | null>(
+    null
+  );
 
-  const [recents, setRecents] = useState<RecentDoc[]>([]);
-  const [recentsLoading, setRecentsLoading] = useState(false);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-
-  // Load recents
   useEffect(() => {
-    let alive = true;
-    let showSpinner = true;
-    const run = async () => {
-      if (!authReady || !user) {
-        if (!alive) return;
-        setRecents([]);
-        setRecentsLoading(false);
-        return;
-      }
-      try {
-        if (!alive) return;
-        if (showSpinner) setRecentsLoading(true);
-        const q = fsQuery(
-          collection(db, "users", user.uid, "resume_docs"),
-          orderBy("updatedAt", "desc"),
-          limit(4)
-        );
-        const snap = await getDocs(q);
-        const items = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as any),
-        })) as RecentDoc[];
-        if (!alive) return;
-        setRecents(items);
-      } catch (e: any) {
-        const msg = e?.message || "";
-        if (e?.name === "AbortError" || msg.toLowerCase().includes("aborted")) {
-          return;
-        }
-        console.warn("Failed to load recents:", e);
-        if (!alive) return;
-        setRecents([]);
-      } finally {
-        showSpinner = false;
-        if (!alive) return;
-        setRecentsLoading(false);
-      }
-    };
-
-    void run();
-    const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") void run();
-    };
-    document.addEventListener("visibilitychange", refreshIfVisible);
-    window.addEventListener("focus", refreshIfVisible);
+    if (!user) {
+      setResumeHubRecents(null);
+      return;
+    }
+    let cancelled = false;
+    void import("./ResumeHubRecents").then((mod) => {
+      if (!cancelled) setResumeHubRecents(() => mod.default);
+    });
     return () => {
-      alive = false;
-      document.removeEventListener("visibilitychange", refreshIfVisible);
-      window.removeEventListener("focus", refreshIfVisible);
+      cancelled = true;
     };
-  }, [authReady, user]);
+  }, [user]);
 
   const filteredTemplates = useMemo(() => {
     const q = normalizeSearchText(queryText);
@@ -247,40 +206,6 @@ export default function ResumeTemplatesPage() {
     });
     return () => window.cancelAnimationFrame(id);
   }, [filteredTemplates]);
-
-  const formatUpdated = (ts: any) => {
-    try {
-      const d: Date | null =
-        ts?.toDate?.() instanceof Date
-          ? ts.toDate()
-          : ts instanceof Date
-          ? ts
-          : null;
-      if (!d) return "";
-      return d.toLocaleString(undefined, { day: "2-digit", month: "short" });
-    } catch {
-      return "";
-    }
-  };
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest?.('[data-menu-root="1"]')) return;
-      setOpenMenuId(null);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, []);
-
-  const updateRecentTitle = useCallback(
-    (id: string, title: string) => {
-      setRecents((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, title } : r))
-      );
-    },
-    []
-  );
 
   const clearTemplateSearch = useCallback(() => {
     setQueryText("");
@@ -391,189 +316,16 @@ export default function ResumeTemplatesPage() {
           )}
         </section>
 
-        {!!user && (
-          <div className="mt-12 flex items-center justify-between gap-3 sm:mt-14">
-            <h2 className="text-lg font-semibold tracking-tight">Recent resumes</h2>
-            <button
-              type="button"
-              onClick={() => router.push("/resume/recents")}
-              className="shrink-0 text-sm font-medium text-zinc-700 underline-offset-4 transition-colors hover:text-zinc-900 hover:underline"
-            >
-              View all
-            </button>
-          </div>
-        )}
-
-        {!!user && (
-          <section
-            className={`${RECENTS_STRIP_GRID} mx-auto mt-8 max-w-[60rem] sm:mt-10`}
-            aria-label="Recent resumes"
-          >
-            {recentsLoading ? (
-              <div className="flex flex-col gap-1.5">
-                <div className={`${THUMB_FRAME} animate-pulse bg-zinc-100`} />
-                <div className="h-3.5 w-28 max-w-full rounded bg-zinc-100" />
-                <div className="h-3 w-16 max-w-full rounded bg-zinc-100" />
-                <div className="text-[11px] text-zinc-500">Loading recent…</div>
-              </div>
-            ) : (
-                recents.map((r) => {
-                  return (
-                    <div
-                      key={r.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => openEditor({ docId: r.id, templateId: r.sourceTemplateId || r.templateId })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          openEditor({ docId: r.id, templateId: r.sourceTemplateId || r.templateId });
-                        }
-                      }}
-                      className="group flex w-full cursor-pointer flex-col gap-1.5 border-0 bg-transparent p-0 text-left outline-none focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-zinc-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-                    >
-                      <div className={THUMB_FRAME}>
-                          <div
-                            className="absolute right-2 top-2 z-10"
-                            data-menu-root="1"
-                          >
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setOpenMenuId((prev) =>
-                                  prev === r.id ? null : r.id
-                                );
-                              }}
-                              className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-200 bg-white text-lg leading-none text-zinc-700 shadow-sm hover:bg-zinc-50"
-                              aria-label="Open menu"
-                            >
-                              ⋯
-                            </button>
-                            {openMenuId === r.id && (
-                              <div className="absolute right-0 top-9 w-40 rounded-lg border border-zinc-200 bg-white py-1 text-sm shadow-lg">
-                                <button
-                                  type="button"
-                                  onClick={async (e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    const current = r.title?.toString().trim() || "Untitled Resume";
-                                    const next = window.prompt("Rename resume", current);
-                                    if (!next || !next.trim()) return;
-                                    if (!user) return;
-                                    await setDoc(
-                                      doc(db, "users", user.uid, "resume_docs", r.id),
-                                      { title: next.trim(), updatedAt: serverTimestamp() },
-                                      { merge: true }
-                                    );
-                                    updateRecentTitle(r.id, next.trim());
-                                    setOpenMenuId(null);
-                                  }}
-                                  className="w-full px-3 py-2 text-left hover:bg-zinc-50"
-                                >
-                                  Rename
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async (e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (!user) return;
-                                    const srcRef = doc(
-                                      db,
-                                      "users",
-                                      user.uid,
-                                      "resume_docs",
-                                      r.id
-                                    );
-                                    const srcSnap = await getDoc(srcRef);
-                                    if (!srcSnap.exists()) return;
-                                    const srcData = srcSnap.data() as any;
-                                    const baseTitle = (
-                                      srcData?.title ||
-                                      r.title ||
-                                      "Untitled Resume"
-                                    )
-                                      .toString()
-                                      .trim();
-                                    const newTitle = `Copy - ${baseTitle}`;
-                                    const tpl = String(
-                                      srcData?.sourceTemplateId ||
-                                        srcData?.templateId ||
-                                        r.sourceTemplateId ||
-                                        r.templateId ||
-                                        "blank"
-                                    );
-                                    const newId =
-                                      typeof crypto !== "undefined" && crypto.randomUUID
-                                        ? crypto.randomUUID()
-                                        : String(Date.now());
-                                    const payload: any = {
-                                      ...srcData,
-                                      title: newTitle,
-                                      templateId: tpl,
-                                      sourceTemplateId: tpl,
-                                      createdAt: serverTimestamp(),
-                                      updatedAt: serverTimestamp(),
-                                    };
-                                    await setDoc(
-                                      doc(db, "users", user.uid, "resume_docs", newId),
-                                      payload,
-                                      { merge: false }
-                                    );
-                                    setRecents((prev) => {
-                                      const local = {
-                                        id: newId,
-                                        ...payload,
-                                        createdAt: new Date(),
-                                        updatedAt: new Date(),
-                                      };
-                                      return [local, ...prev.filter((x) => x.id !== newId)].slice(0, 4);
-                                    });
-                                    setOpenMenuId(null);
-                                  }}
-                                  className="w-full px-3 py-2 text-left hover:bg-zinc-50"
-                                >
-                                  Duplicate
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async (e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (!user) return;
-                                    await deleteDoc(
-                                      doc(db, "users", user.uid, "resume_docs", r.id)
-                                    );
-                                    setRecents((prev) =>
-                                      prev.filter((x) => x.id !== r.id)
-                                    );
-                                    setOpenMenuId(null);
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-red-600 hover:bg-red-50"
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                          <RecentResumePreview doc={r} />
-                      </div>
-
-                      <div className="min-w-0 pt-0.5">
-                        <div className="text-xs font-semibold leading-tight text-zinc-900 truncate sm:text-sm">
-                          {r.title?.toString()?.trim() ? r.title : "Untitled Resume"}
-                        </div>
-                        <div className="mt-0.5 text-[10px] text-zinc-500 sm:text-[11px]">
-                          Recent • {formatUpdated(r.updatedAt) || "—"}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-          </section>
-        )}
+        {user ? (
+          ResumeHubRecents ? (
+            <ResumeHubRecents
+              user={user}
+              onOpenRecent={(target) => openEditor(target)}
+            />
+          ) : (
+            <ResumeHubRecentsFallback onViewAll={() => router.push("/resume/recents")} />
+          )
+        ) : null}
 
         <section className="mt-10 sm:mt-12" aria-label="Resume templates">
           {filteredTemplates.length === 0 ? (

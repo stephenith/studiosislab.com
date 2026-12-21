@@ -41,12 +41,23 @@ assert.ok(data.includes('from "firebase/storage"'));
 assert.ok(data.includes('from "@/lib/firebaseApp"'));
 assert.equal(data.includes("getAuth"), false);
 
+const hub = read("src/app/resume/ResumeHubClient.tsx");
+assert.equal(/from ["']firebase\/firestore["']/.test(hub), false, "ResumeHubClient must not statically import Firestore");
+assert.equal(hub.includes("@/lib/firebaseData"), false, "ResumeHubClient must not statically import firebaseData");
+assert.equal(hub.includes("RecentResumePreview"), false, "ResumeHubClient must not statically import RecentResumePreview");
+assert.ok(hub.includes('import("./ResumeHubRecents")'), "ResumeHubClient must load recents through a dynamic import");
+
+const hubRecents = read("src/app/resume/ResumeHubRecents.tsx");
+assert.ok(hubRecents.includes('from "firebase/firestore"'), "ResumeHubRecents must own the Firestore imports");
+assert.ok(hubRecents.includes("@/lib/firebaseData"), "ResumeHubRecents must import Firestore/Storage from firebaseData");
+assert.ok(hubRecents.includes("RecentResumePreview"), "ResumeHubRecents must own RecentResumePreview");
+
 const dataCallers = [
   "src/lib/userUploads.ts",
   "src/lib/resumeDocs.ts",
   "src/app/tools/ToolsHubClient.tsx",
   "src/app/tools/esign/[documentId]/EsignViewerClient.tsx",
-  "src/app/resume/ResumeHubClient.tsx",
+  "src/app/resume/ResumeHubRecents.tsx",
   "src/app/resume/recents/ResumeRecentsClient.tsx",
   "src/components/editor/EditorShell.tsx",
   "src/lib/institutionProjects/store.ts",

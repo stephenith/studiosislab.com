@@ -58,18 +58,50 @@ const TEMPLATE_GALLERY_GRID =
   "grid w-full grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
 
 const INITIAL_VISIBLE_TEMPLATE_COUNT = 12;
-const EAGER_TEMPLATE_COUNT = 8;
+/** First two mobile rows stay eager; later gallery images stay lazy. */
+const EAGER_TEMPLATE_COUNT = 4;
+const TEMPLATE_THUMB_SIZES =
+  "(min-width: 1280px) 224px, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, calc((100vw - 3.5rem) / 2)";
+const CREATE_BLANK_BUTTON_CLASS =
+  "group mx-auto flex w-full max-w-xl items-center gap-3 rounded-xl border border-dashed border-zinc-300/90 bg-zinc-50/80 px-4 py-3.5 text-left shadow-none outline-none transition-colors hover:border-zinc-400 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white active:bg-zinc-100 sm:gap-4 sm:px-5 sm:py-4";
+
+function templateNumericId(id: string): number {
+  return Number(String(id).replace(/\D+/g, "")) || 0;
+}
+
+function CreateBlankButtonContent() {
+  return (
+    <>
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-xl font-semibold leading-none text-zinc-500 transition-colors group-hover:border-zinc-300 group-hover:text-zinc-700 sm:h-11 sm:w-11 sm:text-2xl"
+        aria-hidden
+      >
+        +
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold leading-tight text-zinc-900 sm:text-base">
+          Create blank
+        </span>
+        <span className="mt-0.5 block text-xs leading-snug text-zinc-500 sm:text-sm">
+          Start from a clean canvas
+        </span>
+      </span>
+    </>
+  );
+}
 
 function TemplateThumbnail({
   templateId,
   templateTitle,
   templateThumb,
   loading,
+  priority = false,
 }: {
   templateId: string;
   templateTitle: string;
   templateThumb?: string;
   loading: "eager" | "lazy";
+  priority?: boolean;
 }) {
   const pngSrc = templateThumb?.endsWith(".png") ? templateThumb : `/templates/${templateId}.png`;
   const webpSrc =
@@ -81,13 +113,15 @@ function TemplateThumbnail({
   }, [pngSrc, webpSrc]);
 
   return (
-    <img
+    <Image
       src={src}
       alt={`${templateTitle} preview`}
-      className="h-full w-full object-cover"
-      loading={loading}
-      decoding="async"
-      fetchPriority={loading === "eager" ? "high" : "auto"}
+      fill
+      sizes={TEMPLATE_THUMB_SIZES}
+      className="object-cover"
+      priority={priority}
+      fetchPriority={priority ? "high" : "auto"}
+      loading={priority ? undefined : loading}
       onError={() => {
         if (src !== pngSrc) setSrc(pngSrc);
       }}
@@ -183,14 +217,19 @@ export default function ResumeTemplatesPage() {
     const compactQ = toCompactSearchText(q);
     const seen = new Set<string>();
 
-    return templates.filter((t) => {
-      if (RESUME_GALLERY_HIDDEN_TEMPLATE_IDS.has(t.id) || seen.has(t.id)) return false;
-      seen.add(t.id);
-      if (!q) return true;
-      const title = normalizeSearchText(t.title);
-      const compactTitle = toCompactSearchText(t.title);
-      return title.includes(q) || (compactQ.length > 0 && compactTitle.includes(compactQ));
-    });
+    return templates
+      .filter((t) => {
+        if (RESUME_GALLERY_HIDDEN_TEMPLATE_IDS.has(t.id) || seen.has(t.id)) return false;
+        seen.add(t.id);
+        if (!q) return true;
+        const title = normalizeSearchText(t.title);
+        const compactTitle = toCompactSearchText(t.title);
+        return title.includes(q) || (compactQ.length > 0 && compactTitle.includes(compactQ));
+      })
+      .sort(
+        (a, b) =>
+          templateNumericId(b.id) - templateNumericId(a.id) || a.id.localeCompare(b.id)
+      );
   }, [queryText, templates]);
 
   const templatesToRender = useMemo(
@@ -333,33 +372,24 @@ export default function ResumeTemplatesPage() {
           </button>
         </form>
 
-        {authReady ? (
-          <section className="mt-6 w-full" aria-label="Create blank resume">
+        <section className="mt-6 w-full" aria-label="Create blank resume">
+          {authReady ? (
             <button
               type="button"
               onClick={() => {
                 trackEvent("resume_create_blank", { surface: user ? "resume_hub" : "resume_hub_guest" });
                 openEditor({ blank: true });
               }}
-              className="group mx-auto flex w-full max-w-xl items-center gap-3 rounded-xl border border-dashed border-zinc-300/90 bg-zinc-50/80 px-4 py-3.5 text-left shadow-none outline-none transition-colors hover:border-zinc-400 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white active:bg-zinc-100 sm:gap-4 sm:px-5 sm:py-4"
+              className={CREATE_BLANK_BUTTON_CLASS}
             >
-              <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-xl font-semibold leading-none text-zinc-500 transition-colors group-hover:border-zinc-300 group-hover:text-zinc-700 sm:h-11 sm:w-11 sm:text-2xl"
-                aria-hidden
-              >
-                +
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold leading-tight text-zinc-900 sm:text-base">
-                  Create blank
-                </span>
-                <span className="mt-0.5 block text-xs leading-snug text-zinc-500 sm:text-sm">
-                  Start from a clean canvas
-                </span>
-              </span>
+              <CreateBlankButtonContent />
             </button>
-          </section>
-        ) : null}
+          ) : (
+            <div className={`${CREATE_BLANK_BUTTON_CLASS} invisible pointer-events-none`} aria-hidden="true">
+              <CreateBlankButtonContent />
+            </div>
+          )}
+        </section>
 
         {!!user && (
           <div className="mt-12 flex items-center justify-between gap-3 sm:mt-14">
@@ -566,7 +596,9 @@ export default function ResumeTemplatesPage() {
             <div className={`${TEMPLATE_GALLERY_GRID}`}>
               {templatesToRender.map((template, index) => {
                 const isAnyTemplateOpening = openingTemplateId !== null;
-                const loadingMode: "eager" | "lazy" = index < EAGER_TEMPLATE_COUNT ? "eager" : "lazy";
+                const isLcpPreview = index === 0;
+                const loadingMode: "eager" | "lazy" =
+                  isLcpPreview || index < EAGER_TEMPLATE_COUNT ? "eager" : "lazy";
 
                 return (
                   <button
@@ -584,6 +616,7 @@ export default function ResumeTemplatesPage() {
                         templateTitle={template.title}
                         templateThumb={template.thumb}
                         loading={loadingMode}
+                        priority={isLcpPreview}
                       />
                     </div>
                     <div className="min-w-0 pt-0.5">

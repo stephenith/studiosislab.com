@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   collection,
@@ -41,13 +41,23 @@ type RecentDoc = {
   canvasJson?: any;
 };
 
+type RecentsListStatus = "loading" | "ready" | "error";
+
+function readUserUid(user: { uid?: string } | null): string {
+  return typeof user?.uid === "string" ? user.uid.trim() : "";
+}
+
 export default function ResumeRecentsPage() {
   const router = useRouter();
   const { user, authReady } = useAuth();
+  const uid = readUserUid(user);
 
   const [recents, setRecents] = useState<RecentDoc[]>([]);
-  const [recentsLoading, setRecentsLoading] = useState(false);
+  const [listStatus, setListStatus] = useState<RecentsListStatus>("loading");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
+  const listStatusRef = useRef(listStatus);
+  listStatusRef.current = listStatus;
 
   useEffect(() => {
     if (!authReady) return;
@@ -56,53 +66,59 @@ export default function ResumeRecentsPage() {
     }
   }, [authReady, user, router]);
 
-  useEffect(() => {
-    let alive = true;
-    let showSpinner = true;
-    const run = async () => {
-      if (!user) return;
+  const loadRecents = useCallback(
+    async (showLoading: boolean) => {
+      if (!authReady || !uid) return;
+      const requestId = ++requestSeqRef.current;
+      const requestUid = uid;
+      if (showLoading) setListStatus("loading");
       try {
-        if (!alive) return;
-        if (showSpinner) setRecentsLoading(true);
         const q = fsQuery(
-          collection(db, "users", user.uid, "resume_docs"),
+          collection(db, "users", requestUid, "resume_docs"),
           orderBy("updatedAt", "desc"),
           limit(20)
         );
         const snap = await getDocs(q);
+        if (requestSeqRef.current !== requestId) return;
         const items = snap.docs.map((d) => ({
           id: d.id,
           ...(d.data() as any),
         })) as RecentDoc[];
-        if (!alive) return;
         setRecents(items);
+        setListStatus("ready");
       } catch (e: any) {
-        const msg = e?.message || "";
-        if (e?.name === "AbortError" || msg.toLowerCase().includes("aborted")) {
-          return;
-        }
+        if (requestSeqRef.current !== requestId) return;
         console.warn("Failed to load recents:", e);
-        if (!alive) return;
-        setRecents([]);
-      } finally {
-        showSpinner = false;
-        if (!alive) return;
-        setRecentsLoading(false);
+        setListStatus("error");
       }
-    };
+    },
+    [authReady, uid]
+  );
 
-    void run();
+  useEffect(() => {
+    if (!authReady || !uid) {
+      requestSeqRef.current += 1;
+      if (authReady && user && !uid) setListStatus("error");
+      return;
+    }
+
+    setRecents([]);
+    setListStatus("loading");
+    void loadRecents(true);
+
     const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") void run();
+      if (document.visibilityState !== "visible") return;
+      if (listStatusRef.current !== "ready") return;
+      void loadRecents(false);
     };
     document.addEventListener("visibilitychange", refreshIfVisible);
     window.addEventListener("focus", refreshIfVisible);
     return () => {
-      alive = false;
+      requestSeqRef.current += 1;
       document.removeEventListener("visibilitychange", refreshIfVisible);
       window.removeEventListener("focus", refreshIfVisible);
     };
-  }, [user]);
+  }, [authReady, uid, user, loadRecents]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -179,12 +195,39 @@ export default function ResumeRecentsPage() {
             </div>
           </button>
 
-          {recentsLoading ? (
+          {listStatus === "loading" ? (
             <div className="flex flex-col gap-2">
               <div className={`${THUMB_FRAME} animate-pulse bg-zinc-100`} />
               <div className="h-4 w-32 max-w-full rounded bg-zinc-100" />
               <div className="h-3 w-20 max-w-full rounded bg-zinc-100" />
               <div className="text-xs text-zinc-500">Loading recent…</div>
+            </div>
+          ) : listStatus === "error" ? (
+            <div className="flex flex-col justify-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50/80 px-4 py-5">
+              <div className="text-sm font-semibold leading-tight text-zinc-900">
+                Could not load saved resumes
+              </div>
+              <div className="text-xs text-zinc-500">
+                The list could not be read. Your saved resumes were not changed.
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void loadRecents(true);
+                }}
+                className="inline-flex min-h-11 w-fit items-center rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-800"
+              >
+                Retry
+              </button>
+            </div>
+          ) : recents.length === 0 ? (
+            <div className="flex flex-col justify-center gap-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 px-4 py-5">
+              <div className="text-sm font-semibold leading-tight text-zinc-900">
+                No saved resumes yet
+              </div>
+              <div className="text-xs text-zinc-500">
+                Create a blank resume or open a template to start.
+              </div>
             </div>
           ) : (
             recents.map((r) => {

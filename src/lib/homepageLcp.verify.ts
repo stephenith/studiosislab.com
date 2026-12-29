@@ -16,7 +16,6 @@ function read(rel: string) {
 for (const rel of [
   "src/components/home/HomeSectionResume.tsx",
   "src/components/home/HomeSectionEsign.tsx",
-  "src/components/home/HomeSectionDashboard.tsx",
   "src/components/home/HomeSectionInvoice.tsx",
 ]) {
   const src = read(rel);
@@ -27,6 +26,10 @@ for (const rel of [
 const page = read("src/app/page.tsx");
 assert.match(page, /HOME_LOGOS_LIGHT\.header/);
 assert.doesNotMatch(page, /min-h-\[calc\(100dvh-6rem\)\] flex-col">\s*<HeroSection/);
+assert.equal(page.includes("HomeSectionDashboard"), false);
+assert.equal(page.includes("/dashboard/login"), false);
+assert.equal(page.includes("/games"), false);
+assert.equal(page.includes("/prompts"), false);
 
 const hero = read("src/components/HeroSection.tsx");
 assert.match(hero, /Namaste World!|NamasteWorld/);
@@ -49,16 +52,15 @@ assert.equal(hero.includes('from "./Dock"'), false);
 const apps = read("src/components/home/HomeApps.tsx");
 assert.ok(apps.includes('href: "/resume/start"'), "apps must link Resume to /resume/start");
 assert.equal(apps.includes('href: "/resume"'), false);
-for (const href of ["/tools", "/dashboard/login", "/games", "/tools/invoice", "/prompts", "/projects"]) {
+for (const href of ["/tools", "/tools/invoice", "/projects"]) {
   assert.ok(apps.includes(`href: "${href}"`), `apps must link to ${href}`);
+}
+for (const href of ["/dashboard/login", "/games", "/prompts"]) {
+  assert.equal(apps.includes(`href: "${href}"`), false, `apps must not link to ${href}`);
 }
 assert.match(apps, /80\+ ATS-conscious layouts templates/);
 assert.match(apps, /Sign a PDF, then share it to countersign\./);
-assert.match(apps, /Invite-only ad-tech partners\./);
-assert.match(apps, /Four browser games, so you never get bored\./);
 assert.match(apps, /Create & Manage, customised Invoice for your enterprise\./);
-assert.match(apps, /AI Prompt Library/);
-assert.match(apps, /Ready AI prompts for all your needs\./);
 assert.match(apps, /Institution Projects/);
 assert.match(apps, /Create and share academic project reports\./);
 assert.match(apps, /\/dock\/projects\.webp/);

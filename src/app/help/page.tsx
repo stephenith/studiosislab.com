@@ -6,7 +6,7 @@ import SectionBlock from "@/components/legal/SectionBlock";
 export const metadata: Metadata = {
   title: "Help Center | StudiosisLab",
   description:
-    "Help for the free resume editor, PDF e-sign, invoice generator, prompt library, and browser games.",
+    "Help for the free resume editor, PDF e-sign, and invoice generator.",
   alternates: {
     canonical: "/help",
   },
@@ -96,22 +96,6 @@ export default function HelpCenterPage() {
               does not decide which tax applies, does not file a return and does not connect to a
               government e-invoicing system. The invoice is saved in this browser only. You can use the invoice
               tool without signing in.
-            </p>
-          </SectionBlock>
-
-          <SectionBlock title="Prompt library and games">
-            <p>
-              The prompt library has prompts you copy into an assistant you choose. It does not write the
-              answer. Games has four browser games and does not require to login.
-            </p>
-            <p>
-              <Link href="/prompts" className="font-medium text-zinc-900 underline">
-                AI Prompt Library
-              </Link>
-              {" · "}
-              <Link href="/games" className="font-medium text-zinc-900 underline">
-                Games
-              </Link>
             </p>
           </SectionBlock>
 

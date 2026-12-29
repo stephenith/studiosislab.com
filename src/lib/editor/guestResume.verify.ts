@@ -55,11 +55,6 @@ assert.match(storage, /allow create: if isOwner\(uid\)/);
 const load = read("src/lib/editor/mobileResumeLoad.ts");
 assert.match(load, /type: "denied"/);
 
-const games = ["src/app/games/page.tsx", "src/app/games/snake/page.tsx", "src/app/games/breakout/page.tsx", "src/app/games/memory-match/page.tsx", "src/app/games/tic-tac-toe/page.tsx"];
-for (const file of games) {
-  const source = read(file);
-  assert.doesNotMatch(source, /useAuth|getLoginRedirectUrl/);
-}
 const invoice = read("src/app/tools/invoice/page.tsx") + read("src/app/tools/invoice/InvoiceEditor.tsx");
 assert.match(invoice, /No account/);
 assert.doesNotMatch(invoice, /useAuth|getLoginRedirectUrl/);
@@ -69,9 +64,5 @@ assert.match(esignHub, /if \(!authReady \|\| !user\)/);
 assert.match(esignHub, /getLoginRedirectUrl\(\)/);
 const esignViewer = read("src/app/tools/esign/[documentId]/EsignViewerClient.tsx");
 assert.match(esignViewer, /router\.replace\(next \? `\/login\?next=/);
-
-const publisher = read("src/app/dashboard/login/page.tsx");
-assert.match(publisher, /invite-only/i);
-assert.doesNotMatch(publisher, /type="password"|signInWithPopup|useAuth/);
 
 console.log("guestResume.verify: pass");

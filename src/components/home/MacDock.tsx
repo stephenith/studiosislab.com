@@ -11,8 +11,6 @@ import { trackEvent } from "@/lib/analytics";
 const DOCK_ICON_SRC = {
   resume: "/dock/resume.svg",
   esign: "/dock/esign.svg",
-  docs: "/dock/docs.svg",
-  games: "/dock/games.svg",
   invoice: "/dock/invoice.svg",
 } as const;
 
@@ -48,16 +46,6 @@ const ITEMS: DockItem[] = [
     icon: <DockPng src={DOCK_ICON_SRC.esign} label="E-sign" />,
   },
   {
-    id: "tools",
-    label: "Publisher",
-    icon: <DockPng src={DOCK_ICON_SRC.docs} label="Publisher" />,
-  },
-  {
-    id: "games",
-    label: "Games",
-    icon: <DockPng src={DOCK_ICON_SRC.games} label="Games" />,
-  },
-  {
     id: "invoice",
     label: "Invoice",
     path: "/tools/invoice",
@@ -66,8 +54,6 @@ const ITEMS: DockItem[] = [
 ];
 
 function dockDestination(item: DockItem): string {
-  if (item.id === "tools") return "/dashboard/login";
-  if (item.id === "games") return "/games";
   if (item.id === "invoice") return "/tools/invoice";
   if (item.path) return item.path;
   return "";
@@ -179,14 +165,6 @@ export default function MacDock() {
       }
       if (item.id === "resume") {
         router.push("/resume");
-        return;
-      }
-      if (item.id === "tools") {
-        router.push("/dashboard/login");
-        return;
-      }
-      if (item.id === "games") {
-        router.push("/games");
         return;
       }
       if (item.id === "invoice") {

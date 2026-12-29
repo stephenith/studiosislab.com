@@ -5,7 +5,7 @@ import SectionBlock from "@/components/legal/SectionBlock";
 export const metadata: Metadata = {
   title: "FAQ | StudiosisLab",
   description:
-    "Answers about free resume editing, PDF e-sign, invoices, the prompt library, games, downloads, and what sign-in is for.",
+    "Answers about free resume editing, PDF e-sign, invoices, downloads, and what sign-in is for.",
   alternates: {
     canonical: "/faq",
   },
@@ -40,12 +40,12 @@ const faqItems = [
   {
     question: "Is login required to use StudiosisLab?",
     answer:
-      "You can edit and download a resume without an account. Sign in with Google to save it to your account and open it on another device. Google sign-in is required for the e-sign workspace. The invoice tool, the prompt library and the games do not require an account. Guides, the blog and Resume Template pages can be read without signing in.",
+      "You can edit and download a resume without an account. Sign in with Google to save it to your account and open it on another device. Google sign-in is required for the e-sign workspace. The invoice tool does not require an account. Guides, the blog and Resume Template pages can be read without signing in.",
   },
   {
     question: "Can I use StudiosisLab on mobile devices?",
     answer:
-      "On a phone, a Resume Template opens in the phone editor and can download as a PDF or a PNG. The fuller editor is available on a larger screen. E-sign, the invoice tool, the prompt library and the games open in the browser.",
+      "On a phone, a Resume Template opens in the phone editor and can download as a PDF or a PNG. The fuller editor is available on a larger screen. E-sign and the invoice tool open in the browser.",
   },
   {
     question: "Are the resume layouts ATS-conscious?",
@@ -71,11 +71,6 @@ const faqItems = [
     answer:
       "Business and client details, an invoice number, issue and due dates, line items and a tax rate from 0 to 100 percent of the subtotal. Tax can be labelled Tax, GST or CGST and SGST. Currencies are USD, INR, EUR, GBP, CAD and AUD. You can set an accent colour, add a logo, notes and payment instructions and place PNG or JPEG signature and seal images. The page does not decide which tax applies, does not file a return and does not connect to a government e-invoicing system.",
   },
-  {
-    question: "Does the AI Prompt Library write answers?",
-    answer:
-      "No. It is a library of prompts you copy and paste into an AI assistant you choose. Nothing you type on the library page is saved here.",
-  },
 ] as const;
 
 const faqSchema = {
@@ -95,7 +90,7 @@ export default function FaqPage() {
   return (
     <LegalPageShell
       title="Frequently Asked Questions"
-      intro="Answers about the resume editor, e-sign workspace, invoice tool, prompt library and games: what you need, what you get back and where the file stays."
+      intro="Answers about the resume editor, e-sign workspace, and invoice tool: what you need, what you get back and where the file stays."
       footerTagline="StudiosisLab — Create & Manage Docs online for FREE."
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />

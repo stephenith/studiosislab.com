@@ -29,8 +29,7 @@ export default function SecurityPage() {
         <p>
           You can edit and download a resume without an account. Sign in with Google to save that
           resume to the account and open it on another device. The e-sign workspace requires Google
-          sign-in. The agreement stays in that StudiosisLab workspace. The invoice tool, the prompt library and
-          the games do not use an account.
+          sign-in. The agreement stays in that StudiosisLab workspace. The invoice tool does not use an account.
         </p>
       </SectionBlock>
 

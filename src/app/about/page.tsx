@@ -6,7 +6,7 @@ import SectionBlock from "@/components/legal/SectionBlock";
 export const metadata: Metadata = {
   title: "About StudiosisLab",
   description:
-    "StudiosisLab is a free browser workspace for resumes, PDF signatures, invoices, copy-and-use prompts, and four small games.",
+    "StudiosisLab is a free browser workspace for resumes, PDF signatures, and invoices.",
   alternates: {
     canonical: "/about",
   },
@@ -31,9 +31,9 @@ export default function AboutPage() {
 
       <SectionBlock title="What is StudiosisLab?">
         <p>
-          You can build a resume, sign a PDF, make an invoice, copy a prompt or play a browser game.
+          You can build a resume, sign a PDF, or make an invoice.
           You can edit a resume without even creating account and sign in with Google to save it. E-sign
-          requires Google sign-in. The invoice, the prompt library and the games do not. No payment is
+          requires Google sign-in. The invoice does not. No payment is
           required for these features. Advertising may appear so the current tools can stay free.
         </p>
       </SectionBlock>
@@ -80,25 +80,6 @@ export default function AboutPage() {
               Blog
             </Link>{" "}
             — practical guides on resumes, documents and productivity.
-          </li>
-          <li>
-            <Link href="/prompts" className={linkClass}>
-              AI Prompt Library
-            </Link>{" "}
-            — copy a prompt and paste it into an AI Model you choose.
-          </li>
-          <li>
-            <Link href="/games" className={linkClass}>
-              Games
-            </Link>{" "}
-            — four browser games.
-          </li>
-          <li>
-            <Link href="/dashboard/login" className={linkClass}>
-              Publisher
-            </Link>{" "}
-            — invite-only for approved publishing and ad-tech partners, including programmatic
-            advertising.
           </li>
         </ul>
       </SectionBlock>

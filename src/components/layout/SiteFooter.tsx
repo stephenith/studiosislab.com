@@ -8,8 +8,6 @@ const FOOTER_GROUPS = [
       { label: "Invoice", href: "/tools/invoice" },
       { label: "E-sign online", href: "/esign-online" },
       { label: "E-sign workspace", href: "/tools" },
-      { label: "AI Prompt Library", href: "/prompts" },
-      { label: "Games", href: "/games" },
       { label: "Institution Projects", href: "/projects" },
     ],
   },

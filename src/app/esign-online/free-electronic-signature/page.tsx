@@ -22,7 +22,7 @@ const faqItems = [
   {
     question: "Do I still need to sign in?",
     answer:
-      "Yes. Google sign-in is required to upload a PDF and return to it. The invoice tool and the prompt library are the parts of the site that do not need an account.",
+      "Yes. Google sign-in is required to upload a PDF and return to it. The invoice tool does not need an account.",
   },
   {
     question: "What is included when I do not pay?",

@@ -97,6 +97,7 @@ export function focusCanvasText(canvas: Canvas, obj: any, pointerEvent?: Event):
 export function exitCanvasText(obj: any) {
   try {
     obj?.exitEditing?.();
+    obj?.hiddenTextarea?.blur?.();
   } catch {
     /* ignore */
   }

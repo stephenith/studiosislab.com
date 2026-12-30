@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { applyMobileTextStyle, focusCanvasText, holdPhoneTextCaret } from "./mobileCanvasActions";
+import { applyMobileTextStyle, exitCanvasText, focusCanvasText, holdPhoneTextCaret } from "./mobileCanvasActions";
 
 const textarea = {
   style: {} as Record<string, string>,
@@ -91,6 +91,23 @@ assert.equal(obj.coords, true);
 holdPhoneTextCaret(obj);
 assert.equal(textarea.style.fontSize, "16px");
 
+obj.isEditing = true;
+obj.hiddenTextarea = textarea;
+let blurred = false;
+Object.assign(textarea, {
+  blur() {
+    blurred = true;
+  },
+});
+Object.assign(obj, {
+  exitEditing() {
+    obj.isEditing = false;
+  },
+});
+exitCanvasText(obj);
+assert.equal(obj.isEditing, false);
+assert.equal(blurred, true);
+
 const shell = fs.readFileSync(path.join(import.meta.dirname, "MobileEditorShell.tsx"), "utf8");
 const panel = shell.slice(shell.indexOf("function TextStyleBar"), shell.indexOf("const RESIZE_CORNERS"));
 assert.equal(panel.includes("Selected text"), false);
@@ -108,7 +125,10 @@ assert.equal(/<input(?![^>]*type="color")/.test(panel), false);
 const hook = fs.readFileSync(path.join(import.meta.dirname, "useMobileFabricEditor.ts"), "utf8");
 const textBranch = hook.slice(hook.indexOf('hit?.type === "text"'), hook.indexOf('hit?.type === "object"'));
 assert.equal(textBranch.includes("focusCanvasText("), true);
-assert.equal(textBranch.includes("exitCanvasText("), false);
+assert.equal(textBranch.includes("shouldEnterMobileTextEditing("), true);
+assert.equal(textBranch.includes("exitCanvasText("), true);
 assert.equal(hook.includes('canvas.on("text:changed"'), true);
+assert.equal(hook.includes("finishTextEditing"), true);
+assert.match(hook, /const addTextBox = useCallback\(\(\) => \{[\s\S]*focusCanvasText\(canvas, obj\)/);
 
 console.log("mobileTextEdit.verify: PASS");

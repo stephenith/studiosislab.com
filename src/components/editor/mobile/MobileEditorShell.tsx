@@ -854,7 +854,7 @@ export default function MobileEditorShell({
               <TextStyleBar
                 style={editor.textStyle}
                 onChange={editor.updateSelectedText}
-                onClose={editor.clearSelection}
+                onClose={editor.finishTextEditing}
               />
             ) : null}
             {tool === "templates" ? (

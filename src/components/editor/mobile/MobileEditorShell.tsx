@@ -34,6 +34,12 @@ import TextEditSheet from "@/components/editor/mobile/TextEditSheet";
 import SkillBarEditSheet from "@/components/editor/mobile/SkillBarEditSheet";
 import { MOBILE_SHAPE_CHOICES, MOBILE_TEXT_FONTS } from "@/components/editor/mobile/mobileCanvasActions";
 import { useMobileFabricEditor } from "@/components/editor/mobile/useMobileFabricEditor";
+import {
+  isMobileTextFormattingFocus,
+  MOBILE_KEYBOARD_DISMISS_SETTLE_MS,
+  shouldFinishMobileTextEditingAfterKeyboardDismiss,
+  shouldShowMobileEditorDock,
+} from "@/lib/editor/mobileTextEditing";
 import BrandLoadMark from "@/components/brand/BrandLoadMark";
 import { endGalleryEditorOpen } from "@/lib/editor/galleryEditorOpen";
 import { GuestResumeSignInPrompt } from "@/components/editor/GuestResumeSignInPrompt";
@@ -88,6 +94,7 @@ function TextStyleBar({
   style,
   onChange,
   onClose,
+  onFormattingBlur,
 }: {
   style: NonNullable<ReturnType<typeof useMobileFabricEditor>["textStyle"]>;
   onChange: (props: {
@@ -100,6 +107,7 @@ function TextStyleBar({
     fill?: string;
   }) => void;
   onClose: () => void;
+  onFormattingBlur?: () => void;
 }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const fonts = MOBILE_TEXT_FONTS.includes(style.fontFamily as (typeof MOBILE_TEXT_FONTS)[number])
@@ -108,7 +116,16 @@ function TextStyleBar({
   const colorValue = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(style.fill) ? style.fill.toUpperCase() : style.fill;
   const swatches = COLORS.includes(style.fill) ? COLORS : [style.fill, ...COLORS];
   return (
-    <section aria-label="Text formatting" className="mb-1 max-w-full rounded-2xl border border-[#d6deeb] bg-white p-1.5" onPointerDown={(event) => event.stopPropagation()}>
+    <section
+      aria-label="Text formatting"
+      data-slb-text-formatting="true"
+      className="mb-1 max-w-full rounded-2xl border border-[#d6deeb] bg-white p-1.5"
+      onPointerDown={(event) => event.stopPropagation()}
+      onBlur={(event) => {
+        if (isMobileTextFormattingFocus(event.relatedTarget)) return;
+        onFormattingBlur?.();
+      }}
+    >
       <div className="flex min-w-0 items-center gap-1">
         <h2 className="flex shrink-0 items-center gap-1 text-xs font-semibold tracking-wide text-zinc-900">
           <Type className="h-3.5 w-3.5" />
@@ -507,9 +524,40 @@ export default function MobileEditorShell({
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
+  const keyboardWasOpenRef = useRef(false);
+  const keyboardDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const textEditingRef = useRef(editor.textEditing);
+  const finishTextEditingRef = useRef(editor.finishTextEditing);
   const busyDownload = editor.downloadKind !== null;
   const selected = Boolean(editor.selectionLabel);
   const textFormatting = Boolean(editor.textStyle);
+  const showDock = shouldShowMobileEditorDock(editor.textEditing);
+  textEditingRef.current = editor.textEditing;
+  finishTextEditingRef.current = editor.finishTextEditing;
+
+  const scheduleKeyboardDismissCheck = () => {
+    if (keyboardDismissTimerRef.current) {
+      clearTimeout(keyboardDismissTimerRef.current);
+      keyboardDismissTimerRef.current = null;
+    }
+    keyboardDismissTimerRef.current = setTimeout(() => {
+      keyboardDismissTimerRef.current = null;
+      const formattingFocused = isMobileTextFormattingFocus(
+        typeof document !== "undefined" ? document.activeElement : null
+      );
+      if (
+        shouldFinishMobileTextEditingAfterKeyboardDismiss({
+          textEditing: textEditingRef.current,
+          keyboardOpen: false,
+          keyboardWasOpen: keyboardWasOpenRef.current,
+          formattingFocused,
+        })
+      ) {
+        keyboardWasOpenRef.current = false;
+        finishTextEditingRef.current();
+      }
+    }, MOBILE_KEYBOARD_DISMISS_SETTLE_MS);
+  };
 
   useEffect(() => {
     if (editor.loadError || !editor.loading) endGalleryEditorOpen();
@@ -561,6 +609,42 @@ export default function MobileEditorShell({
       window.removeEventListener("resize", sync);
     };
   }, [editor.loadError]);
+
+  useEffect(() => {
+    if (keyboardOpen) {
+      keyboardWasOpenRef.current = true;
+      if (keyboardDismissTimerRef.current) {
+        clearTimeout(keyboardDismissTimerRef.current);
+        keyboardDismissTimerRef.current = null;
+      }
+      return;
+    }
+    if (!editor.textEditing) {
+      keyboardWasOpenRef.current = false;
+      if (keyboardDismissTimerRef.current) {
+        clearTimeout(keyboardDismissTimerRef.current);
+        keyboardDismissTimerRef.current = null;
+      }
+      return;
+    }
+    if (!keyboardWasOpenRef.current) return;
+    scheduleKeyboardDismissCheck();
+    return () => {
+      if (keyboardDismissTimerRef.current) {
+        clearTimeout(keyboardDismissTimerRef.current);
+        keyboardDismissTimerRef.current = null;
+      }
+    };
+  }, [editor.textEditing, keyboardOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (keyboardDismissTimerRef.current) {
+        clearTimeout(keyboardDismissTimerRef.current);
+        keyboardDismissTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
@@ -855,6 +939,10 @@ export default function MobileEditorShell({
                 style={editor.textStyle}
                 onChange={editor.updateSelectedText}
                 onClose={editor.finishTextEditing}
+                onFormattingBlur={() => {
+                  if (!editor.textEditing || keyboardOpen) return;
+                  scheduleKeyboardDismissCheck();
+                }}
               />
             ) : null}
             {tool === "templates" ? (
@@ -938,6 +1026,7 @@ export default function MobileEditorShell({
         ) : null}
       </div>
 
+        {showDock ? (
         <nav
           aria-label="Editor tools"
           className="flex shrink-0 gap-1 overflow-x-auto bg-[#1f1f28] px-2 py-1.5"
@@ -960,6 +1049,7 @@ export default function MobileEditorShell({
             );
           })}
         </nav>
+        ) : null}
       </div>
       </div>
     </main>

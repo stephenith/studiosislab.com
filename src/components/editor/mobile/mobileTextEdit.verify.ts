@@ -129,6 +129,8 @@ assert.equal(textBranch.includes("shouldEnterMobileTextEditing("), true);
 assert.equal(textBranch.includes("exitCanvasText("), true);
 assert.equal(hook.includes('canvas.on("text:changed"'), true);
 assert.equal(hook.includes("finishTextEditing"), true);
+assert.equal(hook.includes("textEditing"), true);
+assert.equal(hook.includes('canvas.on("text:editing:entered"'), true);
 assert.match(hook, /const addTextBox = useCallback\(\(\) => \{[\s\S]*focusCanvasText\(canvas, obj\)/);
 
 console.log("mobileTextEdit.verify: PASS");

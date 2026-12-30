@@ -289,6 +289,7 @@ export function useMobileFabricEditor({
   const [selectionLabel, setSelectionLabel] = useState<string | null>(null);
   const [imageNotice, setImageNotice] = useState<string | null>(null);
   const [textStyle, setTextStyle] = useState<ReturnType<typeof readTextStyle> | null>(null);
+  const [textEditing, setTextEditing] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
@@ -728,6 +729,9 @@ export function useMobileFabricEditor({
       if (index < 0 || index >= serverPagesRef.current.length || index === activePageRef.current) return;
       rememberPageEdits();
       selectedObjectRef.current = null;
+      selectedTextRef.current = null;
+      editingObjectRef.current = null;
+      setTextEditing(false);
       setSelectionLabel(null);
       setSelectionFrame(null);
       setTextEdit(null);
@@ -954,6 +958,9 @@ export function useMobileFabricEditor({
     setLoadFailure(null);
     setImageNotice(null);
     selectedObjectRef.current = null;
+    selectedTextRef.current = null;
+    editingObjectRef.current = null;
+    setTextEditing(false);
     setSelectionFrame(null);
     setSelectionLabel(null);
     const source = phoneResumeLoadSource({ decision, blank, templateId });
@@ -1208,9 +1215,24 @@ export function useMobileFabricEditor({
       refreshSelectionFrame();
       markUnsaved();
     };
+    const onTextEditingEntered = (event: { target?: any }) => {
+      const target = event?.target;
+      if (!target) return;
+      editingObjectRef.current = target;
+      selectedTextRef.current = target;
+      setTextEditing(Boolean(target.isEditing));
+      setTextStyle(readTextStyle(target));
+    };
+    const onTextEditingExited = () => {
+      setTextEditing(false);
+    };
     canvas.on("text:changed", onTextChanged);
+    canvas.on("text:editing:entered", onTextEditingEntered);
+    canvas.on("text:editing:exited", onTextEditingExited);
     return () => {
       canvas.off("text:changed", onTextChanged);
+      canvas.off("text:editing:entered", onTextEditingEntered);
+      canvas.off("text:editing:exited", onTextEditingExited);
     };
   }, [canvasReady, markUnsaved, refreshSelectionFrame]);
 
@@ -1377,6 +1399,8 @@ export function useMobileFabricEditor({
             const model = getSkillBarModel(hit.object);
             lastTextTapRef.current = null;
             selectedTextRef.current = null;
+            editingObjectRef.current = null;
+            setTextEditing(false);
             editingSkillBarRef.current = hit.object;
             selectObject(hit.object, model.label || "Skill bar");
             setTextStyle(null);
@@ -1392,6 +1416,8 @@ export function useMobileFabricEditor({
             const nextValue = resolveStarRatingValueFromPointer(canvas, hit.object, touch.clientX, touch.clientY);
             lastTextTapRef.current = null;
             selectedTextRef.current = null;
+            editingObjectRef.current = null;
+            setTextEditing(false);
             selectObject(hit.object, "Star rating");
             setSelectedText("");
             if (nextValue != null) {
@@ -1427,11 +1453,13 @@ export function useMobileFabricEditor({
             if (enterEditing) {
               lastTextTapRef.current = null;
               editingObjectRef.current = hit.object;
-              focusCanvasText(canvas, hit.object, event);
+              const started = focusCanvasText(canvas, hit.object, event);
+              setTextEditing(Boolean(started && hit.object?.isEditing));
               requestAnimationFrame(() => revealSelectedText());
               event.preventDefault();
             } else {
               editingObjectRef.current = null;
+              setTextEditing(false);
               canvas.discardActiveObject?.();
               hit.object.selected = false;
               if (hit.host) hit.host.selected = false;
@@ -1442,6 +1470,7 @@ export function useMobileFabricEditor({
             lastTextTapRef.current = null;
             selectedTextRef.current = null;
             editingObjectRef.current = null;
+            setTextEditing(false);
             exitCanvasText(selectedObjectRef.current);
             canvas.discardActiveObject?.();
             selectObject(hit.object, hit.object?.data?.role === "table" ? "Table" : "Selection");
@@ -1454,6 +1483,7 @@ export function useMobileFabricEditor({
             selectedTextRef.current = null;
             exitCanvasText(selectedObjectRef.current);
             editingObjectRef.current = null;
+            setTextEditing(false);
             canvas.discardActiveObject?.();
             selectObject(null, null);
             setTextStyle(null);
@@ -1520,6 +1550,7 @@ export function useMobileFabricEditor({
 
   const closeTextEdit = useCallback(() => {
     editingObjectRef.current = null;
+    setTextEditing(false);
     setTextEdit(null);
   }, []);
 
@@ -1670,6 +1701,7 @@ export function useMobileFabricEditor({
     exitCanvasText(selectedObjectRef.current);
     editingObjectRef.current = null;
     lastTextTapRef.current = null;
+    setTextEditing(false);
     if (selectedTextRef.current) selectedTextRef.current.selected = false;
     if (selectedObjectRef.current) selectedObjectRef.current.selected = false;
     canvas?.discardActiveObject?.();
@@ -1709,6 +1741,7 @@ export function useMobileFabricEditor({
       editingObjectRef.current = null;
       selectedTextRef.current = null;
       lastTextTapRef.current = null;
+      setTextEditing(false);
       selectObject(obj, label);
       setTextStyle(null);
       setSelectedText("");
@@ -1732,7 +1765,8 @@ export function useMobileFabricEditor({
     setSelectedText(String(obj.text ?? "Text"));
     setTextEdit(null);
     setSkillBarEdit(null);
-    focusCanvasText(canvas, obj);
+    const started = focusCanvasText(canvas, obj);
+    setTextEditing(Boolean(started && obj?.isEditing));
     markUnsaved();
     requestAnimationFrame(() => revealSelectedText());
   }, [markUnsaved, offsetNewObjectToActivePage, pageRectForObject, revealSelectedText, selectObject]);
@@ -1784,6 +1818,7 @@ export function useMobileFabricEditor({
           editingObjectRef.current = null;
           selectedTextRef.current = null;
           lastTextTapRef.current = null;
+          setTextEditing(false);
           selectObject(obj, "Photo");
           setTextStyle(null);
           setSelectedText("");
@@ -2221,6 +2256,7 @@ export function useMobileFabricEditor({
     cropWrapRect,
     imageNotice,
     textStyle,
+    textEditing,
     actionNotice,
     zoomPercent,
     attachCanvasEl,

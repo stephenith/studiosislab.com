@@ -12,6 +12,9 @@ assert.match(
   /\{ id: "templates".+\n\s+\{ id: "text".+\n\s+\{ id: "shapes".+\n\s+\{ id: "upload".+\n\s+\{ id: "tables".+\n\s+\{ id: "frames"/
 );
 assert.equal(/\{ id: "tables".+\n\s+\{ id: "frames".+\n\s+\{ id: "upload"/.test(shell), false);
+assert.match(shell, /aria-label="Editor tools"/);
+assert.match(shell, /shouldShowMobileEditorDock\(editor\.textEditing\)/);
+assert.match(shell, /\{showDock \? \(/);
 assert.match(shell, /aria-label="Zoom"/);
 assert.match(shell, /<Search /);
 assert.match(shell, /type="range"/);

@@ -119,8 +119,12 @@ assert.equal(panel.includes('aria-label="Italic"'), true);
 assert.equal(panel.includes('aria-label="Underline"'), true);
 assert.equal(panel.includes('aria-label="Text alignment"'), true);
 assert.equal(panel.includes('aria-label="Text color"'), true);
+assert.equal(panel.includes('aria-label="Font weight"'), true);
 assert.equal(panel.includes('type="color"'), true);
+assert.equal(panel.includes("font-mono"), false);
 assert.equal(/<input(?![^>]*type="color")/.test(panel), false);
+assert.equal(panel.includes('data-slb-text-toolbar-row="1"'), true);
+assert.equal(panel.includes('data-slb-text-toolbar-row="2"'), true);
 
 const hook = fs.readFileSync(path.join(import.meta.dirname, "useMobileFabricEditor.ts"), "utf8");
 const textBranch = hook.slice(hook.indexOf('hit?.type === "text"'), hook.indexOf('hit?.type === "object"'));

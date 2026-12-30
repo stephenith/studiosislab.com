@@ -7,7 +7,6 @@ import {
   AlignLeft,
   AlignRight,
   ArrowLeft,
-  ChevronDown,
   Copy,
   Crop,
   Download,
@@ -32,8 +31,16 @@ import { pageActionRowStyle } from "@/lib/editor/mobileImageCrop";
 import { HOME_LOGOS_DARK } from "@/components/home/homeLogoAssets";
 import TextEditSheet from "@/components/editor/mobile/TextEditSheet";
 import SkillBarEditSheet from "@/components/editor/mobile/SkillBarEditSheet";
-import { MOBILE_SHAPE_CHOICES, MOBILE_TEXT_FONTS } from "@/components/editor/mobile/mobileCanvasActions";
+import { MOBILE_SHAPE_CHOICES } from "@/components/editor/mobile/mobileCanvasActions";
 import { useMobileFabricEditor } from "@/components/editor/mobile/useMobileFabricEditor";
+import {
+  loadMobileFontCatalog,
+  mobileFontFamilyOptions,
+  mobileFontWeightLabel,
+  mobileFontWeightsForFamily,
+  nextMobileBoldWeight,
+  type MobileFontFamily,
+} from "@/lib/fonts/mobileFontCatalog";
 import {
   isMobileTextFormattingFocus,
   MOBILE_KEYBOARD_DISMISS_SETTLE_MS,
@@ -110,10 +117,18 @@ function TextStyleBar({
   onFormattingBlur?: () => void;
 }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const fonts = MOBILE_TEXT_FONTS.includes(style.fontFamily as (typeof MOBILE_TEXT_FONTS)[number])
-    ? [...MOBILE_TEXT_FONTS]
-    : [style.fontFamily, ...MOBILE_TEXT_FONTS];
-  const colorValue = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(style.fill) ? style.fill.toUpperCase() : style.fill;
+  const [catalog, setCatalog] = useState<MobileFontFamily[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void loadMobileFontCatalog().then((next) => {
+      if (!cancelled) setCatalog(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const fonts = mobileFontFamilyOptions(catalog || [], style.fontFamily);
+  const weights = mobileFontWeightsForFamily(catalog || [], style.fontFamily, style.fontStyle, style.fontWeight);
   const swatches = COLORS.includes(style.fill) ? COLORS : [style.fill, ...COLORS];
   return (
     <section
@@ -126,11 +141,7 @@ function TextStyleBar({
         onFormattingBlur?.();
       }}
     >
-      <div className="flex min-w-0 items-center gap-1">
-        <h2 className="flex shrink-0 items-center gap-1 text-xs font-semibold tracking-wide text-zinc-900">
-          <Type className="h-3.5 w-3.5" />
-          TEXT
-        </h2>
+      <div className="flex min-w-0 items-center gap-1" data-slb-text-toolbar-row="1">
         <label className="min-w-0 flex-1">
           <span className="sr-only">Font family</span>
           <select
@@ -159,9 +170,9 @@ function TextStyleBar({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1 flex max-w-full flex-wrap items-center gap-1">
+      <div className="mt-1 flex max-w-full items-center gap-1 overflow-x-auto" data-slb-text-toolbar-row="2">
         <div className="inline-flex shrink-0 rounded-xl border border-zinc-200 p-0.5" role="group" aria-label="Text style">
-          <button type="button" className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border font-bold ${style.fontWeight >= 600 ? ACTIVE_TEXT_CONTROL : IDLE_TEXT_CONTROL}`} aria-label="Bold" aria-pressed={style.fontWeight >= 600} onPointerDown={keepTextFieldFocus} onClick={() => onChange({ fontWeight: style.fontWeight >= 600 ? 400 : 700 })}>
+          <button type="button" className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border font-bold ${style.fontWeight >= 600 ? ACTIVE_TEXT_CONTROL : IDLE_TEXT_CONTROL}`} aria-label="Bold" aria-pressed={style.fontWeight >= 600} onPointerDown={keepTextFieldFocus} onClick={() => onChange({ fontWeight: nextMobileBoldWeight(style.fontWeight, weights) })}>
             B
           </button>
           <button type="button" className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border italic ${style.fontStyle === "italic" ? ACTIVE_TEXT_CONTROL : IDLE_TEXT_CONTROL}`} aria-label="Italic" aria-pressed={style.fontStyle === "italic"} onPointerDown={keepTextFieldFocus} onClick={() => onChange({ fontStyle: style.fontStyle === "italic" ? "normal" : "italic" })}>
@@ -182,11 +193,24 @@ function TextStyleBar({
             </button>
           ))}
         </div>
-        <div className="relative ml-auto min-w-0 shrink">
-          <button type="button" className="inline-flex h-10 max-w-full items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2 text-xs text-zinc-800" aria-label="Text color" aria-expanded={paletteOpen} onPointerDown={keepTextFieldFocus} onClick={() => setPaletteOpen((open) => !open)}>
+        <label className="shrink-0">
+          <span className="sr-only">Font weight</span>
+          <select
+            aria-label="Font weight"
+            value={String(style.fontWeight)}
+            onChange={(event) => onChange({ fontWeight: Number(event.target.value) })}
+            className="h-10 max-w-[7.5rem] rounded-xl border border-zinc-200 bg-white px-2 text-xs text-zinc-900"
+          >
+            {weights.map((weight) => (
+              <option key={weight} value={weight}>
+                {mobileFontWeightLabel(weight)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="relative ml-auto shrink-0">
+          <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white" aria-label="Text color" aria-expanded={paletteOpen} onPointerDown={keepTextFieldFocus} onClick={() => setPaletteOpen((open) => !open)}>
             <span className="h-5 w-5 shrink-0 rounded-md border border-zinc-200" style={{ background: style.fill }} />
-            <span className="truncate font-mono">{colorValue}</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
           </button>
           {paletteOpen ? (
             <div className="absolute bottom-full right-0 z-20 mb-1 w-48 max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-200 bg-white p-2 shadow-sm" role="group" aria-label="Text color palette">

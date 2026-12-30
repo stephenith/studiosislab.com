@@ -10,6 +10,7 @@ import {
   rehydratePhoneImageSources,
 } from "@/lib/editor/mobileImageHydration";
 import { getPageBounds, loadSnapshotOntoCanvas } from "@/lib/editor/mobileEditorUtils";
+import { ensureSnapshotTextFontsLoaded } from "@/lib/fonts/mobileFontCatalog";
 import type { PageSize } from "@/types/editor";
 
 export async function rasterMobileExportPage(options: {
@@ -27,6 +28,7 @@ export async function rasterMobileExportPage(options: {
   const prepared = cloneJson(options.snapshot || { objects: [] });
   const hydration = await rehydratePhoneImageSources(prepared, loadAsset);
   objectUrls.push(...hydration.urls);
+  await ensureSnapshotTextFontsLoaded(prepared.objects);
   await loadSnapshotOntoCanvas(exportCanvas, prepared, pageW, pageH, {
     isTemplateLoad: false,
     preserveUserImages: true,

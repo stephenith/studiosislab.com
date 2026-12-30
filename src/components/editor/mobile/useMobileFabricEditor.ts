@@ -100,6 +100,13 @@ import {
   resizeMobileObject,
 } from "@/components/editor/mobile/mobileCanvasActions";
 import { applyTextBoxNoStretch } from "@/lib/editor/textTools";
+import {
+  ensureMobileTextFont,
+  ensureSnapshotTextFontsLoaded,
+  loadMobileFontCatalog,
+  mobileFontWeightsForFamily,
+  nearestMobileFontWeight,
+} from "@/lib/fonts/mobileFontCatalog";
 import { getSkillBarModel, setSkillBarValueOnGroup } from "@/lib/editor/skillBar/skillBarFactory";
 import {
   getStarRatingModel,
@@ -650,6 +657,7 @@ export function useMobileFabricEditor({
       if (prepared.missingAssetIds.length) {
         setImageNotice("A photo in this resume isn't available on this phone. The rest of the resume is still here.");
       }
+      await ensureSnapshotTextFontsLoaded(prepared.snapshot?.objects);
       await loadSnapshotOntoCanvas(canvas, prepared.snapshot, box.w, box.h, {
         isTemplateLoad: false,
         preserveUserImages: true,
@@ -1834,16 +1842,43 @@ export function useMobileFabricEditor({
     (props: Partial<TextProps>) => {
       const obj = editingObjectRef.current || selectedTextRef.current;
       if (!obj) return;
-      applyMobileTextStyle(obj, props);
-      setTextStyle(readTextStyle(obj));
-      refreshSelectionFrame();
-      markUnsaved();
-      const active = typeof document !== "undefined" ? document.activeElement : null;
-      const keepField =
-        active instanceof HTMLElement &&
-        active !== obj.hiddenTextarea &&
-        (active.tagName === "SELECT" || active.tagName === "INPUT");
-      if (obj.isEditing && !keepField) obj.hiddenTextarea?.focus?.({ preventScroll: true });
+      const apply = (nextProps: Partial<TextProps>) => {
+        applyMobileTextStyle(obj, nextProps);
+        setTextStyle(readTextStyle(obj));
+        refreshSelectionFrame();
+        markUnsaved();
+        const active = typeof document !== "undefined" ? document.activeElement : null;
+        const keepField =
+          active instanceof HTMLElement &&
+          active !== obj.hiddenTextarea &&
+          (active.tagName === "SELECT" || active.tagName === "INPUT");
+        if (obj.isEditing && !keepField) obj.hiddenTextarea?.focus?.({ preventScroll: true });
+      };
+      const needsFont =
+        props.fontFamily != null || props.fontWeight != null || props.fontStyle != null;
+      if (!needsFont) {
+        apply(props);
+        return;
+      }
+      void (async () => {
+        const nextProps = { ...props };
+        const family = String(nextProps.fontFamily || obj.fontFamily || "Poppins");
+        const style = (nextProps.fontStyle || obj.fontStyle) === "italic" ? "italic" : "normal";
+        let weight = Number(nextProps.fontWeight ?? obj.fontWeight ?? 400) || 400;
+        try {
+          const catalog = await loadMobileFontCatalog();
+          const weights = mobileFontWeightsForFamily(catalog, family, style, weight);
+          if (!weights.includes(weight)) {
+            weight = nearestMobileFontWeight(weights, weight);
+            nextProps.fontWeight = weight;
+          }
+          await ensureMobileTextFont(family, weight, style);
+        } catch {
+          /* Keep the requested family/weight even if the face cannot load. */
+        }
+        if (editingObjectRef.current !== obj && selectedTextRef.current !== obj) return;
+        apply(nextProps);
+      })();
     },
     [markUnsaved, refreshSelectionFrame]
   );

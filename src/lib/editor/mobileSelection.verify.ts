@@ -27,6 +27,7 @@ assert.equal(elementResizeMode({ type: "rect", left: 0, top: 1300, width: 794, h
 assert.equal(elementResizeMode({ type: "textbox", text: "Headline", width: 200, height: 40 }), "text");
 assert.equal(elementResizeMode({ type: "image", width: 120, height: 80 }), "uniform");
 assert.equal(elementResizeMode({ type: "rect", width: 80, height: 40 }), "free");
+assert.equal(elementResizeMode({ type: "line", width: 300, height: 0 }), "none");
 assert.equal(elementResizeMode({ type: "group", data: { role: "skill-bar" } }), "none");
 
 console.log("mobileSelection.verify: PASS");

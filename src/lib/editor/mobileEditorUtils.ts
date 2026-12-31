@@ -410,10 +410,11 @@ export type ResizeBounds = {
 
 export type ElementResizeMode = "none" | "text" | "uniform" | "free";
 
-/** Page surfaces, skill bars, and star ratings are not corner-resized. */
+/** Page surfaces, skill bars, star ratings, and zero-height lines are not corner-resized. */
 export function elementResizeMode(obj: any): ElementResizeMode {
   if (!obj || isMobilePageSurface(obj) || isSkillBar(obj) || isStarRating(obj)) return "none";
   const type = String(obj.type || "").toLowerCase();
+  if (type === "line") return "none";
   if (type === "textbox" || type === "i-text" || type === "text") return "text";
   if (type === "image" || obj.lockUniScaling || obj.slbAssetId) return "uniform";
   return "free";
@@ -737,22 +738,136 @@ export function fitCanvasToViewport(
   return { scaledW, scaledH, baseZoom, state };
 }
 
-/** Resolve a Fabric target at container-local touch coordinates. */
-export function findEditableTargetAtContainerPoint(
-  c: Canvas,
-  _containerEl: HTMLElement,
-  clientX: number,
-  clientY: number
-): EditableTarget | null {
-  (c as any)._resetTransformEventData?.();
+/** Screen-pixel reach for a thin line after Fabric reports no target. */
+export const MOBILE_LINE_HIT_TOLERANCE_PX = 18;
 
-  const synthetic = {
-    clientX,
-    clientY,
-    touches: [{ clientX, clientY }],
-    target: c.upperCanvasEl,
+/** Minimum on-screen selection ring for a thin line. Does not change object geometry. */
+export const MOBILE_LINE_FRAME_MIN_PX = 8;
+
+type CssPoint = { x: number; y: number };
+
+function isMobileLineObject(obj: any): boolean {
+  return String(obj?.type || "").toLowerCase() === "line";
+}
+
+function applyAffine(x: number, y: number, matrix: number[] | null | undefined): CssPoint | null {
+  if (!matrix || matrix.length < 6) return null;
+  const nextX = matrix[0] * x + matrix[2] * y + matrix[4];
+  const nextY = matrix[1] * x + matrix[3] * y + matrix[5];
+  if (!Number.isFinite(nextX) || !Number.isFinite(nextY)) return null;
+  return { x: nextX, y: nextY };
+}
+
+function canvasCssMetrics(c: Canvas): { left: number; top: number; scaleX: number; scaleY: number } {
+  const canvas = c as any;
+  const element = canvas.upperCanvasEl || canvas.lowerCanvasEl || canvas.getElement?.();
+  const rect = element?.getBoundingClientRect?.();
+  const logicalWidth = Number(canvas.getWidth?.() || element?.width || rect?.width || 1) || 1;
+  const logicalHeight = Number(canvas.getHeight?.() || element?.height || rect?.height || 1) || 1;
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) {
+    return { left: 0, top: 0, scaleX: 1, scaleY: 1 };
+  }
+  return {
+    left: rect.left,
+    top: rect.top,
+    scaleX: rect.width / logicalWidth,
+    scaleY: rect.height / logicalHeight,
   };
-  const target = (c as any).findTarget?.(synthetic, false);
+}
+
+function scenePointToCanvasCss(c: Canvas, point: CssPoint, metrics: { scaleX: number; scaleY: number }): CssPoint {
+  const vpt = ((c as any).viewportTransform || [1, 0, 0, 1, 0, 0]) as number[];
+  const viewport = applyAffine(point.x, point.y, vpt) || point;
+  return { x: viewport.x * metrics.scaleX, y: viewport.y * metrics.scaleY };
+}
+
+function mobileLineSceneEndpoints(line: any): [CssPoint, CssPoint] | null {
+  if (!line) return null;
+  line.setCoords?.();
+  if (typeof line.calcLinePoints === "function" && typeof line.calcTransformMatrix === "function") {
+    const local = line.calcLinePoints();
+    const matrix = line.calcTransformMatrix();
+    const start = applyAffine(Number(local?.x1), Number(local?.y1), matrix);
+    const end = applyAffine(Number(local?.x2), Number(local?.y2), matrix);
+    if (start && end) return [start, end];
+  }
+  const coords = line.aCoords;
+  if (coords?.tl && coords?.tr && coords?.bl && coords?.br) {
+    const width = Math.hypot(coords.tr.x - coords.tl.x, coords.tr.y - coords.tl.y);
+    const height = Math.hypot(coords.bl.x - coords.tl.x, coords.bl.y - coords.tl.y);
+    if (width >= height) {
+      return [
+        { x: (coords.tl.x + coords.bl.x) / 2, y: (coords.tl.y + coords.bl.y) / 2 },
+        { x: (coords.tr.x + coords.br.x) / 2, y: (coords.tr.y + coords.br.y) / 2 },
+      ];
+    }
+    return [
+      { x: (coords.tl.x + coords.tr.x) / 2, y: (coords.tl.y + coords.tr.y) / 2 },
+      { x: (coords.bl.x + coords.br.x) / 2, y: (coords.bl.y + coords.br.y) / 2 },
+    ];
+  }
+  return null;
+}
+
+export function distancePointToSegment(point: CssPoint, start: CssPoint, end: CssPoint): number {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSq = dx * dx + dy * dy;
+  if (!(lengthSq > 0)) return Math.hypot(point.x - start.x, point.y - start.y);
+  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq));
+  return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+}
+
+function collectEligibleMobileLines(c: Canvas): any[] {
+  const lines: any[] = [];
+  const visit = (obj: any) => {
+    if (!obj) return;
+    if (
+      isMobileLineObject(obj) &&
+      obj.visible !== false &&
+      obj.evented !== false &&
+      !isMobilePageSurface(obj) &&
+      !isPageBackgroundObject(obj)
+    ) {
+      lines.push(obj);
+    }
+    const nested = obj._objects ?? obj.getObjects?.() ?? [];
+    if (Array.isArray(nested) && nested.length > 0) {
+      for (const child of nested) visit(child);
+    }
+  };
+  for (const obj of (c as any).getObjects?.() || []) visit(obj);
+  return lines;
+}
+
+function findNearestMobileLineAtClientPoint(
+  c: Canvas,
+  clientX: number,
+  clientY: number,
+  tolerancePx = MOBILE_LINE_HIT_TOLERANCE_PX
+): any | null {
+  const metrics = canvasCssMetrics(c);
+  const tap = { x: clientX - metrics.left, y: clientY - metrics.top };
+  let best: any = null;
+  let bestDistance = Infinity;
+  let bestOrder = -1;
+  collectEligibleMobileLines(c).forEach((line, order) => {
+    const endpoints = mobileLineSceneEndpoints(line);
+    if (!endpoints) return;
+    const start = scenePointToCanvasCss(c, endpoints[0], metrics);
+    const end = scenePointToCanvasCss(c, endpoints[1], metrics);
+    const distance = distancePointToSegment(tap, start, end);
+    if (distance > tolerancePx) return;
+    if (distance + 0.01 < bestDistance || (Math.abs(distance - bestDistance) <= 0.01 && order > bestOrder)) {
+      best = line;
+      bestDistance = distance;
+      bestOrder = order;
+    }
+  });
+  return best;
+}
+
+function classifyEditableTarget(target: any): EditableTarget | null {
   if (!target) return null;
 
   const skillBar = resolveSkillBarFromTarget(target);
@@ -777,6 +892,28 @@ export function findEditableTargetAtContainerPoint(
     return { type: "object", object: host, host: null };
   }
   return { type: "object", object: target, host: null };
+}
+
+/** Resolve a Fabric target at container-local touch coordinates. */
+export function findEditableTargetAtContainerPoint(
+  c: Canvas,
+  _containerEl: HTMLElement,
+  clientX: number,
+  clientY: number
+): EditableTarget | null {
+  (c as any)._resetTransformEventData?.();
+
+  const synthetic = {
+    clientX,
+    clientY,
+    touches: [{ clientX, clientY }],
+    target: c.upperCanvasEl,
+  };
+  const target = (c as any).findTarget?.(synthetic, false);
+  if (target) return classifyEditableTarget(target);
+
+  const line = findNearestMobileLineAtClientPoint(c, clientX, clientY);
+  return classifyEditableTarget(line);
 }
 
 /** @deprecated Use findEditableTargetAtContainerPoint */
@@ -871,10 +1008,21 @@ export function selectionFrameForObject(obj: any): MobileSelectionFrame | null {
   if (usable.length < 4) return null;
   const xs = usable.map((point) => point.x);
   const ys = usable.map((point) => point.y);
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
-  const width = Math.max(...xs) - left;
-  const height = Math.max(...ys) - top;
+  let left = Math.min(...xs);
+  let top = Math.min(...ys);
+  let width = Math.max(...xs) - left;
+  let height = Math.max(...ys) - top;
+  if (isMobileLineObject(obj)) {
+    if (width < MOBILE_LINE_FRAME_MIN_PX) {
+      left -= (MOBILE_LINE_FRAME_MIN_PX - width) / 2;
+      width = MOBILE_LINE_FRAME_MIN_PX;
+    }
+    if (height < MOBILE_LINE_FRAME_MIN_PX) {
+      top -= (MOBILE_LINE_FRAME_MIN_PX - height) / 2;
+      height = MOBILE_LINE_FRAME_MIN_PX;
+    }
+    return { left, top, width, height };
+  }
   if (width < 1 || height < 1) return null;
   return { left, top, width, height };
 }

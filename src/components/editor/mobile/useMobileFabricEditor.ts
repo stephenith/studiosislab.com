@@ -40,9 +40,11 @@ import {
   elementResizeMode,
   fitCanvasToViewport,
   isFitZoom,
-  MOBILE_PAGE_CONTROL_CLEARANCE,
+  mobileActivePageVisible,
+  mobileFitAvailHeight,
   MOBILE_STAGE_HEIGHT_SYNC_PX,
-  shouldForceFitOnStageResize,
+  MOBILE_VIEWPORT_PADDING,
+  shouldRefitFitModeOnSettledStage,
   resizeBoundsForCorner,
   type ResizeCorner,
   getPageBounds,
@@ -274,6 +276,7 @@ export function useMobileFabricEditor({
   const textOpenRef = useRef(false);
   const lastSizeRef = useRef({ w: 0, h: 0 });
   const resizeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resizeGenerationRef = useRef(0);
 
   const [canvasReady, setCanvasReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -470,17 +473,18 @@ export function useMobileFabricEditor({
       const grew = keyboardMoved && previous.h > 0 && height > previous.h + 40;
       const shrank = keyboardMoved && previous.h > 0 && height < previous.h - 40;
       canvas.setDimensions({ width: Math.round(width), height: Math.round(height) });
+      applyMobileViewportTransform(canvas, state);
       lastSizeRef.current = { w: width, h: height };
       if (grew && keyboardViewRef.current) {
         const saved = keyboardViewRef.current;
         keyboardViewRef.current = null;
         applyViewState(saved);
+        refreshSelectionFrame();
         return;
       }
       let next = state;
       const obj = selectedObjectRef.current;
       if (shrank && obj) {
-        applyMobileViewportTransform(canvas, state);
         const frame = selectionFrameForObject(obj);
         if (frame) {
           const cx = frame.left + frame.width / 2;
@@ -496,9 +500,24 @@ export function useMobileFabricEditor({
           }
         }
       }
-      applyViewState(next);
+      const applied = applyViewState(next) || next;
+      const meta = stackMetaRef.current;
+      const pageIndex = meta ? Math.min(activePageRef.current, Math.max(0, meta.pageTops.length - 1)) : 0;
+      const pageSize = meta?.pageSizes[pageIndex];
+      if (
+        pageSize &&
+        !mobileActivePageVisible(
+          applied,
+          { width, height },
+          { top: meta?.pageTops[pageIndex] || 0, width: pageSize.w, height: pageSize.h }
+        )
+      ) {
+        fitToContainer({ force: true });
+        return;
+      }
+      refreshSelectionFrame();
     },
-    [applyViewState]
+    [applyViewState, fitToContainer, refreshSelectionFrame]
   );
 
   const revealSelectedText = useCallback(() => {
@@ -657,8 +676,8 @@ export function useMobileFabricEditor({
       if (rect.width < 2 || rect.height < 2) return;
       canvas.setDimensions({ width: Math.round(rect.width), height: Math.round(rect.height) });
       const zoom = viewStateRef.current.zoom || baseZoomRef.current || 1;
-      const padding = 16;
-      const availH = Math.max(1, rect.height - padding * 2 - MOBILE_PAGE_CONTROL_CLEARANCE);
+      const padding = MOBILE_VIEWPORT_PADDING;
+      const availH = mobileFitAvailHeight(rect.height);
       const panX = (rect.width - size.w * zoom) / 2;
       const panY = padding + (availH - size.h * zoom) / 2 - (meta.pageTops[index] || 0) * zoom;
       applyViewState({ zoom, panX, panY });
@@ -1212,13 +1231,23 @@ export function useMobileFabricEditor({
       const previous = lastSizeRef.current;
       if (previous.w > 0 && Math.abs(width - previous.w) < 1 && Math.abs(height - previous.h) < 1) return;
       if (resizeDebounceRef.current) clearTimeout(resizeDebounceRef.current);
+      const generation = ++resizeGenerationRef.current;
       resizeDebounceRef.current = setTimeout(() => {
+        if (generation !== resizeGenerationRef.current) return;
+        const stage = viewportRef.current;
+        if (!stage) return;
+        const rect = stage.getBoundingClientRect();
+        const nextWidth = rect.width;
+        const nextHeight = rect.height;
+        if (!(nextWidth > 0) || !(nextHeight > 0)) return;
         const latest = lastSizeRef.current;
+        if (latest.w > 0 && Math.abs(nextWidth - latest.w) < 1 && Math.abs(nextHeight - latest.h) < 1) return;
         if (
-          shouldForceFitOnStageResize({
+          shouldRefitFitModeOnSettledStage({
             lastWidth: latest.w,
-            nextWidth: width,
-            nextHeight: height,
+            lastHeight: latest.h,
+            nextWidth,
+            nextHeight,
             userAdjusted: userAdjustedViewRef.current,
           })
         ) {
@@ -1226,14 +1255,15 @@ export function useMobileFabricEditor({
           fitToContainer({ force: true });
           return;
         }
-        const widthChanged = latest.w > 0 && Math.abs(width - latest.w) >= 48;
-        const heightChanged = latest.h > 0 && Math.abs(height - latest.h) >= MOBILE_STAGE_HEIGHT_SYNC_PX;
-        if (widthChanged || heightChanged) syncStageSize(width, height);
+        const widthChanged = latest.w > 0 && Math.abs(nextWidth - latest.w) >= 48;
+        const heightChanged = latest.h > 0 && Math.abs(nextHeight - latest.h) >= MOBILE_STAGE_HEIGHT_SYNC_PX;
+        if (widthChanged || heightChanged) syncStageSize(nextWidth, nextHeight);
       }, 80);
     });
     observer.observe(viewport);
     return () => {
       observer.disconnect();
+      resizeGenerationRef.current += 1;
       if (resizeDebounceRef.current) clearTimeout(resizeDebounceRef.current);
     };
   }, [fitToContainer, loading, syncStageSize]);

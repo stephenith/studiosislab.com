@@ -398,6 +398,8 @@ export type MobileViewportState = {
 
 /** Screen pixels kept under a fitted page so its controls sit above the zoom cluster. */
 export const MOBILE_PAGE_CONTROL_CLEARANCE = 112;
+/** Smallest Fit slot used only to decide when a short stage must give space back to the page. */
+export const MOBILE_MIN_FIT_PAGE_SLOT_PX = 48;
 
 export type ResizeCorner = "tl" | "tr" | "bl" | "br";
 
@@ -590,6 +592,63 @@ export const MOBILE_ZOOM_PERCENT_MIN = 100;
 export const MOBILE_ZOOM_PERCENT_MAX = 100 * MOBILE_ZOOM_MAX_MULTIPLIER;
 export const MOBILE_STAGE_WIDTH_REFIT_PX = 48;
 export const MOBILE_STAGE_HEIGHT_SYNC_PX = 40;
+export const MOBILE_PAGE_VISIBLE_MIN_PX = 8;
+
+/**
+ * Keep the normal 112 px control clearance on tall stages. When the stage is too
+ * short for that reserve, shrink the clearance so Fit cannot collapse the page.
+ */
+export function mobileFitClearance(stageHeight: number): number {
+  const height = Math.max(0, stageHeight);
+  const full = MOBILE_PAGE_CONTROL_CLEARANCE;
+  const availWithFull = height - MOBILE_VIEWPORT_PADDING * 2 - full;
+  if (availWithFull >= MOBILE_MIN_FIT_PAGE_SLOT_PX) return full;
+  const inner = Math.max(0, height - MOBILE_VIEWPORT_PADDING * 2);
+  if (inner <= MOBILE_MIN_FIT_PAGE_SLOT_PX) return 0;
+  return Math.max(0, Math.min(full, inner - MOBILE_MIN_FIT_PAGE_SLOT_PX));
+}
+
+export function mobileFitAvailHeight(stageHeight: number): number {
+  return Math.max(1, stageHeight - MOBILE_VIEWPORT_PADDING * 2 - mobileFitClearance(stageHeight));
+}
+
+export function computeMobileFitLayout(
+  containerWidth: number,
+  containerHeight: number,
+  pageBounds: { left: number; top: number; width: number; height: number }
+): FitCanvasResult {
+  const padding = MOBILE_VIEWPORT_PADDING;
+  const availW = Math.max(1, containerWidth - padding * 2);
+  const availH = mobileFitAvailHeight(containerHeight);
+  const pageW = Math.max(1, pageBounds.width);
+  const pageH = Math.max(1, pageBounds.height);
+  const baseZoom = Math.min(availW / pageW, availH / pageH);
+  const scaledW = Math.round(pageW * baseZoom);
+  const scaledH = Math.round(pageH * baseZoom);
+  const panX = (containerWidth - scaledW) / 2 - pageBounds.left * baseZoom;
+  const panY = padding + (availH - scaledH) / 2 - pageBounds.top * baseZoom;
+  return {
+    scaledW,
+    scaledH,
+    baseZoom,
+    state: { zoom: baseZoom, panX, panY },
+  };
+}
+
+export function mobileActivePageVisible(
+  state: MobileViewportState,
+  stage: { width: number; height: number },
+  page: { top: number; width: number; height: number }
+): boolean {
+  const zoom = state.zoom || 1;
+  const left = state.panX;
+  const top = state.panY + page.top * zoom;
+  const right = left + Math.max(1, page.width) * zoom;
+  const bottom = top + Math.max(1, page.height) * zoom;
+  const visW = Math.min(stage.width, right) - Math.max(0, left);
+  const visH = Math.min(stage.height, bottom) - Math.max(0, top);
+  return visW >= MOBILE_PAGE_VISIBLE_MIN_PX && visH >= MOBILE_PAGE_VISIBLE_MIN_PX;
+}
 
 /**
  * Force Fit only on first layout, or while still in Fit mode (user has not zoomed)
@@ -606,6 +665,34 @@ export function shouldForceFitOnStageResize(input: {
   if (!(input.lastWidth > 0)) return true;
   if (input.userAdjusted) return false;
   return Math.abs(input.nextWidth - input.lastWidth) >= MOBILE_STAGE_WIDTH_REFIT_PX;
+}
+
+/**
+ * Fit-mode recovery after a settled stage change. Width changes still refit.
+ * Height-only changes refit only when the short-stage clearance regime changes,
+ * so Safari chrome and keyboard resizes keep the current Fit zoom.
+ */
+export function shouldRefitFitModeOnSettledStage(input: {
+  lastWidth: number;
+  lastHeight: number;
+  nextWidth: number;
+  nextHeight: number;
+  userAdjusted: boolean;
+}): boolean {
+  if (
+    shouldForceFitOnStageResize({
+      lastWidth: input.lastWidth,
+      nextWidth: input.nextWidth,
+      nextHeight: input.nextHeight,
+      userAdjusted: input.userAdjusted,
+    })
+  ) {
+    return true;
+  }
+  if (input.userAdjusted) return false;
+  if (!(input.lastHeight > 0) || !(input.nextHeight > 0)) return false;
+  if (Math.abs(input.nextHeight - input.lastHeight) < MOBILE_STAGE_HEIGHT_SYNC_PX) return false;
+  return mobileFitClearance(input.lastHeight) !== mobileFitClearance(input.nextHeight);
 }
 
 export type MobileStackBounds = {
@@ -658,7 +745,7 @@ export function clampMobileViewport(
   if (stackW <= vw) panX = (vw - stackW) / 2;
   else panX = Math.max(vw - stackW, Math.min(0, state.panX));
 
-  const availH = Math.max(1, vh - MOBILE_VIEWPORT_PADDING * 2 - MOBILE_PAGE_CONTROL_CLEARANCE);
+  const availH = mobileFitAvailHeight(vh);
   const contentTop = MOBILE_VIEWPORT_PADDING;
   const contentBottom = MOBILE_VIEWPORT_PADDING + availH;
   let panYMin = Infinity;
@@ -717,25 +804,15 @@ export function fitCanvasToViewport(
   containerHeight: number,
   pageBounds: { left: number; top: number; width: number; height: number }
 ): FitCanvasResult {
-  const padding = 16;
-  const availW = Math.max(1, containerWidth - padding * 2);
-  const availH = Math.max(1, containerHeight - padding * 2 - MOBILE_PAGE_CONTROL_CLEARANCE);
-  const pageW = Math.max(1, pageBounds.width);
-  const pageH = Math.max(1, pageBounds.height);
-  const baseZoom = Math.min(availW / pageW, availH / pageH);
-  const scaledW = Math.round(pageW * baseZoom);
-  const scaledH = Math.round(pageH * baseZoom);
-  const panX = (containerWidth - scaledW) / 2 - pageBounds.left * baseZoom;
-  const panY = padding + (availH - scaledH) / 2 - pageBounds.top * baseZoom;
-  const state: MobileViewportState = { zoom: baseZoom, panX, panY };
+  const layout = computeMobileFitLayout(containerWidth, containerHeight, pageBounds);
 
   c.setDimensions({
     width: Math.max(1, Math.round(containerWidth)),
     height: Math.max(1, Math.round(containerHeight)),
   });
-  applyMobileViewportTransform(c, state);
+  applyMobileViewportTransform(c, layout.state);
 
-  return { scaledW, scaledH, baseZoom, state };
+  return layout;
 }
 
 /** Screen-pixel reach for a thin line after Fabric reports no target. */

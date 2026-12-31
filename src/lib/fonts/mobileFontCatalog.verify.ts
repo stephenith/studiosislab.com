@@ -67,6 +67,7 @@ assert.equal(panel.includes('aria-label="Italic"'), true);
 assert.equal(panel.includes('aria-label="Underline"'), true);
 assert.equal(panel.includes('aria-label="Text alignment"'), true);
 assert.equal(panel.includes('aria-label="Text color"'), true);
+assert.equal(panel.includes('aria-label="Done text editing"'), true);
 assert.equal(panel.includes('type="color"'), true);
 assert.equal(panel.includes("font-mono"), false);
 assert.equal(panel.includes("loadMobileFontCatalog"), true);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlignCenter,
@@ -20,7 +21,6 @@ import {
   Table2,
   Trash2,
   Type,
-  X,
   LayoutTemplate,
 } from "lucide-react";
 import {
@@ -97,6 +97,28 @@ function keepTextFieldFocus(event: { preventDefault: () => void }) {
   event.preventDefault();
 }
 
+const TEXT_COLOR_PALETTE_WIDTH = 192;
+const TEXT_COLOR_PALETTE_HEIGHT = 92;
+
+function placeMobileTextColorPalette(anchor: DOMRect): { top: number; left: number } {
+  const viewport = window.visualViewport;
+  const viewTop = viewport?.offsetTop ?? 0;
+  const viewLeft = viewport?.offsetLeft ?? 0;
+  const viewWidth = viewport?.width ?? window.innerWidth;
+  const viewHeight = viewport?.height ?? window.innerHeight;
+  const viewRight = viewLeft + viewWidth;
+  const viewBottom = viewTop + viewHeight;
+  const gap = 4;
+  const spaceBelow = viewBottom - anchor.bottom - gap;
+  const spaceAbove = anchor.top - viewTop - gap;
+  const openDown = spaceBelow >= TEXT_COLOR_PALETTE_HEIGHT || spaceBelow >= spaceAbove;
+  let top = openDown ? anchor.bottom + gap : anchor.top - TEXT_COLOR_PALETTE_HEIGHT - gap;
+  let left = anchor.right - TEXT_COLOR_PALETTE_WIDTH;
+  left = Math.max(viewLeft + 8, Math.min(left, viewRight - TEXT_COLOR_PALETTE_WIDTH - 8));
+  top = Math.max(viewTop + 8, Math.min(top, viewBottom - TEXT_COLOR_PALETTE_HEIGHT - 8));
+  return { top, left };
+}
+
 function TextStyleBar({
   style,
   onChange,
@@ -117,7 +139,9 @@ function TextStyleBar({
   onFormattingBlur?: () => void;
 }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [palettePos, setPalettePos] = useState({ top: 0, left: 0 });
   const [catalog, setCatalog] = useState<MobileFontFamily[] | null>(null);
+  const colorButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let cancelled = false;
     void loadMobileFontCatalog().then((next) => {
@@ -127,22 +151,43 @@ function TextStyleBar({
       cancelled = true;
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!paletteOpen) return;
+    const update = () => {
+      const button = colorButtonRef.current;
+      if (!button) return;
+      setPalettePos(placeMobileTextColorPalette(button.getBoundingClientRect()));
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    window.visualViewport?.addEventListener("resize", update);
+    window.visualViewport?.addEventListener("scroll", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+      window.visualViewport?.removeEventListener("resize", update);
+      window.visualViewport?.removeEventListener("scroll", update);
+    };
+  }, [paletteOpen]);
   const fonts = mobileFontFamilyOptions(catalog || [], style.fontFamily);
   const weights = mobileFontWeightsForFamily(catalog || [], style.fontFamily, style.fontStyle, style.fontWeight);
   const swatches = COLORS.includes(style.fill) ? COLORS : [style.fill, ...COLORS];
+  const handleFormattingBlur = (relatedTarget: EventTarget | null) => {
+    if (isMobileTextFormattingFocus(relatedTarget)) return;
+    onFormattingBlur?.();
+  };
   return (
+    <>
     <section
       aria-label="Text formatting"
       data-slb-text-formatting="true"
       className="mb-1 max-w-full rounded-2xl border border-[#d6deeb] bg-white p-1.5"
       onPointerDown={(event) => event.stopPropagation()}
-      onBlur={(event) => {
-        if (isMobileTextFormattingFocus(event.relatedTarget)) return;
-        onFormattingBlur?.();
-      }}
+      onBlur={(event) => handleFormattingBlur(event.relatedTarget)}
     >
       <div className="flex min-w-0 items-center gap-1" data-slb-text-toolbar-row="1">
-        <label className="min-w-0 flex-1">
+        <label className="min-w-0 max-w-[46%] flex-1">
           <span className="sr-only">Font family</span>
           <select
             aria-label="Font family"
@@ -166,11 +211,20 @@ function TextStyleBar({
             <Plus className="h-4 w-4" />
           </button>
         </div>
-        <button type="button" aria-label="Close text editing" onPointerDown={keepTextFieldFocus} onClick={onClose} className="inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-zinc-700">
-          <X className="h-4 w-4" />
+        <button
+          ref={colorButtonRef}
+          type="button"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white"
+          aria-label="Text color"
+          aria-expanded={paletteOpen}
+          onPointerDown={keepTextFieldFocus}
+          onClick={() => setPaletteOpen((open) => !open)}
+        >
+          <span className="h-5 w-5 shrink-0 rounded-md border border-zinc-200" style={{ background: style.fill }} />
         </button>
       </div>
-      <div className="mt-1 flex max-w-full items-center gap-1 overflow-x-auto" data-slb-text-toolbar-row="2">
+      <div className="mt-1 flex max-w-full items-center gap-1" data-slb-text-toolbar-row="2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         <div className="inline-flex shrink-0 rounded-xl border border-zinc-200 p-0.5" role="group" aria-label="Text style">
           <button type="button" className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border font-bold ${style.fontWeight >= 600 ? ACTIVE_TEXT_CONTROL : IDLE_TEXT_CONTROL}`} aria-label="Bold" aria-pressed={style.fontWeight >= 600} onPointerDown={keepTextFieldFocus} onClick={() => onChange({ fontWeight: nextMobileBoldWeight(style.fontWeight, weights) })}>
             B
@@ -208,26 +262,38 @@ function TextStyleBar({
             ))}
           </select>
         </label>
-        <div className="relative ml-auto shrink-0">
-          <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white" aria-label="Text color" aria-expanded={paletteOpen} onPointerDown={keepTextFieldFocus} onClick={() => setPaletteOpen((open) => !open)}>
-            <span className="h-5 w-5 shrink-0 rounded-md border border-zinc-200" style={{ background: style.fill }} />
-          </button>
-          {paletteOpen ? (
-            <div className="absolute bottom-full right-0 z-20 mb-1 w-48 max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-200 bg-white p-2 shadow-sm" role="group" aria-label="Text color palette">
-              <div className="grid grid-cols-6 gap-1">
-                {swatches.map((color) => (
-                  <button key={color} type="button" aria-label={`Text color ${color}`} onPointerDown={keepTextFieldFocus} onClick={() => { onChange({ fill: color }); setPaletteOpen(false); }} className="aspect-square w-full rounded-md border border-zinc-200" style={{ background: color }} />
-                ))}
-              </div>
-              <label className="mt-2 flex items-center gap-2 text-xs text-zinc-600">
-                Custom
-                <input aria-label="Custom text color" type="color" value={/^#[0-9a-f]{6}$/i.test(style.fill) ? style.fill : "#111827"} onChange={(event) => onChange({ fill: event.target.value })} className="h-8 w-10 border-0 bg-transparent p-0" />
-              </label>
-            </div>
-          ) : null}
         </div>
+        <button type="button" aria-label="Done text editing" onPointerDown={keepTextFieldFocus} onClick={onClose} className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-800">
+          Done
+        </button>
       </div>
     </section>
+    {paletteOpen && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            data-slb-text-formatting="true"
+            data-slb-text-color-palette="true"
+            className="fixed z-[80] w-48 max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-200 bg-white p-2 shadow-sm"
+            style={{ top: palettePos.top, left: palettePos.left }}
+            role="group"
+            aria-label="Text color palette"
+            onPointerDown={(event) => event.stopPropagation()}
+            onBlur={(event) => handleFormattingBlur(event.relatedTarget)}
+          >
+            <div className="grid grid-cols-6 gap-1">
+              {swatches.map((color) => (
+                <button key={color} type="button" aria-label={`Text color ${color}`} onPointerDown={keepTextFieldFocus} onClick={() => { onChange({ fill: color }); setPaletteOpen(false); }} className="aspect-square w-full rounded-md border border-zinc-200" style={{ background: color }} />
+              ))}
+            </div>
+            <label className="mt-2 flex items-center gap-2 text-xs text-zinc-600">
+              Custom
+              <input aria-label="Custom text color" type="color" value={/^#[0-9a-f]{6}$/i.test(style.fill) ? style.fill : "#111827"} onChange={(event) => onChange({ fill: event.target.value })} className="h-8 w-10 border-0 bg-transparent p-0" />
+            </label>
+          </div>,
+          document.body
+        )
+      : null}
+    </>
   );
 }
 

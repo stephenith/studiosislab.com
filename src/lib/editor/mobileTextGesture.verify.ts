@@ -79,8 +79,14 @@ const shell = readFileSync(
   path.join(__dirname, "../../components/editor/mobile/MobileEditorShell.tsx"),
   "utf8"
 );
-assert.equal(shell.includes("onClose={editor.finishTextEditing}"), true);
+assert.equal(shell.includes("onClose={editor.finishTextEditing}"), false);
 assert.equal(shell.includes("onClose={editor.clearSelection}"), false);
+assert.equal(shell.includes('aria-label="Done text editing"'), false);
+assert.equal(shell.includes("finishTextEditingRef.current()"), true);
+assert.match(
+  hook,
+  /hit\?\.type === "object"[\s\S]*else \{[\s\S]*selectObject\(null, null\);[\s\S]*setTextStyle\(null\);/
+);
 assert.match(shell, /data-slb-resize-handle="true"/);
 
 console.log("mobileTextGesture.verify: PASS");

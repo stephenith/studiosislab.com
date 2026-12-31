@@ -122,7 +122,6 @@ function placeMobileTextColorPalette(anchor: DOMRect): { top: number; left: numb
 function TextStyleBar({
   style,
   onChange,
-  onClose,
   onFormattingBlur,
 }: {
   style: NonNullable<ReturnType<typeof useMobileFabricEditor>["textStyle"]>;
@@ -135,7 +134,6 @@ function TextStyleBar({
     textAlign?: "left" | "center" | "right";
     fill?: string;
   }) => void;
-  onClose: () => void;
   onFormattingBlur?: () => void;
 }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -263,9 +261,6 @@ function TextStyleBar({
           </select>
         </label>
         </div>
-        <button type="button" aria-label="Done text editing" onPointerDown={keepTextFieldFocus} onClick={onClose} className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-800">
-          Done
-        </button>
       </div>
     </section>
     {paletteOpen && typeof document !== "undefined"
@@ -1028,7 +1023,6 @@ export default function MobileEditorShell({
               <TextStyleBar
                 style={editor.textStyle}
                 onChange={editor.updateSelectedText}
-                onClose={editor.finishTextEditing}
                 onFormattingBlur={() => {
                   if (!editor.textEditing || keyboardOpen) return;
                   scheduleKeyboardDismissCheck();

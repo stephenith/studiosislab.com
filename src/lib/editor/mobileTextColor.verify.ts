@@ -25,9 +25,12 @@ assert.equal(row2.includes('aria-label="Italic"'), true);
 assert.equal(row2.includes('aria-label="Underline"'), true);
 assert.equal(row2.includes('aria-label="Text alignment"'), true);
 assert.equal(row2.includes('aria-label="Font weight"'), true);
-assert.equal(row2.includes('aria-label="Done text editing"'), true);
-assert.equal(row2.includes("onClick={onClose}"), true);
-assert.equal(shell.includes("onClose={editor.finishTextEditing}"), true);
+assert.equal(row2.includes('aria-label="Done text editing"'), false);
+assert.equal(panel.includes(">Done<"), false);
+assert.equal(panel.includes("onClose"), false);
+assert.equal(shell.includes("onClose={editor.finishTextEditing}"), false);
+assert.equal(shell.includes("finishTextEditingRef.current()"), true);
+assert.equal(shell.includes("shouldFinishMobileTextEditingAfterKeyboardDismiss"), true);
 
 assert.equal(panel.includes("createPortal"), true);
 assert.equal(panel.includes("document.body"), true);

@@ -744,10 +744,34 @@ export const MOBILE_LINE_HIT_TOLERANCE_PX = 18;
 /** Minimum on-screen selection ring for a thin line. Does not change object geometry. */
 export const MOBILE_LINE_FRAME_MIN_PX = 8;
 
-type CssPoint = { x: number; y: number };
+/** Minimum scene length while dragging a standalone line endpoint. */
+export const MOBILE_LINE_MIN_LENGTH_SCENE = 16;
+
+export type MobileLineEndpointId = 0 | 1;
+
+export type MobileScenePoint = { x: number; y: number };
+
+export type MobileLineEndpointDrag = {
+  endpoint: MobileLineEndpointId;
+  fixed: MobileScenePoint;
+  moving: MobileScenePoint;
+  axisX: number;
+  axisY: number;
+  startLength: number;
+  startClientX: number;
+  startClientY: number;
+  page: MobileSceneRect | null;
+};
+
+type CssPoint = MobileScenePoint;
 
 function isMobileLineObject(obj: any): boolean {
   return String(obj?.type || "").toLowerCase() === "line";
+}
+
+/** Standalone lines can receive endpoint handles. Grouped children stay group-selected. */
+export function isStandaloneMobileLine(obj: any): boolean {
+  return Boolean(obj) && isMobileLineObject(obj) && !obj.group;
 }
 
 function applyAffine(x: number, y: number, matrix: number[] | null | undefined): CssPoint | null {
@@ -781,7 +805,7 @@ function scenePointToCanvasCss(c: Canvas, point: CssPoint, metrics: { scaleX: nu
   return { x: viewport.x * metrics.scaleX, y: viewport.y * metrics.scaleY };
 }
 
-function mobileLineSceneEndpoints(line: any): [CssPoint, CssPoint] | null {
+export function mobileLineSceneEndpoints(line: any): [CssPoint, CssPoint] | null {
   if (!line) return null;
   line.setCoords?.();
   if (typeof line.calcLinePoints === "function" && typeof line.calcTransformMatrix === "function") {
@@ -807,6 +831,117 @@ function mobileLineSceneEndpoints(line: any): [CssPoint, CssPoint] | null {
     ];
   }
   return null;
+}
+
+function sceneDistance(a: CssPoint, b: CssPoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function pointInsidePage(point: CssPoint, page: MobileSceneRect, epsilon = 0.01): boolean {
+  return (
+    point.x >= page.left - epsilon &&
+    point.x <= page.left + page.width + epsilon &&
+    point.y >= page.top - epsilon &&
+    point.y <= page.top + page.height + epsilon
+  );
+}
+
+function maxLengthAlongAxisOnPage(fixed: CssPoint, axisX: number, axisY: number, page: MobileSceneRect): number {
+  let maxLength = Infinity;
+  const right = page.left + page.width;
+  const bottom = page.top + page.height;
+  if (axisX > 1e-12) maxLength = Math.min(maxLength, (right - fixed.x) / axisX);
+  else if (axisX < -1e-12) maxLength = Math.min(maxLength, (page.left - fixed.x) / axisX);
+  if (axisY > 1e-12) maxLength = Math.min(maxLength, (bottom - fixed.y) / axisY);
+  else if (axisY < -1e-12) maxLength = Math.min(maxLength, (page.top - fixed.y) / axisY);
+  return maxLength;
+}
+
+function restoreFixedMobileLineEndpoint(line: any, endpoint: MobileLineEndpointId, fixed: CssPoint): void {
+  const endpoints = mobileLineSceneEndpoints(line);
+  if (!endpoints) return;
+  const currentFixed = endpoints[endpoint === 0 ? 1 : 0];
+  const dx = fixed.x - currentFixed.x;
+  const dy = fixed.y - currentFixed.y;
+  if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return;
+  line.set?.({
+    left: (Number(line.left) || 0) + dx,
+    top: (Number(line.top) || 0) + dy,
+  });
+  line.setCoords?.();
+}
+
+function applyMobileLineSceneLength(line: any, nextLength: number): boolean {
+  const baseWidth = Math.abs(Number(line.width) || 0) || Math.abs(Number(line.x2) - Number(line.x1)) || 1;
+  if (!(baseWidth > 0) || !(nextLength > 0)) return false;
+  const sign = Number(line.scaleX) < 0 ? -1 : 1;
+  line.set?.({ scaleX: sign * (nextLength / baseWidth) });
+  line.setCoords?.();
+  return true;
+}
+
+/** Record a standalone line endpoint drag without changing geometry. */
+export function beginMobileLineEndpointDrag(
+  line: any,
+  endpoint: MobileLineEndpointId,
+  clientX: number,
+  clientY: number,
+  page: MobileSceneRect | null | undefined
+): MobileLineEndpointDrag | null {
+  if (!isStandaloneMobileLine(line)) return null;
+  const endpoints = mobileLineSceneEndpoints(line);
+  if (!endpoints) return null;
+  const moving = endpoints[endpoint];
+  const fixed = endpoints[endpoint === 0 ? 1 : 0];
+  const startLength = sceneDistance(fixed, moving);
+  if (!(startLength > 0)) return null;
+  return {
+    endpoint,
+    fixed: { x: fixed.x, y: fixed.y },
+    moving: { x: moving.x, y: moving.y },
+    axisX: (moving.x - fixed.x) / startLength,
+    axisY: (moving.y - fixed.y) / startLength,
+    startLength,
+    startClientX: clientX,
+    startClientY: clientY,
+    page: page || null,
+  };
+}
+
+/**
+ * Resize a standalone line by dragging one endpoint.
+ * Length changes through scaleX; the opposite endpoint stays fixed.
+ * Stroke, scaleY, angle, and endpoint locals stay unchanged.
+ */
+export function applyMobileLineEndpointDrag(
+  line: any,
+  drag: MobileLineEndpointDrag,
+  clientX: number,
+  clientY: number,
+  scenePerPixel: number
+): boolean {
+  if (!isStandaloneMobileLine(line) || !drag) return false;
+  const scale = Number.isFinite(scenePerPixel) && scenePerPixel > 0 ? scenePerPixel : 1;
+  const projected =
+    (clientX - drag.startClientX) * scale * drag.axisX + (clientY - drag.startClientY) * scale * drag.axisY;
+  let nextLength = drag.startLength + projected;
+  const minLength = drag.startLength < MOBILE_LINE_MIN_LENGTH_SCENE ? drag.startLength : MOBILE_LINE_MIN_LENGTH_SCENE;
+  if (nextLength < minLength) nextLength = minLength;
+  if (drag.page && pointInsidePage(drag.fixed, drag.page)) {
+    const maxLength = maxLengthAlongAxisOnPage(drag.fixed, drag.axisX, drag.axisY, drag.page);
+    if (Number.isFinite(maxLength) && maxLength >= minLength && nextLength > maxLength) {
+      nextLength = maxLength;
+    }
+  }
+  const current = mobileLineSceneEndpoints(line);
+  const currentLength = current ? sceneDistance(current[0], current[1]) : drag.startLength;
+  if (Math.abs(nextLength - currentLength) < 1e-6) {
+    restoreFixedMobileLineEndpoint(line, drag.endpoint, drag.fixed);
+    return false;
+  }
+  if (!applyMobileLineSceneLength(line, nextLength)) return false;
+  restoreFixedMobileLineEndpoint(line, drag.endpoint, drag.fixed);
+  return true;
 }
 
 export function distancePointToSegment(point: CssPoint, start: CssPoint, end: CssPoint): number {

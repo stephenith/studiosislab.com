@@ -24,11 +24,15 @@ import {
 } from "@/lib/editor/mobileImageCrop";
 import {
   applyMobileInteractionLocks,
+  applyMobileLineEndpointDrag,
   applyMobileViewportTransform,
+  beginMobileLineEndpointDrag,
   clampMobileObjectToPage,
   clampMobileViewport,
   constrainMobileResizeToPage,
+  isStandaloneMobileLine,
   mobileAabbFitsInPage,
+  mobileLineSceneEndpoints,
   mobileObjectSceneAabb,
   ensurePageBackground,
   fabricSavePayloadHasDataImageSrc,
@@ -49,6 +53,9 @@ import {
   MOBILE_TAP_MOVE_THRESHOLD_PX,
   selectionFrameForObject,
   serializeCanvasForSave,
+  type MobileLineEndpointDrag,
+  type MobileLineEndpointId,
+  type MobileScenePoint,
   type MobileSelectionFrame,
   type MobileViewportState,
   zoomFromPercent,
@@ -281,7 +288,9 @@ export function useMobileFabricEditor({
   const [pageIndex, setPageIndex] = useState(0);
   const [pageCount, setPageCount] = useState(1);
   const [selectionFrame, setSelectionFrame] = useState<MobileSelectionFrame | null>(null);
+  const [selectionLineEndpoints, setSelectionLineEndpoints] = useState<[MobileScenePoint, MobileScenePoint] | null>(null);
   const [selectionResizable, setSelectionResizable] = useState(false);
+  const lineEndpointDragRef = useRef<MobileLineEndpointDrag | null>(null);
   const resizeDragRef = useRef<{
     corner: ResizeCorner;
     startX: number;
@@ -325,6 +334,7 @@ export function useMobileFabricEditor({
     const meta = stackMetaRef.current;
     if (!canvas || !wrap || !element?.width || !element.height) {
       setSelectionFrame(null);
+      setSelectionLineEndpoints(null);
       setPageFrames([]);
       return;
     }
@@ -354,6 +364,7 @@ export function useMobileFabricEditor({
     const frame = selected && !isMobilePageSurface(selected) ? selectionFrameForObject(selected) : null;
     if (!frame) {
       setSelectionFrame(null);
+      setSelectionLineEndpoints(null);
       return;
     }
     setSelectionFrame({
@@ -362,6 +373,21 @@ export function useMobileFabricEditor({
       width: frame.width * scaleX,
       height: frame.height * scaleY,
     });
+    const sceneEndpoints = isStandaloneMobileLine(selected) ? mobileLineSceneEndpoints(selected) : null;
+    if (sceneEndpoints) {
+      const vpt = ((canvas as any).viewportTransform || [1, 0, 0, 1, 0, 0]) as number[];
+      const toWrap = (point: MobileScenePoint): MobileScenePoint => {
+        const viewportX = vpt[0] * point.x + vpt[2] * point.y + vpt[4];
+        const viewportY = vpt[1] * point.x + vpt[3] * point.y + vpt[5];
+        return {
+          x: canvasRect.left - wrapRect.left + viewportX * scaleX,
+          y: canvasRect.top - wrapRect.top + viewportY * scaleY,
+        };
+      };
+      setSelectionLineEndpoints([toWrap(sceneEndpoints[0]), toWrap(sceneEndpoints[1])]);
+    } else {
+      setSelectionLineEndpoints(null);
+    }
     if (imageCroppingRef.current && cropSceneRef.current) {
       setCropWrapRect(sceneRectToWrapRect(cropSceneRef.current, view));
     }
@@ -580,6 +606,7 @@ export function useMobileFabricEditor({
         selectedObjectRef.current = null;
         setSelectionLabel(null);
         setSelectionFrame(null);
+        setSelectionLineEndpoints(null);
         setSelectionResizable(false);
         setSelectedIsImage(false);
         const meta = stackMetaRef.current;
@@ -742,6 +769,7 @@ export function useMobileFabricEditor({
       setTextEditing(false);
       setSelectionLabel(null);
       setSelectionFrame(null);
+      setSelectionLineEndpoints(null);
       setTextEdit(null);
       setSkillBarEdit(null);
       const size = stackMetaRef.current?.pageSizes[index];
@@ -970,6 +998,7 @@ export function useMobileFabricEditor({
     editingObjectRef.current = null;
     setTextEditing(false);
     setSelectionFrame(null);
+    setSelectionLineEndpoints(null);
     setSelectionLabel(null);
     const source = phoneResumeLoadSource({ decision, blank, templateId });
 
@@ -1902,6 +1931,41 @@ export function useMobileFabricEditor({
     [markUnsaved, refreshSelectionFrame]
   );
 
+  const resizeLineByEndpoint = useCallback(
+    (endpoint: MobileLineEndpointId, phase: "start" | "move" | "end", clientX: number, clientY: number) => {
+      const obj = selectedObjectRef.current;
+      if (!isStandaloneMobileLine(obj) || imageCroppingRef.current) return;
+      if (phase === "end") {
+        lineEndpointDragRef.current = null;
+        refreshSelectionFrame();
+        return;
+      }
+      if (phase === "start") {
+        lineEndpointDragRef.current = beginMobileLineEndpointDrag(
+          obj,
+          endpoint,
+          clientX,
+          clientY,
+          pageRectForObject(obj)
+        );
+        return;
+      }
+      const drag = lineEndpointDragRef.current;
+      if (!drag || drag.endpoint !== endpoint) return;
+      const canvas = canvasRef.current;
+      const element = canvas?.getElement?.();
+      const logicalWidth = canvas?.getWidth?.() || element?.width || 1;
+      const canvasRect = element?.getBoundingClientRect();
+      const cssScale = canvasRect && logicalWidth ? canvasRect.width / logicalWidth : 1;
+      const scenePerPixel = 1 / ((viewStateRef.current.zoom || 1) * (cssScale || 1));
+      if (!applyMobileLineEndpointDrag(obj, drag, clientX, clientY, scenePerPixel)) return;
+      canvas?.requestRenderAll();
+      refreshSelectionFrame();
+      markUnsaved();
+    },
+    [markUnsaved, pageRectForObject, refreshSelectionFrame]
+  );
+
   const resizeSelectionByCorner = useCallback(
     (corner: ResizeCorner, phase: "start" | "move" | "end", clientX: number, clientY: number) => {
       const obj = selectedObjectRef.current;
@@ -2283,6 +2347,7 @@ export function useMobileFabricEditor({
     pageIndex,
     pageCount,
     selectionFrame,
+    selectionLineEndpoints,
     selectionResizable,
     pageFrames,
     selectionLabel,
@@ -2317,6 +2382,7 @@ export function useMobileFabricEditor({
     updateSelectedText,
     resizeSelection,
     resizeSelectionByCorner,
+    resizeLineByEndpoint,
     duplicateSelection,
     deleteSelection,
     beginImageCrop,

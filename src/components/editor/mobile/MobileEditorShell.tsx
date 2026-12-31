@@ -304,10 +304,12 @@ function SelectionChrome({
   boundsWidth,
   boundsHeight,
   showHandles,
+  lineEndpoints,
   showActions,
   imageActions,
   accent,
   onResize,
+  onLineEndpointResize,
   onDuplicate,
   onDelete,
   onCrop,
@@ -316,10 +318,12 @@ function SelectionChrome({
   boundsWidth: number;
   boundsHeight: number;
   showHandles: boolean;
+  lineEndpoints: [{ x: number; y: number }, { x: number; y: number }] | null;
   showActions: boolean;
   imageActions: boolean;
   accent: "blue" | "violet";
   onResize: (corner: "tl" | "tr" | "bl" | "br", phase: "start" | "move" | "end", clientX: number, clientY: number) => void;
+  onLineEndpointResize: (endpoint: 0 | 1, phase: "start" | "move" | "end", clientX: number, clientY: number) => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onCrop: () => void;
@@ -373,6 +377,50 @@ function SelectionChrome({
                   onResize(corner.id, "end", event.clientX, event.clientY);
                 }}
                 onPointerCancel={(event) => onResize(corner.id, "end", event.clientX, event.clientY)}
+                onTouchStart={(event) => event.stopPropagation()}
+                onTouchMove={(event) => {
+                  event.stopPropagation();
+                  event.preventDefault();
+                }}
+              >
+                <span className={`pointer-events-none h-3.5 w-3.5 rounded-full border-2 bg-white shadow-sm ${accent === "blue" ? "border-[#2563eb]" : "border-violet-600"}`} />
+              </button>
+            );
+          })
+        : null}
+      {lineEndpoints
+        ? lineEndpoints.map((point, index) => {
+            const endpoint = (index === 0 ? 0 : 1) as 0 | 1;
+            let left = point.x - 22;
+            let top = point.y - 22;
+            if (boundsWidth > 0) {
+              left = Math.max(0, Math.min(left, boundsWidth - 44));
+              top = Math.max(0, Math.min(top, boundsHeight - 44));
+            }
+            return (
+              <button
+                key={endpoint === 0 ? "line-start" : "line-end"}
+                type="button"
+                data-slb-canvas-control="true"
+                data-slb-line-endpoint="true"
+                aria-label={endpoint === 0 ? "Resize line start" : "Resize line end"}
+                className="absolute z-30 inline-flex h-11 w-11 items-center justify-center"
+                style={{ left, top, touchAction: "none" }}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  onLineEndpointResize(endpoint, "start", event.clientX, event.clientY);
+                }}
+                onPointerMove={(event) => {
+                  if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                  onLineEndpointResize(endpoint, "move", event.clientX, event.clientY);
+                }}
+                onPointerUp={(event) => {
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+                  onLineEndpointResize(endpoint, "end", event.clientX, event.clientY);
+                }}
+                onPointerCancel={(event) => onLineEndpointResize(endpoint, "end", event.clientX, event.clientY)}
                 onTouchStart={(event) => event.stopPropagation()}
                 onTouchMove={(event) => {
                   event.stopPropagation();
@@ -840,10 +888,16 @@ export default function MobileEditorShell({
                 boundsWidth={editor.viewportRef.current?.clientWidth || 0}
                 boundsHeight={editor.viewportRef.current?.clientHeight || 0}
                 showHandles={editor.selectionResizable && !editor.skillBarEdit && !editor.textEdit && (textFormatting || !keyboardOpen)}
+                lineEndpoints={
+                  editor.selectionLineEndpoints && !editor.skillBarEdit && !editor.textEdit && (textFormatting || !keyboardOpen)
+                    ? editor.selectionLineEndpoints
+                    : null
+                }
                 showActions={!editor.selectedIsImage && !editor.skillBarEdit && !editor.textEdit && (textFormatting || (!keyboardOpen && !tool))}
                 imageActions={editor.selectedIsImage && !editor.skillBarEdit && !editor.textEdit}
                 accent={editor.textStyle ? "blue" : "violet"}
                 onResize={editor.resizeSelectionByCorner}
+                onLineEndpointResize={editor.resizeLineByEndpoint}
                 onDuplicate={() => void editor.duplicateSelection()}
                 onDelete={editor.deleteSelection}
                 onCrop={editor.beginImageCrop}

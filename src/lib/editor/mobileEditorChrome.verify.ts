@@ -6,15 +6,40 @@ const shell = readFileSync(
   path.join(__dirname, "../../components/editor/mobile/MobileEditorShell.tsx"),
   "utf8"
 );
-
-assert.match(
-  shell,
-  /\{ id: "templates".+\n\s+\{ id: "text".+\n\s+\{ id: "shapes".+\n\s+\{ id: "upload".+\n\s+\{ id: "tables".+\n\s+\{ id: "frames"/
+const desktopSidebar = readFileSync(
+  path.join(__dirname, "../../components/editor/sidebar/EditorSidebar.tsx"),
+  "utf8"
 );
+const framesPanel = readFileSync(
+  path.join(__dirname, "../../components/editor/panels/FramesPanel.tsx"),
+  "utf8"
+);
+
+const dockStart = shell.indexOf("const DOCK");
+const dockEnd = shell.indexOf("];", dockStart);
+assert.ok(dockStart > 0 && dockEnd > dockStart);
+const dock = shell.slice(dockStart, dockEnd + 2);
+assert.match(
+  dock,
+  /\{ id: "templates".+\n\s+\{ id: "text".+\n\s+\{ id: "shapes".+\n\s+\{ id: "upload".+\n\s+\{ id: "tables"/
+);
+assert.equal(/\{ id: "frames"/.test(dock), false);
+assert.equal(/label: "Frames"/.test(dock), false);
+assert.equal((dock.match(/\{ id: "/g) || []).length, 5);
 assert.equal(/\{ id: "tables".+\n\s+\{ id: "frames".+\n\s+\{ id: "upload"/.test(shell), false);
 assert.match(shell, /aria-label="Editor tools"/);
+assert.match(shell, /onClick=\{\(\) => setTool\(\(current\) => \(current === item\.id \? null : item\.id\)\)\}/);
 assert.match(shell, /shouldShowMobileEditorDock\(editor\.textEditing\)/);
 assert.match(shell, /\{showDock \? \(/);
+assert.match(shell, /tool === "frames"/);
+assert.match(shell, /Square frame/);
+assert.match(shell, /Circle frame/);
+assert.match(shell, /editor\.addFrame\("square"\)/);
+assert.match(shell, /editor\.addFrame\("circle"\)/);
+assert.match(desktopSidebar, /label="Frames"/);
+assert.match(desktopSidebar, /openPanel === "frames"/);
+assert.match(framesPanel, /addImageFrame\?\.\("square"\)/);
+assert.match(framesPanel, /addImageFrame\?\.\("circle"\)/);
 assert.match(shell, /aria-label="Zoom"/);
 assert.match(shell, /<Search /);
 assert.match(shell, /type="range"/);

@@ -11,7 +11,6 @@ import {
   Copy,
   Crop,
   Download,
-  Frame,
   ImagePlus,
   Loader2,
   Minus,
@@ -68,7 +67,6 @@ const DOCK: { id: DockTool; label: string; icon: typeof Type }[] = [
   { id: "shapes", label: "Shapes", icon: Shapes },
   { id: "upload", label: "Upload", icon: ImagePlus },
   { id: "tables", label: "Tables", icon: Table2 },
-  { id: "frames", label: "Frames", icon: Frame },
 ];
 
 const COLORS = ["#111827", "#374151", "#7C3AED", "#1d4ed8", "#b91c1c", "#15803d"];

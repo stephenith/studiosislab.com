@@ -64,8 +64,8 @@ type DockTool = "templates" | "text" | "shapes" | "tables" | "frames" | "upload"
 const DOCK: { id: DockTool; label: string; icon: typeof Type }[] = [
   { id: "templates", label: "Templates", icon: LayoutTemplate },
   { id: "text", label: "Text", icon: Type },
-  { id: "shapes", label: "Shapes", icon: Shapes },
   { id: "upload", label: "Upload", icon: ImagePlus },
+  { id: "shapes", label: "Shapes", icon: Shapes },
   { id: "tables", label: "Tables", icon: Table2 },
 ];
 
@@ -1165,7 +1165,7 @@ export default function MobileEditorShell({
         {showDock ? (
         <nav
           aria-label="Editor tools"
-          className="flex shrink-0 gap-1 overflow-x-auto bg-[#1f1f28] px-2 py-1.5"
+          className="grid shrink-0 grid-cols-5 bg-[#1f1f28] px-2 py-1.5"
           style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}
         >
           {DOCK.map((item) => {
@@ -1177,7 +1177,7 @@ export default function MobileEditorShell({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setTool((current) => (current === item.id ? null : item.id))}
-                className={`inline-flex h-14 min-w-16 shrink-0 flex-col items-center justify-center rounded-xl px-2 text-[11px] font-medium ${active ? "bg-violet-600 text-white" : "text-white/75"}`}
+                className={`inline-flex h-14 w-full min-w-0 flex-col items-center justify-center rounded-xl px-1 text-[11px] font-medium ${active ? "bg-violet-600 text-white" : "text-white/75"}`}
               >
                 <Icon className="h-4 w-4" />
                 {item.label}

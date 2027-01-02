@@ -21,16 +21,37 @@ assert.ok(dockStart > 0 && dockEnd > dockStart);
 const dock = shell.slice(dockStart, dockEnd + 2);
 assert.match(
   dock,
-  /\{ id: "templates".+\n\s+\{ id: "text".+\n\s+\{ id: "shapes".+\n\s+\{ id: "upload".+\n\s+\{ id: "tables"/
+  /\{ id: "templates".+\n\s+\{ id: "text".+\n\s+\{ id: "upload".+\n\s+\{ id: "shapes".+\n\s+\{ id: "tables"/
 );
 assert.equal(/\{ id: "frames"/.test(dock), false);
 assert.equal(/label: "Frames"/.test(dock), false);
 assert.equal((dock.match(/\{ id: "/g) || []).length, 5);
+const dockIds = [...dock.matchAll(/\{ id: "([^"]+)"/g)].map((match) => match[1]);
+assert.deepEqual(dockIds, ["templates", "text", "upload", "shapes", "tables"]);
+assert.equal(dockIds[2], "upload");
+assert.match(dock, /\{ id: "templates", label: "Templates", icon: LayoutTemplate \}/);
+assert.match(dock, /\{ id: "text", label: "Text", icon: Type \}/);
+assert.match(dock, /\{ id: "upload", label: "Upload", icon: ImagePlus \}/);
+assert.match(dock, /\{ id: "shapes", label: "Shapes", icon: Shapes \}/);
+assert.match(dock, /\{ id: "tables", label: "Tables", icon: Table2 \}/);
 assert.equal(/\{ id: "tables".+\n\s+\{ id: "frames".+\n\s+\{ id: "upload"/.test(shell), false);
 assert.match(shell, /aria-label="Editor tools"/);
+assert.match(shell, /className="grid shrink-0 grid-cols-5 bg-\[#1f1f28\] px-2 py-1.5"/);
+assert.match(shell, /inline-flex h-14 w-full min-w-0 flex-col items-center justify-center rounded-xl px-1 text-\[11px\] font-medium/);
+assert.equal(/min-w-16 shrink-0 flex-col/.test(shell), false);
+assert.equal(/overflow-x-auto bg-\[#1f1f28\]/.test(shell), false);
+assert.match(shell, /aria-pressed=\{active\}/);
+assert.match(shell, /paddingBottom: "max\(0\.25rem, env\(safe-area-inset-bottom\)\)"/);
 assert.match(shell, /onClick=\{\(\) => setTool\(\(current\) => \(current === item\.id \? null : item\.id\)\)\}/);
 assert.match(shell, /shouldShowMobileEditorDock\(editor\.textEditing\)/);
 assert.match(shell, /\{showDock \? \(/);
+assert.match(shell, /tool === "templates"/);
+assert.match(shell, /tool === "text"/);
+assert.match(shell, /tool === "upload"/);
+assert.match(shell, /tool === "shapes"/);
+assert.match(shell, /tool === "tables"/);
+assert.match(shell, /editor\.uploadImages/);
+assert.match(shell, /editor\.addShape/);
 assert.match(shell, /tool === "frames"/);
 assert.match(shell, /Square frame/);
 assert.match(shell, /Circle frame/);

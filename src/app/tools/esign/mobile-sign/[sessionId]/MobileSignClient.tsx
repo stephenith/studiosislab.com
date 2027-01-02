@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { HOME_LOGOS_DARK } from "@/components/home/homeLogoAssets";
+import { EDITOR_WORDMARK_WHITE } from "@/components/home/homeLogoAssets";
 
 type MobileSignClientProps = {
   sessionId: string;
@@ -238,7 +238,7 @@ export default function MobileSignClient({ sessionId }: MobileSignClientProps) {
             aria-label="StudiosisLab home"
           >
             <Image
-              src={HOME_LOGOS_DARK.header}
+              src={EDITOR_WORDMARK_WHITE}
               alt="StudiosisLab"
               fill
               className="object-contain object-left"

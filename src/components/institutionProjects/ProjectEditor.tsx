@@ -133,6 +133,7 @@ export default function ProjectEditor({
   const groupIdsRef = useRef<string[] | null>(null);
   const [reselectIds, setReselectIds] = useState<string[] | null>(null);
   const [panel, setPanel] = useState<"page" | "cover" | "text" | "image">("page");
+  const [mobileEditorWordmark, setMobileEditorWordmark] = useState(false);
   const [pageUndo, setPageUndo] = useState<{
     report: InstitutionReport;
     page: number;
@@ -1653,11 +1654,19 @@ export default function ProjectEditor({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setMobileEditorWordmark(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
   const bodyTarget = active && active.kind !== "image" && active.kind !== "coverPage" && active.kind !== "pageBreak" ? active : null;
   const activeKey = !canEdit ? null : coverKey || (active?.kind === "image" ? `image:${active.id || ""}` : bodyTarget ? `block:${bodyTarget.id}` : null);
 
   return (
-    <ProjectShell wide viewportLock>
+    <ProjectShell wide viewportLock editorWordmark={mobileEditorWordmark}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-zinc-200 pb-3">
           <Link href="/projects" className={quiet}>

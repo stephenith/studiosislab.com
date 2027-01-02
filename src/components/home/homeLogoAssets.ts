@@ -12,3 +12,7 @@ export const HOME_LOGOS_DARK = {
   header: "/Studiosis.Lab%20White%20logo.png",
   heroLab: "/Lab%20White%20logo.png",
 } as const;
+
+/** Official Studiosis.lab wordmark for authorized mobile editor headers only. */
+export const EDITOR_WORDMARK_WHITE = "/branding/editor/studiosislab-editor-white.webp";
+export const EDITOR_WORDMARK_BLACK = "/branding/editor/studiosislab-editor-black.webp";

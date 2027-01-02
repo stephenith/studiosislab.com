@@ -49,7 +49,7 @@ import {
   ESIGN_PHONE_STAGE_TOUCH_CLASS,
   shouldCommitPhonePointerTap,
 } from "@/lib/esignPhoneLayout";
-import { HOME_LOGOS_DARK } from "@/components/home/homeLogoAssets";
+import { EDITOR_WORDMARK_WHITE, HOME_LOGOS_DARK } from "@/components/home/homeLogoAssets";
 import BrandLoadMark from "@/components/brand/BrandLoadMark";
 import {
   dragSignatureBox,
@@ -3011,7 +3011,7 @@ export default function EsignViewerClient({
               }`}
             >
               <Image
-                src={HOME_LOGOS_DARK.header}
+                src={phoneLayout ? EDITOR_WORDMARK_WHITE : HOME_LOGOS_DARK.header}
                 alt="StudiosisLab — home"
                 fill
                 className="object-contain object-left"

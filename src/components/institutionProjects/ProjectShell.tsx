@@ -5,10 +5,10 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import NoiseBackground from "@/components/home/NoiseBackground";
-import { HOME_LOGOS_LIGHT } from "@/components/home/homeLogoAssets";
+import { EDITOR_WORDMARK_BLACK, HOME_LOGOS_LIGHT } from "@/components/home/homeLogoAssets";
 import HomeHeaderAuth from "@/components/HomeHeaderAuth";
 
-export default function ProjectShell({ children, wide = false, viewportLock = false }: { children: ReactNode; wide?: boolean; viewportLock?: boolean }) {
+export default function ProjectShell({ children, wide = false, viewportLock = false, editorWordmark = false }: { children: ReactNode; wide?: boolean; viewportLock?: boolean; editorWordmark?: boolean }) {
   const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function ProjectShell({ children, wide = false, viewportLock = fa
         <header className="flex min-w-0 shrink-0 items-center justify-between gap-3 pb-4">
           <Link href="/" className="relative block h-11 w-[min(100%,168px)] min-w-0 shrink sm:w-[min(100%,280px)]">
             <Image
-              src={HOME_LOGOS_LIGHT.header}
+              src={editorWordmark ? EDITOR_WORDMARK_BLACK : HOME_LOGOS_LIGHT.header}
               alt="StudiosisLab — home"
               fill
               className="object-contain object-left"

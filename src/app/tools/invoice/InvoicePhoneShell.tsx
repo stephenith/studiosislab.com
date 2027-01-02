@@ -10,7 +10,7 @@ import {
   pinInvoiceShellToVisualViewport,
 } from "@/lib/invoice/phoneLayout";
 import { resolveTaxType, type InvoiceData } from "@/lib/invoice/types";
-import { HOME_LOGOS_LIGHT } from "@/components/home/homeLogoAssets";
+import { EDITOR_WORDMARK_BLACK } from "@/components/home/homeLogoAssets";
 
 export function useInvoicePhoneLayout(): boolean {
   const [phone, setPhone] = useState(false);
@@ -89,10 +89,10 @@ export function InvoicePhoneShell({
       >
         <Link href="/" className="block min-w-0 shrink">
           <Image
-            src={HOME_LOGOS_LIGHT.header}
+            src={EDITOR_WORDMARK_BLACK}
             alt="StudiosisLab — home"
-            width={180}
-            height={33}
+            width={128}
+            height={32}
             className="h-8 w-auto object-contain object-left"
             priority
           />

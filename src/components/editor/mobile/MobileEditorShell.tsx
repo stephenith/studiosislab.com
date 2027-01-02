@@ -28,7 +28,7 @@ import {
   MOBILE_ZOOM_PERCENT_MIN,
 } from "@/lib/editor/mobileEditorUtils";
 import { pageActionRowStyle } from "@/lib/editor/mobileImageCrop";
-import { HOME_LOGOS_DARK } from "@/components/home/homeLogoAssets";
+import { EDITOR_WORDMARK_WHITE } from "@/components/home/homeLogoAssets";
 import TextEditSheet from "@/components/editor/mobile/TextEditSheet";
 import SkillBarEditSheet from "@/components/editor/mobile/SkillBarEditSheet";
 import { MOBILE_SHAPE_CHOICES } from "@/components/editor/mobile/mobileCanvasActions";
@@ -810,7 +810,7 @@ export default function MobileEditorShell({
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <img src={HOME_LOGOS_DARK.header} alt="StudiosisLab" className="h-6 w-auto max-w-[46vw] shrink object-contain object-left" />
+        <img src={EDITOR_WORDMARK_WHITE} alt="StudiosisLab" className="h-7 w-auto max-w-[46vw] shrink object-contain object-left" />
         <button
           type="button"
           onClick={() => setDownloadOpen((open) => !open)}

@@ -21,6 +21,8 @@ assert.match(assets, /HOME_LOGOS_LIGHT = \{\s*header: "\/Studiosis\.Lab%20Black%
 assert.match(assets, /HOME_LOGOS_DARK = \{\s*header: "\/Studiosis\.Lab%20White%20logo\.png"/);
 assert.match(assets, /EDITOR_WORDMARK_WHITE = "\/branding\/editor\/studiosislab-editor-white\.webp"/);
 assert.match(assets, /EDITOR_WORDMARK_BLACK = "\/branding\/editor\/studiosislab-editor-black\.webp"/);
+assert.match(assets, /LOADER_LAB_MARK = "\/LAB-black-logo\.webp"/);
+assert.match(assets, /heroLab: "\/LAB-black-logo\.webp"/);
 
 const mobileResume = read("src/components/editor/mobile/MobileEditorShell.tsx");
 assert.match(mobileResume, /EDITOR_WORDMARK_WHITE/);
@@ -66,9 +68,11 @@ assert.match(homepage, /HOME_LOGOS_LIGHT\.header/);
 assert.equal(homepage.includes("EDITOR_WORDMARK_"), false);
 
 const loading = read("src/components/brand/BrandLoadMark.tsx");
-assert.match(loading, /HOME_LOGOS_LIGHT/);
+assert.match(loading, /LOADER_LAB_MARK/);
 assert.match(loading, /HOME_LOGOS_DARK/);
+assert.equal(loading.includes("HOME_LOGOS_LIGHT"), false);
 assert.equal(loading.includes("EDITOR_WORDMARK_"), false);
+assert.equal(loading.includes("Studiosis.Lab"), false);
 
 const toolsHub = read("src/app/tools/ToolsHubClient.tsx");
 assert.match(toolsHub, /HOME_LOGOS_LIGHT\.header/);

@@ -16,3 +16,6 @@ export const HOME_LOGOS_DARK = {
 /** Official Studiosis.lab wordmark for authorized mobile editor headers only. */
 export const EDITOR_WORDMARK_WHITE = "/branding/editor/studiosislab-editor-white.webp";
 export const EDITOR_WORDMARK_BLACK = "/branding/editor/studiosislab-editor-black.webp";
+
+/** Official black Lab mark for branded loading indicators on light backgrounds. */
+export const LOADER_LAB_MARK = "/LAB-black-logo.webp";

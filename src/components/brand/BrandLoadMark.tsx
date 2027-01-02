@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HOME_LOGOS_DARK, HOME_LOGOS_LIGHT } from "@/components/home/homeLogoAssets";
+import { HOME_LOGOS_DARK, LOADER_LAB_MARK } from "@/components/home/homeLogoAssets";
 
 export const BRAND_LOAD_DELAY_MS = 200;
 
@@ -20,7 +20,7 @@ export default function BrandLoadMark({ label, variant = "light" }: BrandLoadMar
 
   if (!visible) return null;
 
-  const logo = variant === "dark" ? HOME_LOGOS_DARK.header : HOME_LOGOS_LIGHT.header;
+  const logo = variant === "dark" ? HOME_LOGOS_DARK.header : LOADER_LAB_MARK;
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-4" role="status" aria-live="polite" aria-busy="true">
       <div className="relative h-16 w-16">
